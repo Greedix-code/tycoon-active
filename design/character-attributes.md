@@ -1,6 +1,6 @@
 # Character Attributes — design review v0.1
 
-Status: nine core attributes approved under F-040. Owner cultivation-scaling constraints recorded under F-041 and Qi/Purity requirement reserved under F-042; human benchmark and private growth-design authority approved under F-043; acquisition principles approved under F-044; Luck foundation approved under F-045; Charm foundation approved under F-046; exact growth rules, starting values and attribute interactions remain under review. No fictional state or implementation created.
+Status: nine core attributes approved under F-040. Owner cultivation-scaling constraints recorded under F-041 and Qi/Purity requirement reserved under F-042; human benchmark and private growth-design authority approved under F-043; acquisition principles approved under F-044; Luck foundation approved under F-045; Charm foundation approved under F-046; presentation approved under F-047. Foundational attribute review complete; exact growth rules, starting values, attribute interactions and validation remain outstanding. No fictional state or implementation created.
 
 ## 1. Core attributes — approved (F-040)
 
@@ -52,6 +52,10 @@ Luck mechanically influences favorable probabilities in encounters, discovery of
 
 Charm encompasses physical appearance (facial harmony, complexion, attractiveness), presence, natural charisma, elegance, bearing and interpersonal appeal. Permanent enhancements manifest through actual physical and social changes; temporary effects remain distinct. Cultivation multiplies Charm according to F-041, excluding physical-only Body Tempering. No ultimate ceiling. Charm complements rather than replaces social skills, actual relationships, conduct or reputation. NPCs retain independent preferences, personalities, consent and agency; no automatic affection, loyalty, agreement or compelled behavior. Extraordinary Charm must have meaningful narrative consequences, with physical descriptions and relevant NPC reactions reflecting changes naturally, without repetitive attention or commentary in every encounter. Ordinary benchmark remains 100; illustrative values discussed are not approved thresholds. Exact scaling, acquisition magnitudes and calibration remain private delegated design work under F-043, subject to prelaunch validation.
 
-## 8. Remaining review topics
+## 8. Attribute presentation — approved (F-047)
 
-Design private numerical growth rules and compact display, exact attribute-effect and modifier interactions, detailed private Charm and Luck calibration, starting values, cultivation realm progression and prelaunch tests. Validate physical-only Body Tempering, Qi Refining equilibrium, Charm advancement and Luck invariance, as well as ordinary and extraordinary ranges and consistency with independent world standards. No legacy numerical values imported.
+Default status displays effective attributes grouped as Physical, Mental and Intrinsic. Expanded view exposes base values and applicable cultivation multipliers; other relevant modifiers and temporary effects distinguished as needed. Luck has no cultivation multiplier. Compact notation for extreme values preserves underlying precision. Full status will provide separate sections for cultivation, wealth, skills, knowledge, talents, inheritances and System progression. Routine gameplay highlights meaningful changes rather than repeating the entire panel. Visual details delegated to GM. Demonstration values are illustrative, not actual starting values.
+
+## 9. Remaining coordinated design and acceptance work
+
+Design private numerical growth rules and implement compact display, exact attribute-effect and modifier interactions, detailed private Charm and Luck calibration, starting values, cultivation realm progression and prelaunch tests. Validate physical-only Body Tempering, Qi Refining equilibrium, Charm advancement and Luck invariance, as well as ordinary and extraordinary ranges and consistency with independent world standards. No legacy numerical values imported.
