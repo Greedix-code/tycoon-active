@@ -1,6 +1,6 @@
 # Cultivation — design review v0.1
 
-Status: foundational mortal realm architecture approved under F-048. Internal stages approved under F-049; foundation quality approved under F-050; Qi and Purity approved under F-051; exact thresholds, breakthrough mechanics, multipliers, resources, methods and private higher cosmology remain outstanding. No fictional state or implementation created.
+Status: foundational mortal realm architecture approved under F-048. Internal stages approved under F-049; foundation quality approved under F-050; Qi and Purity approved under F-051; cultivation methods approved under F-052; exact thresholds, breakthrough mechanics, multipliers, resources, methods and private higher cosmology remain outstanding. No fictional state or implementation created.
 
 ## 1. Mortal realm architecture — approved (F-048)
 
@@ -50,6 +50,12 @@ Cultivation-specific attributes, separate from the nine core attributes:
 
 Effective Qi = current Qi × purity multiplier. Distinguish available energy quantity, capacity and effective potency; do not double-count purity as an additional reserve. Superior cultivation methods improve capacity, purity and recovery. Extraordinary resources and inheritances can enhance capacity and purity. Purity has no ultimate ceiling; higher realm alone does not guarantee superior purity. Routine expenditure and recovery managed by GM during authorized gameplay rather than requiring individual player commands. Exact units, capacity and regeneration curves, purity advancement, technique expenditure and breakthrough interactions remain private GM design and prelaunch validation work. Illustrative values are not canon. Preserve F-042 and F-050.
 
-## 5. Remaining review topics
+## 5. Cultivation methods — approved (F-052)
 
-Cultivation methods and quality, breakthrough and resource mechanics, qualitative powers, lifespan and world calibration, private higher cosmology and prelaunch tests. Exact realm multipliers, foundation effects, Qi/purity curves and advancement thresholds are delegated private design work. Validate replacement of successive cultivation factors, preserved base improvements, early breakthroughs, multiple-stage advancement, foundation repair, Qi expenditure/recovery and purity potency without double counting. Preserve meaningful natural progression, extraordinary gains, compatible inheritances, player agency and independent world standards.
+Grade cultivation methods using the existing nine multiversal rarity classifications (F-019), not an additional rarity system. Each method has meaningful defining characteristics: rarity (intrinsic sophistication and potential), efficiency (advancement speed), capacity (Qi reserves), purification (Qi quality), foundation (quality and stability), affinity (elements, physiques or principles), and scope (realms and extraordinary capabilities supported).
+
+Superior methods offer substantial real advantages and may confer unique qualitative capabilities. Adrian can change methods without losing attained cultivation; compatible methods can be practiced together. Sufficient comprehension enables refinement, synthesis and creation of new methods. System-awarded methods inherit F-035 compatibility protections. No compulsory manual circulation or repetitive cultivation commands. Finite method scope may be intrinsic, but methods must not become arbitrarily ineffective on realm advancement; preserve meaningful earned advantages, and permit improvement or transcendence without an ultimate ceiling. Distinguish method rarity from mastery, actual cultivation realm, and foundation quality. Exact method effects, future inheritances, conversion/combination semantics and numerical advantages remain private design and prelaunch validation work.
+
+## 6. Remaining review topics
+
+Breakthrough and resource mechanics, qualitative powers, lifespan and world calibration, private higher cosmology and prelaunch tests. Exact realm multipliers, foundation effects, Qi/purity curves and advancement thresholds are delegated private design work. Validate replacement of successive cultivation factors, preserved base improvements, early breakthroughs, multiple-stage advancement, foundation repair, Qi expenditure/recovery and purity potency without double counting, method replacement and compatible combination, finite scope and preservation of earned advantages. Preserve meaningful natural progression, extraordinary gains, compatible inheritances, player agency and independent world standards.
