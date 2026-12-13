@@ -1,6 +1,6 @@
 # Character Attributes — design review v0.1
 
-Status: nine core attributes approved under F-040. Owner cultivation-scaling constraints recorded under F-041; exact numerical scaling, acquisition, starting values, attribute interactions and Luck mechanics remain under review. No fictional state or implementation created.
+Status: nine core attributes approved under F-040. Owner cultivation-scaling constraints recorded under F-041 and Qi/Purity requirement reserved under F-042; exact numerical scaling, acquisition, starting values, attribute interactions and Luck mechanics remain under review. No fictional state or implementation created.
 
 ## 1. Core attributes — approved (F-040)
 
@@ -28,6 +28,10 @@ Cultivation produces multiplicative rather than merely additive major-realm impr
 
 Working scaling architecture: distinguish base attributes from effective attributes and apply cultivation factors multiplicatively, rather than adding realm-sized flat values. Preserve meaningful base improvements, separate modifiers from other sources, and qualitative realm capabilities. The proposed healthy adult benchmark of 100, exact classification bands, formulas, realm multipliers, stacking semantics and compact display remain to be finalized; illustrative numbers from discussion are not canon. Avoid treating a growing number of digits as the substance of progression. Use a representation that remains readable across extreme scales, while retaining exact underlying values and independent world standards. No fixed ultimate ceiling.
 
-## 3. Remaining review topics
+## 3. Reserved cultivation attributes — owner direction F-042
+
+Include Qi and Qi Purity when developing cultivation mechanics. Purity acts as a multiplier of Qi. Working organization: cultivation-specific attributes separate from the nine core attributes, with Qi quantity and effective Qi distinguished so purity can confer qualitative/quantitative advantages without conflating amount and quality. The exact Qi unit, purity scale, calculation, expenditure, capacity, regeneration, progression, display, and interaction with realms remain open. Do not impose a percentage cap, assume specific resource behavior, or finalize illustrative values without the later cultivation review. Owner expressly deferred cultivation specifics until that phase.
+
+## 4. Remaining review topics
 
 Finalize the numerical benchmark and display, growth and sources of enhancement, exact attribute-effect and modifier interactions, Charm and independent Luck mechanics, starting values, cultivation realm progression and prelaunch tests. Validate physical-only Body Tempering, Qi Refining equilibrium, Charm advancement and Luck invariance, as well as ordinary and extraordinary ranges and consistency with independent world standards. No legacy numerical values imported.
