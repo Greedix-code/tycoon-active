@@ -1,6 +1,6 @@
 # Multiversal Ascension System — detailed review draft v0.1
 
-Status: mixed approved decisions and review proposals, not deployed implementation. Section 1 wealth gameplay design is approved under F-016–F-018; technical implementation and validation remain outstanding. Reward rarity names and initial odds approved under F-019; Primordial styling pending. Other detailed sections remain proposals. Review one section at a time. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
+Status: mixed approved decisions and review proposals, not deployed implementation. Section 1 wealth gameplay design is approved under F-016–F-018; technical implementation and validation remain outstanding. Reward rarity names and initial odds approved under F-019; Primordial styling approved under F-020. Reward family review ongoing under F-021. Other detailed sections remain proposals. Review one section at a time. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
 
 ## Design goals
 A permanent loyal advantage, not an employer, generic quest dispenser or narrowly tailored research assistant. Reliable financial freedom; meaningful, truly randomized acquisition; qualitative evolution; frictionless integration; optional goals; unlimited personal ambition. Surprise should come from what is gained and what possibilities open, not contrived penalties. No compulsory tasks, artificial caps on power, or rubber-banding the world. Preserve independent earned growth and player authority.
@@ -44,8 +44,8 @@ Nine absolute multiversal significance bands. Rarity describes intrinsic capabil
 
 Total 10,000. Cumulative: Rare+ 43%, Epic+ 20%, Legendary+ 7%, Mythic+ 2%, Divine+ 0.6%, Transcendent+ 0.15%, Primordial 0.03%. These are initial standard draw probabilities; future evolution changes require reviewed rules. Tier is distinct from quantity, restrictions, integration requirements and current usability. No meaningless inflation or underdelivery of high-tier rewards.
 
-### Rarity presentation — pending review
-Owner approves names and distribution but requests Primordial visually distinct from Legendary gold. GM proposes dark crimson/black treatment with light silver lettering, crimson accents and a unique nine-point sigil, rather than another gold or ordinary red tier. Exact styling remains a presentation proposal pending owner feedback; use text labels as fallback and avoid color-only identification.
+### Rarity presentation — approved (F-020)
+Obsidian Crimson: deep crimson (#991b36 accents) and near-black (#180409/#26070e), silver-white lettering (#fff1f2), distinctive nine-point sigil, dedicated special acquisition banner. Readable explicit tier label, not color alone; visually distinct from Legendary gold and Mythic bright red. Exact rendering can adapt to client capabilities while preserving identity. No fictional acquisition implied.
 
 ### Independent family distribution (draft)
 | Family | Weight (basis points) |
@@ -61,6 +61,10 @@ Owner approves names and distribution but requests Primordial visually distinct 
 | Companions and other unusual capabilities | 800 |
 
 Total 10,000. Independent rolls for tier and family; then select an actual eligible entry from a versioned precommitted weighted pool for that combination. Every enabled combination must be populated and capable of honoring the drawn tier before use. No need for real-world copyrighted franchise tie-ins. Categories are not quotas or mutually exclusive descriptions of a reward; each entry has a single draw family to avoid double weighting. No category drift based on current activities. Companion grants must preserve independent agency; a companion opportunity is not automatic ownership of a person.
+
+### Coverage and contextual delivery (F-021; implementation proposal)
+Owner favors the nine reward families. Ensure broad coverage, including social legacy/standing (e.g. legitimate succession to the estate and prestige of a powerful extinct family, without replacing identity or imposing obligations), rare bespoke/prototype vehicles, exclusive access or membership credentials, and property. These examples are illustrative, not separately favored categories, guarantees or increased weights. Legacy/access rewards must have credible, concrete benefits and not dictate independent NPC relationships.
+Owner requires property to be useful in Adrian's operating area. Proposed general delivery rule: preserve independently randomized tier, family and reward concept; for fungible location-dependent assets (property, vehicles, businesses, memberships), establish locally accessible placement, ownership and delivery in the current operating area. Do not alter a reward whose intrinsic identity depends on a specific distant location or other reality; make its access route clear. Contextual placement is not category bias or a reroll. Final detailed family odds and selection mechanics remain unapproved.
 
 ### Value and freshness
 - Each reward has a defined name, intrinsic tier, family, concrete effect, quantity, scope, activation/integration requirements, duration if finite, and applicable limitations. Do not replace specificity with a vague future promise. Significant effects must be reflected in actual records and later narrative.
