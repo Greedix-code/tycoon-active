@@ -12,6 +12,7 @@ Resolve main to an exact commit before reading. This is a design repository; no 
 | System mechanics design (approved rules and outstanding work) | design/system-specification.md |
 | Skills and Knowledge design review | design/skills-and-knowledge.md |
 | Character attribute design review | design/character-attributes.md |
+| Cultivation design review | design/cultivation.md |
 | GM operating policy | gm/README.md |
 | Project bootstrap replacement | gm/project-instructions.md |
 | Latest design handoff | handoff/current.md |
