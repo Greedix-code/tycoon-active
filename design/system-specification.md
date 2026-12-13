@@ -1,17 +1,27 @@
 # Multiversal Ascension System — detailed review draft v0.1
 
-Status: PROPOSAL, not adopted canon or implementation. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
+Status: mixed approved decisions and review proposals, not deployed implementation. Section 1 eligibility is approved under F-016–F-017; other detailed sections remain proposals. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
 
 ## Design goals
 A permanent loyal advantage, not an employer, generic quest dispenser or narrowly tailored research assistant. Reliable financial freedom; meaningful, truly randomized acquisition; qualitative evolution; frictionless integration; optional goals; unlimited personal ambition. Surprise should come from what is gained and what possibilities open, not contrived penalties. No compulsory tasks, artificial caps on power, or rubber-banding the world. Preserve independent earned growth and player authority.
 
-## 1. Wealth — approved baseline, proposed operational detail
-- Initial rebate is exactly 2x eligible final consideration paid, in addition to the acquired good or service. Example: 10,000 balance, pay 4,000, rebate 8,000, final balance 14,000. No cooldown, per-day ceiling or discretionary approval. The rebate settles atomically with the qualifying expenditure. Treat System funds as legitimate in this fictional world; no invented bank delays, tax investigations or provenance obstacles.
-- Eligible: genuine final purchase of goods/services, real assets, external investments, business acquisition, wages, third-party operating expenses within actual authority, whether directly or via authorized controlled organizations. Return the rebate to Adrian's designated personal account; do not move company money without authority. Preserve ownership, legal entity and financial reporting distinctions without narrating paperwork.
-- Not eligible: transfers of existing funds among accounts or controlled entities, gifts of cash as such, debt principal/repayment, self-dealing that merely cycles money, canceled/unsettled purchases. Do not count a capital contribution and the subsequent external expenditure twice. An external investment counts once on settlement of genuine acquisition, not every movement of the same holding. Ordinary profitable resale does not retroactively invalidate an honest purchase. No cooldown to prevent legitimate fast spending.
-- Refunds/reversals: adjust rebate for the refunded eligible basis at the ORIGINAL multiplier. Example: a 4,000 purchase at 2x followed by 1,000 refund reverses 2,000 rebate; net cash adjustment -1,000. Disclose effect before a voluntary reversal; do not silently drain balance or fabricate penalties. If funds unavailable, separately resolve a legitimate correction without creating surprise insolvency; exact handling is an open implementation decision. Distinguish accounting correction from punishment.
-- Exact decimal accounting, stable acquisition/settlement IDs, original rate and basis, one rebate per settled eligible acquisition. Record both spend and rebate in one authorized ledger batch. No second counting due to retries. Economic scale/precision and currency name not yet decided.
-- Direct fictional purchase opportunities should be plentiful; do not deliberately hide inventory or force repetitive purchases merely to accumulate money. Once wealthy, larger acquisitions and productive opportunities should appear organically. Wealth is not the only way to advance.
+## 1. Wealth — approved exclusion-based eligibility (F-016–F-017)
+
+All genuine settled expenditures made by Adrian or his controlled organizations qualify by default, including autonomous organizational expenditure from the organization's own revenue. Initial rebate is 200% of eligible expenditure, paid to Adrian's personal account. No positive eligibility catalog, spending caps, cooldowns, diminishing returns or artificial financial scrutiny. The System's funds are legitimate within the fictional economy. Ordinary profitable resale does not invalidate an honest purchase.
+
+### Annotated denial list
+- Transfers between Adrian's own accounts or controlled entities: no genuine external expenditure; do not count internal funding as well as the actual outgoing expenditure.
+- Direct or indirect payments to himself: exclude circular/self-payment arrangements that merely recycle his wealth.
+- Fabricated transactions: no actual expenditure occurred; canceled or unsettled transactions are not yet expenditures.
+- Refunded or reversed transactions: adjust the original rebate proportionately for the reversed basis; genuine unreversed expenditure remains eligible.
+
+Do not add category-wide exclusions by inference. Genuine external gifts, donations, investments, compensation and commercial expenditure qualify under the same default rule. Preserve authorization and ownership boundaries; rebate eligibility does not authorize spending. Ordinary payments by independently operating controlled organizations within their mandates qualify without requiring personal approval for each expense.
+
+### Implementation details (delegated design; not yet validated)
+- Settle expenditure and associated rebate atomically using exact decimal amounts and stable settlement IDs. Example: pay 4,000 at 2x, receive 8,000 rebate; a 10,000 starting balance becomes 14,000. Organization spending 10 million externally yields a 20 million personal rebate, distinct from company accounts.
+- Refund adjustment uses original multiplier, not current evolution rate. Example: 1,000 refund on original 2x expenditure reverses 2,000 rebate. Exact handling of involuntary reversal with insufficient funds remains an implementation issue; avoid surprise insolvency and do not invent a new penalty.
+- One rebate per genuine settled expenditure; idempotent replay, partial refunds and precision to be validated before launch. Currency denomination and precision remain open.
+- If a transaction's eligibility is genuinely ambiguous, resolve by the default rule and explicit denials, not a hidden whitelist. No new exclusions without owner approval.
 
 ## 2. Acquisition — proposed reward design
 A draw is a genuine grant from across realities. No hidden forced category based on the protagonist's present activity, GM selection of rarity, rerolls because an outcome is inconvenient, or forced use of a reward. Broad acquisition, not a shop disguised as a lottery.
