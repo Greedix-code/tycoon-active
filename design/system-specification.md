@@ -1,6 +1,6 @@
 # Multiversal Ascension System — detailed review draft v0.1
 
-Status: mixed approved decisions and review proposals, not deployed implementation. Section 1 wealth gameplay design is approved under F-016–F-018; technical implementation and validation remain outstanding. Other detailed sections remain proposals. Review one section at a time; current review is reward rarity. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
+Status: mixed approved decisions and review proposals, not deployed implementation. Section 1 wealth gameplay design is approved under F-016–F-018; technical implementation and validation remain outstanding. Reward rarity names and initial odds approved under F-019; Primordial styling pending. Other detailed sections remain proposals. Review one section at a time. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
 
 ## Design goals
 A permanent loyal advantage, not an employer, generic quest dispenser or narrowly tailored research assistant. Reliable financial freedom; meaningful, truly randomized acquisition; qualitative evolution; frictionless integration; optional goals; unlimited personal ambition. Surprise should come from what is gained and what possibilities open, not contrived penalties. No compulsory tasks, artificial caps on power, or rubber-banding the world. Preserve independent earned growth and player authority.
@@ -26,20 +26,26 @@ Do not add category-wide exclusions by inference. Genuine external gifts, donati
 ## 2. Acquisition — proposed reward design
 A draw is a genuine grant from across realities. No hidden forced category based on the protagonist's present activity, GM selection of rarity, rerolls because an outcome is inconvenient, or forced use of a reward. Broad acquisition, not a shop disguised as a lottery.
 
-### Baseline rarity distribution (draft, basis points)
-Use seven absolute significance bands; rarity describes intrinsic capability and scope, never merely usefulness to Adrian's current stage. Higher bands may exceed current world's entire capacity. The labels and thresholds below are proposals.
+### Baseline rarity distribution — approved names and odds (F-019)
 
-| Band | Weight | Illustrative capability scope |
+Nine absolute multiversal significance bands. Rarity describes intrinsic capability and scope, never merely usefulness to Adrian at his current stage. All nine tiers are available from awakening; no stage-based lockout or worthless filler. Scope illustrations guide subsequent calibration against the cultivation/cosmology design, without implying fixed ultimate limits.
+
+| Band | Weight (basis points) | Illustrative capability scope |
 |---|---:|---|
-| Common | 3000 | Useful quality resources, skills or possessions; not rubbish |
-| Uncommon | 2700 | Exceptional mundane or entry-level supernatural capabilities |
-| Rare | 2300 | Outstanding supernatural or extraordinary civilization-level advantages |
-| Epic | 1300 | Transformative powers, exceptional inheritances or major technological breakthroughs |
-| Legendary | 550 | Civilization-shaping or exceptionally powerful inheritances |
-| Mythic | 140 | World-transcending or fundamental-law-scale advantages |
-| Transcendent | 10 | Extraordinary beyond-world capabilities; no fixed ultimate ceiling |
+| Common | 3000 | Quality mortal resources |
+| Uncommon | 2700 | Exceptional mortal capabilities |
+| Rare | 2300 | Extraordinary supernatural capabilities |
+| Epic | 1300 | Beyond ordinary mortal limitations |
+| Legendary | 500 | Immortal-level capabilities |
+| Mythic | 140 | Manipulation of fundamental natural laws |
+| Divine | 45 | Authority over fundamental laws |
+| Transcendent | 12 | Beyond conventional universal laws |
+| Primordial | 3 | Foundational principles of existence |
 
-Total 10,000. Probability Rare+ 43%, Epic+ 20%, Legendary+ 7%, Mythic+ 1.5%, Transcendent 0.1%. These are starting proposals, not historical rarity mechanics. Absolute scope needs concrete calibration against the cultivation/cosmology rules before acceptance. A reward's tier is distinct from quantity, restrictions, integration requirements and current usability. Never label a minor consumable Mythic merely because it is convenient.
+Total 10,000. Cumulative: Rare+ 43%, Epic+ 20%, Legendary+ 7%, Mythic+ 2%, Divine+ 0.6%, Transcendent+ 0.15%, Primordial 0.03%. These are initial standard draw probabilities; future evolution changes require reviewed rules. Tier is distinct from quantity, restrictions, integration requirements and current usability. No meaningless inflation or underdelivery of high-tier rewards.
+
+### Rarity presentation — pending review
+Owner approves names and distribution but requests Primordial visually distinct from Legendary gold. GM proposes dark crimson/black treatment with light silver lettering, crimson accents and a unique nine-point sigil, rather than another gold or ordinary red tier. Exact styling remains a presentation proposal pending owner feedback; use text labels as fallback and avoid color-only identification.
 
 ### Independent family distribution (draft)
 | Family | Weight (basis points) |
