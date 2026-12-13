@@ -1,6 +1,6 @@
 # Skills and Knowledge — design review v0.1
 
-Status: hierarchy approved under F-036. Detailed mastery, advancement and knowledge mechanics remain under review. No fictional state or implementation created.
+Status: hierarchy approved under F-036; mastery scale and world calibration approved under F-037. Detailed advancement and knowledge mechanics remain under review. No fictional state or implementation created.
 
 ## 1. Skill hierarchy — approved (F-036)
 
@@ -17,6 +17,26 @@ Ordinary status shows compact discipline summaries and meaningful changes. Expan
 
 Exceptional intelligence should enable rapid acquisition, simultaneous improvement of related competencies, applicable knowledge transfer, discovery of new branches and advancement beyond existing mastery standards. No artificial ceiling arising from broad categories, existing rank, or a finite skill catalogue. Learning and advancement arise naturally from authorized study, observation, experience, comprehension, instruction and actual awarded abilities; GM handles routine progression without requiring individual practice commands or repetitive training for already-awarded mastery. No invented advancement without a grounded learning or reward event. Preserve F-035 exact reward effects, voluntary consequential integration and distinction between understanding cultivation methods and attaining their power.
 
-## 2. Remaining review topics
+## 2. Skill mastery — approved scale and world calibration (F-037)
 
-Mastery scale, automatic advancement, knowledge representation, transfer/specialization semantics, integration of intelligence/talent and cultivation, and prelaunch acceptance. Test the hierarchy with extensive synthetic competency sets and extraordinary intelligence to ensure compact presentation does not cap learning or create manual management. No unapproved exact progression formulas, ranks, skill catalogue or experience bars yet.
+Nine ranks, independent of reward rarity. Absolute proficiency is evaluated against the discipline's capabilities across realities, not the local reputation or current world's population.
+
+| Rank | Name | General scope |
+|---:|---|---|
+| 1 | Novice | Foundational practical understanding |
+| 2 | Apprentice | Developing proficiency |
+| 3 | Adept | Reliable independent application |
+| 4 | Expert | Exceptional professional proficiency |
+| 5 | Master | Outstanding command of the skill |
+| 6 | Grandmaster | Profound command capable of advancing the discipline |
+| 7 | Saint | Proficiency beyond conventional mortal standards |
+| 8 | Divine | Extraordinary mastery approaching fundamental principles |
+| 9 | Transcendent | Mastery beyond established conventional principles |
+
+Transcendent is a classification, not a ceiling; deeper mastery, discoveries and specializations remain possible. Natural advancement through study, observation, practice, experimentation, instruction, comprehension, talent and System rewards. Related skills may improve together. No routine individually managed training or mandatory numerical XP bars. Exact learning mechanics remain under review.
+
+World calibration: GM establishes each world's ordinary attainable mastery ranges and exceptional outliers based on lifespan, educational infrastructure, available knowledge, technology, cultivation, innate faculties and actual opportunities. A local title such as Grandmaster is not proof of absolute System Rank 6. Short-lived ordinary mortal populations should not casually attain absolute Grandmaster or higher; those exceptional ranks require genuinely exceptional foundations, means or circumstances. No arbitrary hard world caps: a credible rare genius or extraordinary resource may surpass typical ranges; Adrian's actual advantages can exceed local standards. Do not rescale NPCs or world standards to match Adrian. Calibrate worlds and relevant disciplines before their use in gameplay, preserve consistent established baselines, and distinguish mastery from information, formal credentials, combat power and reward rarity. Exact starting-world distributions and domain-specific benchmarks are delegated design work; no actual NPC or state generated.
+
+## 3. Remaining review topics
+
+Detailed automatic learning and advancement, knowledge representation, transfer/specialization semantics, integration of intelligence/talent and cultivation, and prelaunch acceptance. Test extensive synthetic competency sets, extraordinary intelligence, short-lived mortal experts, long-lived practitioners and cross-world comparisons. No unapproved exact progression formula, skill catalogue or world-specific numerical population distributions yet.
