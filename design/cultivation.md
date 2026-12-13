@@ -1,6 +1,6 @@
 # Cultivation — design review v0.1
 
-Status: foundational mortal realm architecture approved under F-048. Internal stages approved under F-049; foundation quality approved under F-050; exact thresholds, breakthrough mechanics, multipliers, resources, methods and private higher cosmology remain outstanding. No fictional state or implementation created.
+Status: foundational mortal realm architecture approved under F-048. Internal stages approved under F-049; foundation quality approved under F-050; Qi and Purity approved under F-051; exact thresholds, breakthrough mechanics, multipliers, resources, methods and private higher cosmology remain outstanding. No fictional state or implementation created.
 
 ## 1. Mortal realm architecture — approved (F-048)
 
@@ -19,7 +19,7 @@ Status: foundational mortal realm architecture approved under F-048. Internal st
 
 Pre-cultivation mortals remain outside this ten-realm progression. Higher immortal, divine and more extraordinary realms exist; their structure is private GM worldbuilding, with no ultimate cultivation ceiling. No fixed starting-world distribution or current practitioner implied by this architecture.
 
-Major realms confer qualitative transformation and multiplicative attribute growth; method quality meaningfully affects power within the same realm; Qi quantity and purity matter independently; realm superiority is substantial but not absolute. Respect F-041: physical-only Body Tempering, Qi Refining can equilibrate non-Luck attribute multipliers, Charm participates beyond Body Tempering, Luck unaffected. Respect F-042: Qi Purity acts as a Qi multiplier; exact resource mechanics remain open. F-043 delegates growth curves privately. Do not import historical campaign realms, values or mechanics.
+Major realms confer qualitative transformation and multiplicative attribute growth; method quality meaningfully affects power within the same realm; Qi quantity and purity matter independently; realm superiority is substantial but not absolute. Respect F-041: physical-only Body Tempering, Qi Refining can equilibrate non-Luck attribute multipliers, Charm participates beyond Body Tempering, Luck unaffected. Respect F-042 and F-051: Qi Purity acts as a Qi multiplier; quantity, capacity and persistent purity are distinct, with exact resource calculations outstanding. F-043 delegates growth curves privately. Do not import historical campaign realms, values or mechanics.
 
 ## 2. Internal realm progression — approved (F-049)
 
@@ -41,6 +41,15 @@ Foundation quality is a characteristic independent of realm and stage, affecting
 
 Superior methods facilitate stronger foundations; attaining Perfection before a major breakthrough improves foundation quality; extraordinary resources and inheritances can further enhance foundations. Existing foundations can be refined or repaired. No irreversible progression ceiling due to earlier choices. Foundation improvement must be rewarding without requiring exhaustive minor-stage optimization or player micromanagement. Preserve meaningful optional early breakthroughs under F-049 and actual benefits of System rewards under F-035. Foundation quality is not itself a realm, a skill rank, or Qi Purity; their exact interactions, thresholds, and calculations remain private design and validation work. Transcendent does not impose an ultimate ceiling.
 
-## 4. Remaining review topics
+## 4. Qi and Purity — approved (F-051)
 
-Qi and Purity, cultivation methods and quality, breakthrough and resource mechanics, qualitative powers, lifespan and world calibration, private higher cosmology and prelaunch tests. Exact realm multipliers, foundation effects and advancement thresholds are delegated private design work. Validate replacement rather than cumulative stacking of successive cultivation factors, preservation of base improvements, early breakthroughs, multiple-stage advancement, foundation enhancement/repair and meaningful rewards without permanent traps. Preserve meaningful natural progression, extraordinary gains, compatible inheritances, player agency and independent world standards.
+Cultivation-specific attributes, separate from the nine core attributes:
+- Qi: current available cultivated energy; expendable and naturally replenishable.
+- Qi Capacity: maximum quantity the practitioner can contain.
+- Qi Purity: independent persistent quality/potency multiplier, not an expendable resource or capped percentage.
+
+Effective Qi = current Qi × purity multiplier. Distinguish available energy quantity, capacity and effective potency; do not double-count purity as an additional reserve. Superior cultivation methods improve capacity, purity and recovery. Extraordinary resources and inheritances can enhance capacity and purity. Purity has no ultimate ceiling; higher realm alone does not guarantee superior purity. Routine expenditure and recovery managed by GM during authorized gameplay rather than requiring individual player commands. Exact units, capacity and regeneration curves, purity advancement, technique expenditure and breakthrough interactions remain private GM design and prelaunch validation work. Illustrative values are not canon. Preserve F-042 and F-050.
+
+## 5. Remaining review topics
+
+Cultivation methods and quality, breakthrough and resource mechanics, qualitative powers, lifespan and world calibration, private higher cosmology and prelaunch tests. Exact realm multipliers, foundation effects, Qi/purity curves and advancement thresholds are delegated private design work. Validate replacement of successive cultivation factors, preserved base improvements, early breakthroughs, multiple-stage advancement, foundation repair, Qi expenditure/recovery and purity potency without double counting. Preserve meaningful natural progression, extraordinary gains, compatible inheritances, player agency and independent world standards.
