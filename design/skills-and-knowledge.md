@@ -1,6 +1,6 @@
 # Skills and Knowledge — design review v0.1
 
-Status: hierarchy approved under F-036; mastery scale and world calibration approved under F-037. Detailed advancement and knowledge mechanics remain under review. No fictional state or implementation created.
+Status: hierarchy approved under F-036; mastery scale and world calibration approved under F-037. Learning model approved under F-038; detailed numerical interactions and knowledge mechanics remain under review. No fictional state or implementation created.
 
 ## 1. Skill hierarchy — approved (F-036)
 
@@ -37,6 +37,10 @@ Transcendent is a classification, not a ceiling; deeper mastery, discoveries and
 
 World calibration: GM establishes each world's ordinary attainable mastery ranges and exceptional outliers based on lifespan, educational infrastructure, available knowledge, technology, cultivation, innate faculties and actual opportunities. A local title such as Grandmaster is not proof of absolute System Rank 6. Short-lived ordinary mortal populations should not casually attain absolute Grandmaster or higher; those exceptional ranks require genuinely exceptional foundations, means or circumstances. No arbitrary hard world caps: a credible rare genius or extraordinary resource may surpass typical ranges; Adrian's actual advantages can exceed local standards. Do not rescale NPCs or world standards to match Adrian. Calibrate worlds and relevant disciplines before their use in gameplay, preserve consistent established baselines, and distinguish mastery from information, formal credentials, combat power and reward rarity. Exact starting-world distributions and domain-specific benchmarks are delegated design work; no actual NPC or state generated.
 
-## 3. Remaining review topics
+## 3. Learning and advancement — approved (F-038)
 
-Detailed automatic learning and advancement, knowledge representation, transfer/specialization semantics, integration of intelligence/talent and cultivation, and prelaunch acceptance. Test extensive synthetic competency sets, extraordinary intelligence, short-lived mortal experts, long-lived practitioners and cross-world comparisons. No unapproved exact progression formula, skill catalogue or world-specific numerical population distributions yet.
+Five complementary learning factors: Intelligence (processing and retaining information), Comprehension (understanding underlying principles), Talent (natural affinity for particular disciplines), Knowledge sources (quality and depth of available information), Experience (practical application and discovery). These are not mandatory simultaneous prerequisites; extraordinary mental attributes can compensate for ordinary learning constraints and enable exceptionally rapid acquisition, parallel learning, applicable cross-disciplinary transfer, synthesis and independent discovery beyond established local knowledge. No artificial daily learning caps, minimum training times, compulsory practice quotas or separate practice commands. Direct awarded mastery is actual proficiency, not an obligation to train afterward. Natural advancement must be grounded in authorized activity, instruction, reward or credible discovery, not arbitrary GM grants. GM handles routine calculation and records meaningful acquisitions/breakthroughs, not player-managed XP. Exact attribute interactions, numerical scaling and deterministic implementation remain open for coordinated character-attribute design and validation. No universal character level or hard ceiling on potential.
+
+## 4. Remaining review topics
+
+Knowledge representation, detailed transfer/specialization semantics, intelligence/talent and cultivation interactions and prelaunch acceptance. Test extensive synthetic competency sets, extraordinary intelligence, short-lived mortal experts, long-lived practitioners, cross-world comparisons, accelerated parallel learning and awarded mastery without repetitive practice. Exact numerical learning formulas, attribute definitions, skill catalogue and world-specific benchmarks remain outstanding.
