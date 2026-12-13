@@ -1,6 +1,6 @@
 # Cultivation — design review v0.1
 
-Status: foundational mortal realm architecture approved under F-048. Internal stages approved under F-049; exact thresholds, breakthrough mechanics, multipliers, resources, methods and private higher cosmology remain outstanding. No fictional state or implementation created.
+Status: foundational mortal realm architecture approved under F-048. Internal stages approved under F-049; foundation quality approved under F-050; exact thresholds, breakthrough mechanics, multipliers, resources, methods and private higher cosmology remain outstanding. No fictional state or implementation created.
 
 ## 1. Mortal realm architecture — approved (F-048)
 
@@ -27,6 +27,20 @@ Nine numbered stages per major mortal realm: Early (1–3), Middle (4–6), Late
 
 GM clarification of delegated scaling: each applicable cultivation attribute multiplier is the current cumulative factor relative to base, not a factor to multiply by every prior realm or stage factor. On advancement, replace the old factor with the new applicable factor; permanent base improvements and independent enhancements remain intact, without double counting. Body Tempering, Qi Refining equilibrium, Charm and Luck exclusions remain governed by F-041. Exact factor values, independent modifier stacking, and implementation remain private design and validation work. Illustrative values in discussion are not canon.
 
-## 3. Remaining review topics
+## 3. Cultivation foundation quality — approved (F-050)
 
-Breakthroughs and foundations, cultivation methods and quality, Qi and Purity, resource and training mechanics, qualitative powers, lifespan and world calibration, private higher cosmology and prelaunch tests. Exact realm multipliers and advancement thresholds are delegated private design work. Validate replacement rather than cumulative stacking of successive cultivation factors, preservation of base improvements, early breakthroughs, and multiple-stage advancement. Preserve meaningful natural progression, extraordinary gains, compatible inheritances, player agency and independent world standards.
+Foundation quality is a characteristic independent of realm and stage, affecting cultivation efficiency, Qi capacity, breakthrough potential, stability and strength within a realm.
+
+| Quality | General effect |
+|---|---|
+| Flawed | Reduced efficiency and stability |
+| Ordinary | Standard cultivation development |
+| Refined | Superior efficiency and strength |
+| Perfect | Exceptional stability and development |
+| Transcendent | Surpasses conventional cultivation standards |
+
+Superior methods facilitate stronger foundations; attaining Perfection before a major breakthrough improves foundation quality; extraordinary resources and inheritances can further enhance foundations. Existing foundations can be refined or repaired. No irreversible progression ceiling due to earlier choices. Foundation improvement must be rewarding without requiring exhaustive minor-stage optimization or player micromanagement. Preserve meaningful optional early breakthroughs under F-049 and actual benefits of System rewards under F-035. Foundation quality is not itself a realm, a skill rank, or Qi Purity; their exact interactions, thresholds, and calculations remain private design and validation work. Transcendent does not impose an ultimate ceiling.
+
+## 4. Remaining review topics
+
+Qi and Purity, cultivation methods and quality, breakthrough and resource mechanics, qualitative powers, lifespan and world calibration, private higher cosmology and prelaunch tests. Exact realm multipliers, foundation effects and advancement thresholds are delegated private design work. Validate replacement rather than cumulative stacking of successive cultivation factors, preservation of base improvements, early breakthroughs, multiple-stage advancement, foundation enhancement/repair and meaningful rewards without permanent traps. Preserve meaningful natural progression, extraordinary gains, compatible inheritances, player agency and independent world standards.
