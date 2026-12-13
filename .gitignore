@@ -1,0 +1,10 @@
+# Local secrets and deployment artifacts
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.dump
+*.backup
+*.zip
+__pycache__/

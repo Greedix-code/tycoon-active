@@ -1,0 +1,16 @@
+{
+  "format_version": 1,
+  "campaign_repository": "Greedix-code/tycoon-game-II",
+  "phase": "design",
+  "deployment_status": "not_deployed",
+  "deployment_authorized": false,
+  "gameplay_authorized": false,
+  "game_manifest": null,
+  "live_binding": null,
+  "approved_canon_ref": null,
+  "installation_id": null,
+  "database_project_id": null,
+  "backup_destination": null,
+  "engine_lock_path": "infrastructure/engine-lock.json",
+  "decision_log_path": "design/decisions.md"
+}

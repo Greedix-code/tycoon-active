@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "release_id": "0.1.0-rc.1",
+  "runtime_version": "0.1.0-dev",
+  "interface_version": 1,
+  "core_source_commit": "738da5e53138b638e467796c994eb640a09d2a3e",
+  "core_archive_sha256": "5f2d432f471285ef6187f1da279be83d469ba851a6fdb424ef08df68c04c2f6e",
+  "game_repository": "Greedix-code/tycoon-game-II",
+  "canon_ref": null,
+  "provider": null,
+  "database_project_id": null,
+  "installation_id": null,
+  "backup_destination": null,
+  "game_manifest_path": "game/manifest.json",
+  "gm_policy_path": "gm/README.md",
+  "handoff_path": "handoff/current.md"
+}
