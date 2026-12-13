@@ -1,6 +1,6 @@
 # Cultivation — design review v0.1
 
-Status: foundational mortal realm architecture approved under F-048. Exact stages, breakthroughs, multipliers, resources, method mechanics and private higher cosmology remain outstanding. No fictional state or implementation created.
+Status: foundational mortal realm architecture approved under F-048. Internal stages approved under F-049; exact thresholds, breakthrough mechanics, multipliers, resources, methods and private higher cosmology remain outstanding. No fictional state or implementation created.
 
 ## 1. Mortal realm architecture — approved (F-048)
 
@@ -21,6 +21,12 @@ Pre-cultivation mortals remain outside this ten-realm progression. Higher immort
 
 Major realms confer qualitative transformation and multiplicative attribute growth; method quality meaningfully affects power within the same realm; Qi quantity and purity matter independently; realm superiority is substantial but not absolute. Respect F-041: physical-only Body Tempering, Qi Refining can equilibrate non-Luck attribute multipliers, Charm participates beyond Body Tempering, Luck unaffected. Respect F-042: Qi Purity acts as a Qi multiplier; exact resource mechanics remain open. F-043 delegates growth curves privately. Do not import historical campaign realms, values or mechanics.
 
-## 2. Remaining review topics
+## 2. Internal realm progression — approved (F-049)
 
-Internal realm stages and advancement, breakthroughs and foundations, cultivation methods and quality, Qi and Purity, resource and training mechanics, qualitative powers, lifespan and world calibration, private higher cosmology and prelaunch tests. Exact realm multipliers, stages and thresholds are not yet approved. Preserve meaningful natural progression, extraordinary gains, compatible inheritances, player agency and independent world standards.
+Nine numbered stages per major mortal realm: Early (1–3), Middle (4–6), Late (7–9), followed by Perfection (full realization of the realm). Minor stages progressively increase strength. Major breakthroughs confer multiplicative attribute growth and qualitative transformations. Superior methods and foundations create substantial differences between practitioners in the same stage. Sufficient advancement can cross multiple stages at once; no artificial waiting periods or time gates. A practitioner may choose a major breakthrough before Perfection, with consequences for foundation quality. Exact eligibility, foundation effects and breakthrough mechanics remain for review.
+
+GM clarification of delegated scaling: each applicable cultivation attribute multiplier is the current cumulative factor relative to base, not a factor to multiply by every prior realm or stage factor. On advancement, replace the old factor with the new applicable factor; permanent base improvements and independent enhancements remain intact, without double counting. Body Tempering, Qi Refining equilibrium, Charm and Luck exclusions remain governed by F-041. Exact factor values, independent modifier stacking, and implementation remain private design and validation work. Illustrative values in discussion are not canon.
+
+## 3. Remaining review topics
+
+Breakthroughs and foundations, cultivation methods and quality, Qi and Purity, resource and training mechanics, qualitative powers, lifespan and world calibration, private higher cosmology and prelaunch tests. Exact realm multipliers and advancement thresholds are delegated private design work. Validate replacement rather than cumulative stacking of successive cultivation factors, preservation of base improvements, early breakthroughs, and multiple-stage advancement. Preserve meaningful natural progression, extraordinary gains, compatible inheritances, player agency and independent world standards.
