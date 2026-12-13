@@ -10,8 +10,9 @@ Record each substantive owner approval with stable ID, date, exact scope, status
 | F-004 | Approved owner direction | Design only until separate explicit deployment/gameplay authorization. | Same brief |
 | F-005 | Approved owner direction | Greedix-code/tycoon-game-II is the campaign design repository; rpg-engine remains reusable upstream. | Owner repository configuration request, 2026-12-13 |
 | F-006 | Approved owner direction | Retain the combination of modern tycoon, cultivation and multiversal System power fantasy; rebuild campaign-specific mechanics from first principles rather than inheriting old mechanics. | Owner approval of genre proposal, 2026-12-13 |
+| F-007 | Approved owner direction | Original modern Earth-like world with predominantly Chinese cultural influences and independent history/nations; ordinary civilization, scarce and genuinely secret cultivation civilization, and gradually discoverable greater multiversal existence. Independent power scales, expanding horizons, coexistence of mundane and extraordinary genres. GM privately designs geography, history, factions and hidden cosmology. | Owner approval of world proposal, 2026-12-13 |
 
 GM administrative baseline: pin accepted release v0.1.0-rc.1; independent repository layout and unbound template. Not a mechanic or authorization to install.
 
 ## Open decisions
-World setting, extraordinary advantage and System design, progression philosophy, detailed narrative authority, protagonist foundation. Resolve sequentially as useful. No approval inferred from earlier campaign decisions.
+Extraordinary advantage and System design, progression philosophy, detailed narrative authority, protagonist foundation. Resolve sequentially as useful. No approval inferred from earlier campaign decisions.
