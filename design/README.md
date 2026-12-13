@@ -18,4 +18,4 @@ The old campaign drifted toward administrative realism, restrictive time, ineffe
 6. Separately authorize isolated deployment; validate actual connector, permissions, campaign rules and recovery.
 7. Separately authorize genesis and gameplay.
 
-Current next step: campaign identity. No setting, protagonist, System, stat list, reward curve, time unit, economy or module choice approved yet. Preserve mystery; record only actual approvals as decisions.
+Approved campaign identity (F-006): modern tycoon, cultivation and multiversal System power fantasy. No old mechanics inherited. Current next step: starting world and relationship between ordinary civilization and cultivation. No detailed setting, protagonist, System mechanics, stat list, reward curve, time unit, economy or module choice approved yet. Preserve mystery; record only actual approvals as decisions.
