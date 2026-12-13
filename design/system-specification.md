@@ -1,11 +1,11 @@
 # Multiversal Ascension System — detailed review draft v0.1
 
-Status: mixed approved decisions and review proposals, not deployed implementation. Section 1 eligibility is approved under F-016–F-017; other detailed sections remain proposals. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
+Status: mixed approved decisions and review proposals, not deployed implementation. Section 1 wealth gameplay design is approved under F-016–F-018; technical implementation and validation remain outstanding. Other detailed sections remain proposals. Review one section at a time; current review is reward rarity. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
 
 ## Design goals
 A permanent loyal advantage, not an employer, generic quest dispenser or narrowly tailored research assistant. Reliable financial freedom; meaningful, truly randomized acquisition; qualitative evolution; frictionless integration; optional goals; unlimited personal ambition. Surprise should come from what is gained and what possibilities open, not contrived penalties. No compulsory tasks, artificial caps on power, or rubber-banding the world. Preserve independent earned growth and player authority.
 
-## 1. Wealth — approved exclusion-based eligibility (F-016–F-017)
+## 1. Wealth — approved gameplay design (F-016–F-018)
 
 All genuine settled expenditures made by Adrian or his controlled organizations qualify by default, including autonomous organizational expenditure from the organization's own revenue. Initial rebate is 200% of eligible expenditure, paid to Adrian's personal account. No positive eligibility catalog, spending caps, cooldowns, diminishing returns or artificial financial scrutiny. The System's funds are legitimate within the fictional economy. Ordinary profitable resale does not invalidate an honest purchase.
 
