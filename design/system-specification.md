@@ -1,0 +1,86 @@
+# Multiversal Ascension System — detailed review draft v0.1
+
+Status: PROPOSAL, not adopted canon or implementation. Owner approved initial 200% eligible expenditure rebate and general reward architecture (F-016), not all details below. Owner explicitly requires a substantially developed System and prelaunch validation to avoid repeated foundational revisions. F-008–F-010 govern. No fictional state, reward results, or deployment authorized.
+
+## Design goals
+A permanent loyal advantage, not an employer, generic quest dispenser or narrowly tailored research assistant. Reliable financial freedom; meaningful, truly randomized acquisition; qualitative evolution; frictionless integration; optional goals; unlimited personal ambition. Surprise should come from what is gained and what possibilities open, not contrived penalties. No compulsory tasks, artificial caps on power, or rubber-banding the world. Preserve independent earned growth and player authority.
+
+## 1. Wealth — approved baseline, proposed operational detail
+- Initial rebate is exactly 2x eligible final consideration paid, in addition to the acquired good or service. Example: 10,000 balance, pay 4,000, rebate 8,000, final balance 14,000. No cooldown, per-day ceiling or discretionary approval. The rebate settles atomically with the qualifying expenditure. Treat System funds as legitimate in this fictional world; no invented bank delays, tax investigations or provenance obstacles.
+- Eligible: genuine final purchase of goods/services, real assets, external investments, business acquisition, wages, third-party operating expenses within actual authority, whether directly or via authorized controlled organizations. Return the rebate to Adrian's designated personal account; do not move company money without authority. Preserve ownership, legal entity and financial reporting distinctions without narrating paperwork.
+- Not eligible: transfers of existing funds among accounts or controlled entities, gifts of cash as such, debt principal/repayment, self-dealing that merely cycles money, canceled/unsettled purchases. Do not count a capital contribution and the subsequent external expenditure twice. An external investment counts once on settlement of genuine acquisition, not every movement of the same holding. Ordinary profitable resale does not retroactively invalidate an honest purchase. No cooldown to prevent legitimate fast spending.
+- Refunds/reversals: adjust rebate for the refunded eligible basis at the ORIGINAL multiplier. Example: a 4,000 purchase at 2x followed by 1,000 refund reverses 2,000 rebate; net cash adjustment -1,000. Disclose effect before a voluntary reversal; do not silently drain balance or fabricate penalties. If funds unavailable, separately resolve a legitimate correction without creating surprise insolvency; exact handling is an open implementation decision. Distinguish accounting correction from punishment.
+- Exact decimal accounting, stable acquisition/settlement IDs, original rate and basis, one rebate per settled eligible acquisition. Record both spend and rebate in one authorized ledger batch. No second counting due to retries. Economic scale/precision and currency name not yet decided.
+- Direct fictional purchase opportunities should be plentiful; do not deliberately hide inventory or force repetitive purchases merely to accumulate money. Once wealthy, larger acquisitions and productive opportunities should appear organically. Wealth is not the only way to advance.
+
+## 2. Acquisition — proposed reward design
+A draw is a genuine grant from across realities. No hidden forced category based on the protagonist's present activity, GM selection of rarity, rerolls because an outcome is inconvenient, or forced use of a reward. Broad acquisition, not a shop disguised as a lottery.
+
+### Baseline rarity distribution (draft, basis points)
+Use seven absolute significance bands; rarity describes intrinsic capability and scope, never merely usefulness to Adrian's current stage. Higher bands may exceed current world's entire capacity. The labels and thresholds below are proposals.
+
+| Band | Weight | Illustrative capability scope |
+|---|---:|---|
+| Common | 3000 | Useful quality resources, skills or possessions; not rubbish |
+| Uncommon | 2700 | Exceptional mundane or entry-level supernatural capabilities |
+| Rare | 2300 | Outstanding supernatural or extraordinary civilization-level advantages |
+| Epic | 1300 | Transformative powers, exceptional inheritances or major technological breakthroughs |
+| Legendary | 550 | Civilization-shaping or exceptionally powerful inheritances |
+| Mythic | 140 | World-transcending or fundamental-law-scale advantages |
+| Transcendent | 10 | Extraordinary beyond-world capabilities; no fixed ultimate ceiling |
+
+Total 10,000. Probability Rare+ 43%, Epic+ 20%, Legendary+ 7%, Mythic+ 1.5%, Transcendent 0.1%. These are starting proposals, not historical rarity mechanics. Absolute scope needs concrete calibration against the cultivation/cosmology rules before acceptance. A reward's tier is distinct from quantity, restrictions, integration requirements and current usability. Never label a minor consumable Mythic merely because it is convenient.
+
+### Independent family distribution (draft)
+| Family | Weight (basis points) |
+|---|---:|
+| Cultivation methods and inheritances | 1300 |
+| Physiques, bloodlines and innate traits | 1000 |
+| Skills, mastery and knowledge | 1400 |
+| Artifacts, tools and equipment | 1300 |
+| Consumables and materials | 1200 |
+| Technology and blueprints | 1100 |
+| Property, enterprises and productive assets | 1000 |
+| Extraordinary opportunities, domains and travel | 900 |
+| Companions and other unusual capabilities | 800 |
+
+Total 10,000. Independent rolls for tier and family; then select an actual eligible entry from a versioned precommitted weighted pool for that combination. Every enabled combination must be populated and capable of honoring the drawn tier before use. No need for real-world copyrighted franchise tie-ins. Categories are not quotas or mutually exclusive descriptions of a reward; each entry has a single draw family to avoid double weighting. No category drift based on current activities. Companion grants must preserve independent agency; a companion opportunity is not automatic ownership of a person.
+
+### Value and freshness
+- Each reward has a defined name, intrinsic tier, family, concrete effect, quantity, scope, activation/integration requirements, duration if finite, and applicable limitations. Do not replace specificity with a vague future promise. Significant effects must be reflected in actual records and later narrative.
+- Common still means useful; no junk filler, empty results, token fragments with no usable path, or ordinary trinkets masquerading as supernatural rewards.
+- Powerful but presently unusable grants remain secure and inspectable, with clear routes to use. No confiscation or forced delay purely for balancing. If the declared reward includes safe integration, provide it; do not impose new requirements afterward. Genuine explicit prerequisites of a reward can exist.
+- Stackable repeats add value; redundant unique grants use a predeclared non-wasteful equivalent policy. Do not silently reroll or weaken rarity. Proposed policy: exclude already-owned nonrepeatable entries before selection within same tier/family; if no valid entries remain, stop before consuming the draw and expand reviewed pool. Exact exhaustion policy and pool update authority require review. Avoid intentionally tiny pools.
+- Player may inspect, store, use, study, trade or decline use within established rules. No automatic permanent body/soul changes, companion contracts, travel or commitments just because an item was drawn.
+
+## 3. Draw entitlements and pacing — proposal
+- Awakening: one complimentary standard draw, plus ordinary starting functions and a concise orientation; no preselected jackpot. Do not force a mission to unlock basic use.
+- Recurring reserve: one standard draw credit per seven elapsed fictional days, accumulated automatically during authorized time spans, never real time; no loss on missed days, daily login demands or mandatory check-in. This is a supplementary opportunity, not a time gate for cultivation or any other progress. Credit accrual frequency is explicitly open to owner tuning.
+- Optional missions: disclosed objective and exact guaranteed terms or draw credit class/count before acceptance. Rewards are randomized at claim; no hidden penalty, refusal penalty or retroactive requirement change. Meaningful varied missions arise without prompting, are not compulsory for progression, and do not require Adrian to micromanage every step. If he independently satisfies an offered condition before acceptance, permit retroactive completion only when disclosed policy allows it; do not invent historical offers.
+- Achievements: genuinely significant first accomplishments across wealth, cultivation, mastery, influence, discovery, creation and other pursuits can grant one or more disclosed credits. Stable milestone identities prevent double awards; no farming trivial micro-actions. No compulsory mission dependency. Draft milestone eligibility rubric and exact award schedule still needed.
+- Surprise opportunities: GM may introduce meaningful world/System opportunities; random checks only where explicitly specified, not mandatory each turn. No hidden per-turn quota; no arbitrary draw minting to make a scene succeed.
+- Evolution: new features plus defined rewards/credits at achieved thresholds; no obligation to claim/use an item immediately.
+- Draw credits are persistent entitlements, distinct from actual reward outcomes. Player can accumulate and batch draws; each resolves independently with receipt and secure resulting grant. No spending ordinary wealth on unlimited random rolls by default; financial growth should not trivialize every other acquisition. Future special pools/focused draws may be added only through reviewed evolution rules.
+- Reserve and milestones should supplement player-led progress, not reward idle time as the sole optimal path. Long authorized time skips accrue valid credits and resolve relevant scheduled events without player-facing bookkeeping.
+
+## 4. Evolution — proposed model
+System stages are distinct from cultivation realm and other personal measures. Growth should be achievable through multiple paths. No hidden required mission chain, compulsory purchases, daily streak, or universal character XP.
+Proposed evolution currency: Ascension milestones, meaning genuine first qualitative achievements. A milestone ledger tracks scope and provenance; meaningful financial independence, real breakthroughs, original mastery, lasting influence and world discovery can qualify. Do not award a point for every purchase, practice session or redundant possession. Exact threshold/qualification table and early/late cadence remain open and must be completed before approval. Avoid subjective invisible gates; expose progress and requirements for the next evolution, keep future unlock details private. Reward rarity and earned advancement are independent; lucky draws may create opportunities for milestones, not automatically substitute for actually achieving them unless rule expressly says so.
+Each evolution should materially change how the System can serve Adrian (new functional capabilities or meaningful expansion), not merely increment cashback. No artificial ceilings on future capabilities. Do not disclose the future unlock catalog here; require a private versioned evolution plan with first three stages concretely defined and extensible later-stage rules, approved at the appropriate abstraction level. Preserve existing entitlements, earned rewards, current capability and acquisition terms through evolution. A rate change applies prospectively, not to past spending/refunds. Exact next stage conditions, multipliers, costs and odds not approved.
+
+## 5. Integration, inventory and assistance — proposal
+Unlimited ordinary System inventory capacity for compatible items, with organized summaries/search and immediate retrieval where authorized and physically appropriate. Do not require slots, sorting or weight management; define boundaries for living entities, real estate, active commitments and hazardous artifacts. Property is represented as ownership, not stored as a building in a pocket. Acquired knowledge and skills distinguish information from actual mastery; grant the exact promised ability, with immediate integration where explicitly part of reward. System may explain, appraise, organize, compare, identify options and support authorized action; no lies, coercion, forced choices or hidden agenda. It need not be omniscient about all external facts; clearly distinguish known information and uncertainty. GM does not use the System to manufacture an endless mandatory tutorial. Status is concise on request and at meaningful changes, not a per-turn wall of statistics. Appearance/Charm, Luck and personal attributes are to be addressed in separate character mechanics, not silently inherited.
+
+## 6. Runtime design boundary
+Pinned core supports exact receipt-bound RNG draws, typed records, scheduling and optional ledger. It does NOT implement rebate, weighted loot, eligibility or evolution. Propose campaign-specific trusted module(s) only for deterministic invariants that justify them; GM handles narrative generation, future lore and qualitative adjudication. Weighted selection must use a frozen/versioned pool and exact basis point boundaries, with stable draw/entitlement ID, no preview or reroll. A single atomic authorized draw should consume entitlement and commit actual grant and RNG receipt; if the pinned module interface cannot support conditional settlement atomically, design a durable committed draw entitlement/outcome and exact subsequent settlement with reconciliation, never treat an uncommitted preview as a result. Verify exact handler interface before implementing. Rebate requires atomic ledger settlement and checked acquisition basis. No change to upstream core without concrete deficiency and explicit release adoption. No campaign database or module has been deployed.
+
+## 7. Acceptance gates before launch
+Review approved mechanical specification, reward calibration, real reward entries with fully described effects, pool diversity/coverage, repeat handling, all grant schedules, mission lifecycle, milestones and exact evolution thresholds, inventory/assistance boundaries, then validate representative cases offline or isolated testing after authorization. Do not rerun upstream acceptance absent concrete deficiency.
+- Early game: starting balance can fund ordinary shopping and financial independence; early cultivation can advance without fortunate reward; first draw yields a genuinely usable/meaningful possibility.
+- Finance: personal purchase, corporate acquisition, capital transfer plus external expense, resale, refund after evolution, partial settlement, duplicate retry, large and fractional values. No double counting or artificial spend caps.
+- Rewards: all rarity and family endpoints map correctly; all combinations populated; no silent exclusions, dead grants, forced activation or category tailoring; exact repeat/unique handling; independent draw receipts; verify large simulated distribution against expected tolerance without choosing seeds for desired outcomes. Small samples may naturally vary.
+- Cadence: long and short authorized spans, missed reserve periods, batch claims, milestone uniqueness, unaccepted/declined missions, ordinary independent advancement; no admin time advances.
+- Evolution: different progression paths qualify; no circular spend exploit masquerading as achievement; qualitative new capability, preserved old ownership and frozen terms, no retroactive rate changes; meaningful stage cadence with early, middle and far-horizon hypothetical scenarios.
+- Narrative: sample reward draws across unrelated activities; spectacular rewards get real consequences, no forced counterbalance, mundane rewards useful, hidden martial world remains coherent; System remains loyal and does not dictate protagonist choices.
+- Persistence: verify campaign-specific deterministic implementation, stale revisions, replay and interrupted settlement against pinned runtime; no invented successful commits. Isolated synthetic fixtures only, no actual campaign genesis.
+- Final review: resolve all open decisions, owner approves governing mechanics, verify draft vs approved paths, no new infrastructure without separate authority. Passing representative tests reduces rework risk, not a promise of zero future revisions.

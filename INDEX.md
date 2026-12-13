@@ -9,6 +9,7 @@ Resolve main to an exact commit before reading. This is a design repository; no 
 | Unbound deployment template | infrastructure/binding.example.json |
 | Design charter and roadmap | design/README.md |
 | Decision ledger | design/decisions.md |
+| System mechanics review draft (not approved canon) | design/system-specification.md |
 | GM operating policy | gm/README.md |
 | Project bootstrap replacement | gm/project-instructions.md |
 | Latest design handoff | handoff/current.md |
