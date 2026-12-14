@@ -100,11 +100,11 @@ BEGIN
  IF eligible THEN RETURN tycoon.mandate_snapshot(ctx,p,actor,account,action_value,ref);END IF;
  RETURN tycoon.independent_management(p,actor,account,ref,(ctx->>'revision')::bigint,action_value);
 END $$;
-CREATE FUNCTION tycoon.segment_group_valid(s tycoon.operating_segment,p uuid,rev bigint) RETURNS boolean LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+CREATE FUNCTION tycoon.segment_group_valid(s tycoon.operating_segment,p uuid,rev bigint) RETURNS boolean LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
  BEGIN
  RETURN (SELECT s.rebate_eligible=tycoon.control_at(a.owner_id,p,rev) AND (s.rebate_eligible OR tycoon.fraction_at(a.owner_id,p,rev)>0) AND NOT tycoon.control_at(b.owner_id,p,rev) AND NOT tycoon.control_at(c.owner_id,p,rev) AND a.owner_id<>b.owner_id AND a.owner_id<>c.owner_id
  FROM rpg_ledger.accounts a,rpg_ledger.accounts b,rpg_ledger.accounts c WHERE a.id=s.company AND b.id=s.customer AND c.id=s.vendor);
- END $;
+ END $$;
 
 CREATE FUNCTION tycoon.amend_terms(sid uuid,v jsonb,rev bigint,t bigint) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE s tycoon.operating_segment%ROWTYPE;o tycoon.origin%ROWTYPE;boundary date;end_value date;q jsonb;terms jsonb;
