@@ -131,7 +131,7 @@ BEGIN
       effects:=effects||jsonb_build_array(pg_temp.at_effect('event.emit',jsonb_build_object('id',remedy,'type','tycoon.condition_fact','visibility','private','data',v),t),pg_temp.at_effect('tycoon.condition_record',jsonb_build_object('fact_id',remedy),t));
      END;
     END IF;
-    q:=pg_temp.time_req(effects,sc||hs,t);receipt:=pg_temp.checked(q);
+    q:=pg_temp.time_req(effects,sc||ARRAY['tycoon.condition_record'],t);receipt:=pg_temp.checked(q);
     actid:=tycoon.id_for(did,'activation');
     PERFORM rpg.require(tycoon.material_remaining(did,(SELECT revision FROM rpg.installation))=0 AND EXISTS(SELECT 1 FROM rpg.records WHERE id=outcome AND entity_id=p) AND (SELECT count(*) FROM tycoon.reward_effect WHERE activation_id=actid)=jsonb_array_length(tycoon.adapter_for(entry)->'mechanical_effects') AND rpg.commit(q)=receipt,'upper material exact activation, durable outcome, stock and retry');
     IF entry IN('R5-5-A','R5-5-B') THEN PERFORM rpg.require(tycoon.condition_at((SELECT revision+1 FROM rpg.installation))->>'label'='healthy','actual compatible damage restored'); END IF;
