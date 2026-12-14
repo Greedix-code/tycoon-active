@@ -638,6 +638,82 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.cultivation_method",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "efficiency": "string",
+        "capacity": "string",
+        "recovery": "string",
+        "purification": "string",
+        "passive_fraction": "string",
+        "min_realm": "string",
+        "max_realm": "string",
+        "basis": "string"
+      },
+      "required": [
+        "efficiency",
+        "capacity",
+        "recovery",
+        "purification",
+        "passive_fraction",
+        "min_realm",
+        "max_realm",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.cultivation_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "kind": "string",
+        "method_id": "string",
+        "from_tick": "string",
+        "to_tick": "string",
+        "engaged": "string",
+        "details": "object",
+        "basis": "string",
+        "compatibility": "string"
+      },
+      "required": [
+        "principal",
+        "kind",
+        "method_id",
+        "from_tick",
+        "to_tick",
+        "engaged",
+        "details",
+        "basis",
+        "compatibility"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.preparation_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "realm": "string",
+        "work_equivalent": "string",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "realm",
+        "work_equivalent",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
