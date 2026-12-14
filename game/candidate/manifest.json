@@ -1201,6 +1201,77 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.capability_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "kind": "string",
+        "inputs": "array",
+        "workspace_id": "string",
+        "output_id": "string",
+        "consent": "boolean",
+        "safe": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "kind",
+        "inputs",
+        "workspace_id",
+        "output_id",
+        "consent",
+        "safe",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.research_workspace",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "source": "string",
+        "description": "string",
+        "nonliving_only": "boolean",
+        "private_access": "boolean",
+        "reusable": "boolean"
+      },
+      "required": [
+        "source",
+        "description",
+        "nonliving_only",
+        "private_access",
+        "reusable"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.anchor_map",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "source": "string",
+        "anchors": "array",
+        "compatibility": "string",
+        "limitations": "string",
+        "travel_authorized": "boolean"
+      },
+      "required": [
+        "source",
+        "anchors",
+        "compatibility",
+        "limitations",
+        "travel_authorized"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
