@@ -73,7 +73,8 @@ BEGIN
  BEGIN
   UPDATE tycoon.grants SET quantity=quantity+1;
   RAISE EXCEPTION 'immutable grant mutation succeeded' USING ERRCODE='PZ099';
- EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM<>'immutable history' THEN RAISE; END IF;
  END;
  PERFORM rpg.require((SELECT tick FROM rpg.installation)=0,'unexpected fixture tick');
  RAISE NOTICE 'isolated nested RNG/ledger smoke assertions passed (no catalog results emitted)';
