@@ -233,6 +233,7 @@ BEGIN
   SELECT to_tick INTO reward_tick FROM tycoon.activity WHERE operation_id=op;
   IF NOT FOUND THEN SELECT tick INTO reward_tick FROM tycoon.reward_activation WHERE operation_id=op; END IF;
   IF reward_tick IS NULL THEN SELECT min(tick) INTO reward_tick FROM tycoon.milestone_achievement WHERE operation_id=op; END IF;
+  IF reward_tick IS NULL THEN SELECT min(tick) INTO reward_tick FROM tycoon.financial_achievement WHERE operation_id=op; END IF;
   PERFORM rpg.require(reward_tick IS NOT NULL AND NOT EXISTS(SELECT 1 FROM tycoon.milestone_achievement mm WHERE mm.operation_id=op AND mm.tick<>reward_tick),'evolution settlement tick mismatch');
   FOR ordinal_value IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.check_credit(op,p,'evolution',ev.id,ordinal_value,terms->>'class',reward_tick); expected_credits:=expected_credits+1; END LOOP;
   expected_evolutions:=expected_evolutions+1; stage_value:=stage_value+1;
