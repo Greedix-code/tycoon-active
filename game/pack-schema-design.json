@@ -1,0 +1,209 @@
+{
+  "status": "design_only_not_runtime_manifest",
+  "format_version": 1,
+  "engine": {
+    "release": "0.1.0-rc.1",
+    "runtime": "0.1.0-dev",
+    "interface": 1,
+    "commit": "071e4f826a5403a103c2c96e848f5008daad3c97"
+  },
+  "clock": {
+    "unit": "minute",
+    "calendar": "Gregorian-length fictional local calendar",
+    "anchor": "private opening specification NW-02"
+  },
+  "modules": [
+    {
+      "name": "ledger",
+      "version": "0.1.0-dev",
+      "config": {
+        "denominations": {
+          "CR": 2,
+          "VM": 2,
+          "SD": 2,
+          "OU": 2,
+          "SH": 0,
+          "IE": 6
+        }
+      }
+    },
+    {
+      "name": "tycoon",
+      "version": "1.0.0-candidate",
+      "status": "not implemented",
+      "actions": [
+        "payment",
+        "refund",
+        "period",
+        "draw",
+        "activate",
+        "milestone",
+        "progress",
+        "daily"
+      ]
+    }
+  ],
+  "streams": [
+    "tycoon.rarity",
+    "tycoon.family",
+    "tycoon.entry",
+    "tycoon.mission",
+    "tycoon.mission_choice",
+    "tycoon.system_event",
+    "tycoon.event_kind",
+    "tycoon.event_quality",
+    "tycoon.event_attribute",
+    "tycoon.world_fortune",
+    "tycoon.conflict"
+  ],
+  "coreRecords": [
+    {
+      "type": "tycoon.character",
+      "scope": "entity",
+      "fields": {
+        "display_name": "string",
+        "age": "integer",
+        "condition": "string",
+        "appearance": "string",
+        "summary": "string"
+      },
+      "player_fields": [
+        "display_name",
+        "age",
+        "condition",
+        "appearance",
+        "summary"
+      ]
+    },
+    {
+      "type": "tycoon.mandate",
+      "scope": "entity",
+      "fields": {
+        "principal": "string",
+        "scope": "object",
+        "reserved": "array",
+        "parent": "string",
+        "effective_tick": "string",
+        "revoked_tick": "string"
+      },
+      "player_fields": []
+    },
+    {
+      "type": "tycoon.objective",
+      "scope": "entity",
+      "fields": {
+        "objective": "string",
+        "status": "string",
+        "mandate_id": "string",
+        "next_step": "string",
+        "due_tick": "string"
+      },
+      "player_fields": [
+        "objective",
+        "status"
+      ]
+    },
+    {
+      "type": "tycoon.thread",
+      "scope": "global",
+      "fields": {
+        "static_ref": "string",
+        "aim": "string",
+        "next_step": "string",
+        "due_tick": "string",
+        "visibility": "string"
+      },
+      "player_fields": []
+    },
+    {
+      "type": "tycoon.knowledge",
+      "scope": "entity",
+      "fields": {
+        "subject_id": "string",
+        "claim": "string",
+        "source": "string",
+        "confidence": "string",
+        "disclosed_tick": "string"
+      },
+      "player_fields": [
+        "subject_id",
+        "claim",
+        "source",
+        "confidence"
+      ]
+    },
+    {
+      "type": "tycoon.relationship",
+      "scope": "entity",
+      "fields": {
+        "counterparty_id": "string",
+        "observed": "string",
+        "private_belief": "string",
+        "commitments": "array"
+      },
+      "player_fields": [
+        "counterparty_id",
+        "observed"
+      ]
+    },
+    {
+      "type": "tycoon.asset_title",
+      "scope": "entity",
+      "fields": {
+        "asset_id": "string",
+        "ownership_fraction": "string",
+        "control": "boolean",
+        "description": "string",
+        "denomination": "string"
+      },
+      "player_fields": [
+        "asset_id",
+        "ownership_fraction",
+        "control",
+        "description",
+        "denomination"
+      ]
+    }
+  ],
+  "moduleTables": [
+    "financial_settlement",
+    "refund_basis",
+    "operating_segment",
+    "period_cursor",
+    "entitlement",
+    "reward_draw",
+    "reward_grant",
+    "achievement",
+    "ascension_state",
+    "evolution_grant",
+    "progress_accumulator",
+    "skill_mastery",
+    "cultivation_state",
+    "daily_cursor",
+    "mission_offer",
+    "system_event"
+  ],
+  "taskTypes": [
+    "tycoon.day_boundary",
+    "tycoon.period_boundary",
+    "tycoon.world_milestone",
+    "tycoon.objective_milestone"
+  ],
+  "eventTypes": [
+    "tycoon.settlement",
+    "tycoon.draw_granted",
+    "tycoon.activation",
+    "tycoon.achievement",
+    "tycoon.evolution",
+    "tycoon.breakthrough",
+    "tycoon.daily",
+    "tycoon.world",
+    "tycoon.disclosure"
+  ],
+  "constraints": [
+    "Candidate names and logical field shapes only: not runnable manifest.",
+    "No private nested field in public projection. Required fields, nullability, enum validation, FK and exact numeric semantics must be implemented and tested.",
+    "No game-specific UUID, credential, database binding, canon deployment digest or live state here.",
+    "Finalize actual manifest only after reviewed module and exact canon build; status.json remains unbound."
+  ]
+}
