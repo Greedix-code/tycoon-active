@@ -22,3 +22,5 @@ Phase 9L: install-frontier.sql after install-comprehension.sql; frontier-smoke.s
 Phase 9M: install-conflict.sql then install-condition.sql after install-frontier.sql; condition-smoke.sql after frontier smoke. Actual condition, recovery, ordinary healing and bounded conflict. 357 checks, run 49356564100. See design/phase-9m-evidence.md for scope and limits.
 
 Phase 9N: install-risk.sql after install-condition.sql; risk-smoke.sql after condition smoke. Actual premature breakthrough with disclosed readiness, dedicated draw and atomic consequence. 373 checks, run 49358411809. See design/phase-9n-evidence.md for scope and limits.
+
+Phase 9O: install-period.sql includes immutable segment_close and dedicated tycoon.settle_segment; period-smoke.sql exercises early settlement before governance change and frozen monthly reconciliation. 402 checks, run 49359430880. See design/phase-9o-evidence.md for scope and limits.

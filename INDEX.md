@@ -9,7 +9,7 @@ Resolve main to an exact commit. Design and isolated implementation only; no liv
 | Private System catalog and cadence | gm/system/README.md |
 | Detailed progression / economy | canon/progression-model.md; canon/economy-model.md |
 | Software design / schema plan | game/runtime-design.md; game/pack-schema-design.json; game/candidate/README.md; game/runtime/README.md |
-| Acceptance and evidence | game/acceptance.md; design/phase-9n-evidence.md; design/phase-9m-evidence.md; design/phase-9l-evidence.md; design/phase-9k-evidence.md; design/phase-9j-evidence.md; design/phase-9i-evidence.md; design/phase-9h-evidence.md; design/phase-9g-evidence.md; design/phase-9f-evidence.md; design/phase-9e-evidence.md; design/phase-9d-evidence.md; design/phase-9c-evidence.md; design/phase-9b-evidence.md; design/phase-9-evidence.md |
+| Acceptance and evidence | game/acceptance.md; design/phase-9o-evidence.md; design/phase-9n-evidence.md; design/phase-9m-evidence.md; design/phase-9l-evidence.md; design/phase-9k-evidence.md; design/phase-9j-evidence.md; design/phase-9i-evidence.md; design/phase-9h-evidence.md; design/phase-9g-evidence.md; design/phase-9f-evidence.md; design/phase-9e-evidence.md; design/phase-9d-evidence.md; design/phase-9c-evidence.md; design/phase-9b-evidence.md; design/phase-9-evidence.md |
 | Retrieval / continuity | gm/retrieval.md; game/runtime/retrieval-index.json |
 | Foundational audit | design/reliability-review.md |
 | Owner approvals and historical design evidence | design/decisions.md; design/README.md; original reviewed sections (pinned baseline in canon index) |

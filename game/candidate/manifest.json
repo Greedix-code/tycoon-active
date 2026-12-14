@@ -1612,6 +1612,25 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.segment_close_fact",
+      "schema_version": 1,
+      "fields": {
+        "segment_id": "string",
+        "actor": "string",
+        "mandate": "string",
+        "basis": "string"
+      },
+      "required": [
+        "segment_id",
+        "actor",
+        "mandate",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
