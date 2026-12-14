@@ -25,5 +25,5 @@ unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEF
 "$PGBIN/pg_ctl" -D "$tmp/data" -l "$tmp/server.log" -o "-h '' -k '$tmp' -p 55432" -w start >/dev/null
 psql=("$PGBIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$tmp" -p 55432 -U "$(id -un)" -d postgres)
 "${psql[@]}" -1 -f "$engine/core/001_schema.sql" -f "$engine/core/002_helpers.sql" -f "$engine/core/003_turn.sql" -f "$engine/core/004_read.sql" -f "$engine/modules/ledger/install.sql" -v "catalog=$(cat gm/system/reward-pool-v1.json)" -f game/runtime/install-fixture.sql >/dev/null
-"${psql[@]}" -1 -v "manifest=$(cat game/runtime/manifest.fixture.json)" -f game/runtime/smoke.sql >/dev/null
+"${psql[@]}" -1 -v "manifest=$(cat game/runtime/manifest.fixture.json)" -f game/runtime/smoke.sql -f game/runtime/portfolio-smoke.sql >/dev/null
 echo "Isolated source-level SQL smoke suite passed."

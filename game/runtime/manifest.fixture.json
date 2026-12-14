@@ -421,6 +421,30 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.fixture_period",
+      "schema_version": 1,
+      "scope": "global",
+      "fields": {
+        "period_key": "string",
+        "mandate": "string",
+        "currency": "string",
+        "rebate_source": "string",
+        "rebate_target": "string",
+        "segments": "array"
+      },
+      "required": [
+        "period_key",
+        "mandate",
+        "currency",
+        "rebate_source",
+        "rebate_target",
+        "segments"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
