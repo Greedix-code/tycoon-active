@@ -9,6 +9,7 @@ DECLARE p uuid:=(SELECT principal FROM tycoon.authority);t bigint:=(SELECT tick 
 BEGIN
  SELECT * INTO STRICT f FROM rpg.installation;rev:=f.revision;
  PERFORM rpg.require(tycoon.read_portfolio(f.id,rev,f.context_epoch,f.config_digest)->>'status'='unreconciled','no fabricated valuation before reconciliation');checks:=checks+1;
+ PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.financial_achievement a JOIN tycoon.month_close m ON m.month_start=a.month_start AND m.operation_id=a.operation_id WHERE a.family='B' AND a.threshold=1 AND a.review_id IS NULL AND a.ap=3),'actual operating threshold settled at month close without valuation');checks:=checks+1;
  SELECT coalesce(jsonb_agg(jsonb_build_object('organization',e.id,'productive_assets_cr',CASE WHEN e.id=corp THEN '15000000' ELSE '1000' END,'monthly_profit_cr',CASE WHEN e.id=corp THEN '100000' ELSE '-10' END,'multiple','3','external_liabilities_cr','100','basis','independent synthetic reconciled productive assets exclude cash/internal holdings; actual sustainable earnings and liabilities') ORDER BY e.id),'[]') INTO companies
  FROM rpg.entities e WHERE e.type='tycoon.organization' AND tycoon.fraction_at(e.id,p,rev)>0;
  SELECT coalesce(jsonb_agg(jsonb_build_object('asset_id',x.asset_id,'value_cr','100','basis','independent synthetic personal asset valuation') ORDER BY x.asset_id),'[]') INTO assets
@@ -19,7 +20,7 @@ BEGIN
  PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.economic_fact(gen_random_uuid(),'tycoon.portfolio_fact','tycoon.portfolio_settle',v||'{"companies":[]}',t),sc,t));checks:=checks+1;
  PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.economic_fact(gen_random_uuid(),'tycoon.portfolio_fact','tycoon.portfolio_settle',v||jsonb_build_object('companies',companies||jsonb_build_array(companies->0)),t),sc,t));checks:=checks+1;
  PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.economic_fact(gen_random_uuid(),'tycoon.portfolio_fact','tycoon.portfolio_settle',v||'{"scope":"unknown internal holdings"}',t),sc,t));checks:=checks+1;
- PERFORM rpg.require((SELECT count(*) FROM tycoon.portfolio_review)=0 AND (SELECT count(*) FROM tycoon.financial_achievement)=0,'no failed reconciliation side effects');checks:=checks+1;
+ PERFORM rpg.require((SELECT count(*) FROM tycoon.portfolio_review)=0 AND (SELECT count(*) FROM tycoon.financial_achievement WHERE family='W')=0,'no failed reconciliation side effects');checks:=checks+1;
  -- Independent expected computation for fixture: no corporate liquid is added again to personal net worth.
  SELECT coalesce(sum(tycoon.balance(a.id)),0) INTO expected FROM rpg_ledger.accounts a WHERE a.owner_id=corp AND a.denomination='CR';
  expected:=0.75*(expected+15000000+12*100000*3-100);
@@ -32,7 +33,7 @@ BEGIN
  q:=pg_temp.time_req(pg_temp.economic_fact(gen_random_uuid(),'tycoon.portfolio_fact','tycoon.portfolio_settle',v,t),sc,t);r:=pg_temp.checked(q);
  SELECT * INTO STRICT f FROM rpg.installation;report:=tycoon.read_portfolio(f.id,f.revision,f.context_epoch,f.config_digest);calc:=report->'report';
  PERFORM rpg.require(report->>'status'='reconciled' AND (calc->>'personal_net_worth')::numeric=expected AND (calc->>'controlled_company_cash_equivalent')::numeric=tycoon.balance((SELECT id FROM rpg_ledger.accounts WHERE owner_id=corp AND denomination='CR')) AND (calc->>'operating_controlled_enterprises')::bigint=1 AND rpg.commit(q)=r,'exact personal net worth, corporate cash not double counted and real operating count');checks:=checks+1;
- PERFORM rpg.require((SELECT count(*) FROM tycoon.financial_achievement WHERE family='W')=2 AND (SELECT count(*) FROM tycoon.financial_achievement WHERE family='B')=1 AND (SELECT sum(ap) FROM tycoon.financial_achievement)=7 AND tycoon.ap_total(f.revision)=old_ap+7,'all actual crossed financial thresholds and common AP');checks:=checks+1;
+ PERFORM rpg.require((SELECT count(*) FROM tycoon.financial_achievement WHERE family='W')=2 AND (SELECT count(*) FROM tycoon.financial_achievement WHERE family='B')=1 AND (SELECT sum(ap) FROM tycoon.financial_achievement)=7 AND tycoon.ap_total(f.revision)=old_ap+4,'all actual crossed financial thresholds and common AP');checks:=checks+1;
  PERFORM rpg.require((SELECT count(*) FROM tycoon.entitlement WHERE source_kind='financial_achievement')=7 AND NOT EXISTS(SELECT 1 FROM tycoon.financial_achievement WHERE family='B' AND threshold>1),'shell/minority excluded, exact financial credits');checks:=checks+1;
  old_count:=(SELECT count(*) FROM tycoon.financial_achievement);
  PERFORM pg_temp.checked(pg_temp.time_req(pg_temp.economic_fact(gen_random_uuid(),'tycoon.portfolio_fact','tycoon.portfolio_settle',v,t),sc,t));

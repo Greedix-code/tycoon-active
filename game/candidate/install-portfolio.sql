@@ -7,8 +7,8 @@ CREATE TABLE tycoon.portfolio_review(
 CREATE TABLE tycoon.financial_achievement(
  id uuid PRIMARY KEY,principal uuid NOT NULL REFERENCES rpg.entities(id),family text NOT NULL CHECK(family IN ('W','B')),
  threshold numeric NOT NULL CHECK(threshold>0),classification integer NOT NULL CHECK(classification BETWEEN 1 AND 6),ap numeric NOT NULL CHECK(ap>0),
- review_id uuid NOT NULL REFERENCES tycoon.portfolio_review(id),operation_id uuid NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
- UNIQUE(principal,family,threshold)
+ review_id uuid REFERENCES tycoon.portfolio_review(id),month_start date REFERENCES tycoon.month_close(month_start),operation_id uuid NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
+ CHECK((review_id IS NULL)<>(month_start IS NULL)),CHECK(month_start IS NULL OR family='B'),UNIQUE(principal,family,threshold)
 );
 CREATE INDEX financial_achievement_op ON tycoon.financial_achievement(operation_id);
 CREATE INDEX financial_achievement_revision ON tycoon.financial_achievement(revision);
@@ -96,6 +96,24 @@ BEGIN
  n:=CASE family_value WHEN 'W' THEN 1000000 ELSE 1 END;rank_value:=CASE family_value WHEN 'W' THEN 1 ELSE 2 END;
  WHILE n<=value LOOP threshold:=n;classification:=least(6,rank_value);RETURN NEXT;n:=n*10;rank_value:=rank_value+1;END LOOP;
 END $$;
+CREATE FUNCTION tycoon.settle_financial_terms(ctx jsonb,p uuid,family_value text,amount numeric,review_ref uuid,month_ref date) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE term record;terms jsonb;ref uuid;idx integer;rev bigint:=(ctx->>'revision')::bigint;op uuid:=(ctx->>'request_id')::uuid;t bigint:=rpg.uint(ctx->'tick');
+BEGIN
+ FOR term IN SELECT * FROM tycoon.financial_thresholds(family_value,amount) LOOP
+  IF EXISTS(SELECT 1 FROM tycoon.financial_achievement x WHERE x.principal=p AND x.family=family_value AND x.threshold=term.threshold) THEN CONTINUE;END IF;
+  terms:=tycoon.achievement_terms(term.classification+2);ref:=tycoon.id_for(p,'financial:'||family_value||':'||term.threshold::text);
+  INSERT INTO tycoon.financial_achievement VALUES(ref,p,family_value,term.threshold,term.classification,(terms->>'ap')::numeric,review_ref,month_ref,op,rev,t);
+  FOR idx IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.issue(ctx,p,'financial_achievement',ref,idx,terms->>'class');END LOOP;
+ END LOOP;
+END $$;
+CREATE FUNCTION tycoon.settle_operating_achievements(ctx jsonb,month_ref date) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE p uuid;rev bigint:=(ctx->>'revision')::bigint;
+BEGIN
+ SELECT principal INTO STRICT p FROM tycoon.progress_origin;
+ PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.month_close m WHERE m.month_start=month_ref AND m.operation_id=(ctx->>'request_id')::uuid AND m.revision=rev),'actual closed operating period required');
+ PERFORM tycoon.settle_financial_terms(ctx,p,'B',tycoon.operating_count(p,rev),NULL,month_ref);
+ PERFORM tycoon.settle_evolution(ctx,p);
+END $$;
 CREATE FUNCTION tycoon.portfolio_settle(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE f rpg.events%ROWTYPE;p uuid;v jsonb;outcome jsonb;family_value text;amount numeric;term record;terms jsonb;ref uuid;idx integer;
  rev bigint:=(ctx->>'revision')::bigint;op uuid:=(ctx->>'request_id')::uuid;t bigint:=rpg.uint(ctx->'tick');
@@ -108,12 +126,7 @@ BEGIN
  INSERT INTO tycoon.portfolio_review VALUES(f.id,op,rev,t,p,v,outcome);
  FOREACH family_value IN ARRAY ARRAY['W','B'] LOOP
   amount:=CASE family_value WHEN 'W' THEN (outcome->>'personal_net_worth')::numeric ELSE (outcome->>'operating_controlled_enterprises')::numeric END;
-  FOR term IN SELECT * FROM tycoon.financial_thresholds(family_value,amount) LOOP
-   IF EXISTS(SELECT 1 FROM tycoon.financial_achievement x WHERE x.principal=p AND x.family=family_value AND x.threshold=term.threshold) THEN CONTINUE;END IF;
-   terms:=tycoon.achievement_terms(term.classification+2);ref:=tycoon.id_for(p,'financial:'||family_value||':'||term.threshold::text);
-   INSERT INTO tycoon.financial_achievement VALUES(ref,p,family_value,term.threshold,term.classification,(terms->>'ap')::numeric,f.id,op,rev,t);
-   FOR idx IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.issue(ctx,p,'financial_achievement',ref,idx,terms->>'class');END LOOP;
-  END LOOP;
+  PERFORM tycoon.settle_financial_terms(ctx,p,family_value,amount,f.id,NULL);
  END LOOP;
  PERFORM tycoon.settle_evolution(ctx,p);
  RETURN jsonb_build_object('status','reconciled','report',outcome);
@@ -126,7 +139,7 @@ CREATE FUNCTION tycoon.financial_credit_count(op uuid) RETURNS integer LANGUAGE 
 $$;
 CREATE FUNCTION tycoon.portfolio_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE op uuid:=(args->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;p uuid;req jsonb;r tycoon.portfolio_review%ROWTYPE;a tycoon.financial_achievement%ROWTYPE;f rpg.events%ROWTYPE;
- family_value text;amount numeric;term record;terms jsonb;expected integer:=0;n integer:=0;idx integer;
+ family_value text;amount numeric;term record;terms jsonb;expected integer:=0;n integer:=0;idx integer;month_row tycoon.month_close%ROWTYPE;
 BEGIN
  SELECT principal INTO p FROM tycoon.progress_origin;SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
  FOR r IN SELECT * FROM tycoon.portfolio_review WHERE operation_id=op LOOP
@@ -138,9 +151,19 @@ BEGIN
     IF EXISTS(SELECT 1 FROM tycoon.financial_achievement x WHERE x.principal=p AND x.family=family_value AND x.threshold=term.threshold AND x.revision<rev) THEN CONTINUE;END IF;
     SELECT * INTO STRICT a FROM tycoon.financial_achievement x WHERE x.principal=p AND x.family=family_value AND x.threshold=term.threshold AND x.operation_id=op;
     terms:=tycoon.achievement_terms(term.classification+2);
-    PERFORM rpg.require(a.id=tycoon.id_for(p,'financial:'||family_value||':'||term.threshold::text) AND a.revision=rev AND a.review_id=r.id AND a.tick=r.tick AND a.classification=term.classification AND a.ap=(terms->>'ap')::numeric,'financial achievement identity/AP mismatch');
+    PERFORM rpg.require(a.id=tycoon.id_for(p,'financial:'||family_value||':'||term.threshold::text) AND a.revision=rev AND a.review_id=r.id AND a.month_start IS NULL AND a.tick=r.tick AND a.classification=term.classification AND a.ap=(terms->>'ap')::numeric,'financial achievement identity/AP mismatch');
     n:=n+1;FOR idx IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.check_credit(op,p,'financial_achievement',a.id,idx,terms->>'class',r.tick);expected:=expected+1;END LOOP;
    END LOOP;
+  END LOOP;
+ END LOOP;
+ FOR month_row IN SELECT * FROM tycoon.month_close WHERE operation_id=op LOOP
+  PERFORM rpg.require(month_row.revision=rev,'operating award month revision mismatch');
+  FOR term IN SELECT * FROM tycoon.financial_thresholds('B',tycoon.operating_count(p,rev)) LOOP
+   IF EXISTS(SELECT 1 FROM tycoon.financial_achievement x WHERE x.principal=p AND x.family='B' AND x.threshold=term.threshold AND x.revision<rev) THEN CONTINUE;END IF;
+   SELECT * INTO STRICT a FROM tycoon.financial_achievement x WHERE x.principal=p AND x.family='B' AND x.threshold=term.threshold AND x.operation_id=op;
+   terms:=tycoon.achievement_terms(term.classification+2);
+   PERFORM rpg.require(a.id=tycoon.id_for(p,'financial:B:'||term.threshold::text) AND a.revision=rev AND a.review_id IS NULL AND a.month_start=month_row.month_start AND a.tick=month_row.tick AND a.classification=term.classification AND a.ap=(terms->>'ap')::numeric,'operating first attainment mismatch');
+   n:=n+1;FOR idx IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.check_credit(op,p,'financial_achievement',a.id,idx,terms->>'class',a.tick);expected:=expected+1;END LOOP;
   END LOOP;
  END LOOP;
  PERFORM rpg.require(expected=tycoon.financial_credit_count(op) AND n=(SELECT count(*) FROM tycoon.financial_achievement WHERE operation_id=op) AND (SELECT count(*) FROM tycoon.portfolio_review WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.portfolio_settle'),'financial milestone coverage mismatch');
