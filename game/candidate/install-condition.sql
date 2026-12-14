@@ -92,7 +92,7 @@ BEGIN
    PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.activity a WHERE a.operation_id=op AND a.from_tick<s.tick AND a.to_tick>rpg.uint(f.data->'from_tick')) AND NOT EXISTS(SELECT 1 FROM tycoon.cultivation_step c WHERE c.operation_id=op AND c.from_tick<s.tick AND c.to_tick>rpg.uint(f.data->'from_tick')),'no double-count active recovery time');
   END IF;
  END LOOP;
- PERFORM rpg.require((SELECT count(*) FROM tycoon.condition_step WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.condition_record') AND NOT EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.operation_id=op AND a.entry_id IN('R5-1-A','R5-1-B') AND NOT EXISTS(SELECT 1 FROM tycoon.condition_step s WHERE s.activation_id=a.id AND s.operation_id=op AND s.kind='remedy')),'condition and exact healing coverage');
+ PERFORM rpg.require((SELECT count(*) FROM tycoon.condition_step WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.condition_record') AND NOT EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.operation_id=op AND a.entry_id IN('R5-1-A','R5-1-B') AND NOT EXISTS(SELECT 1 FROM tycoon.condition_step cs WHERE cs.activation_id=a.id AND cs.operation_id=op AND cs.kind='remedy')),'condition and exact healing coverage');
  RETURN jsonb_build_object('status','ok','condition',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x)),'[]') FROM tycoon.condition_step x WHERE operation_id=op)));
 END $$;
 CREATE FUNCTION tycoon.read_condition(i uuid,rev bigint,epoch bigint,cfg text) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
