@@ -279,7 +279,8 @@ END $$;
 CREATE OR REPLACE FUNCTION tycoon.validate(ctx jsonb,cfg jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE p jsonb; a timestamp without time zone;
 BEGIN
- PERFORM rpg.keys(cfg,ARRAY['mode','anchor','pool_digest','base_attributes','adapter_digest'],ARRAY['mode','anchor','pool_digest','base_attributes','adapter_digest']);
+ PERFORM rpg.keys(cfg,ARRAY['mode','anchor','pool_digest','base_attributes','adapter_digest','genesis_required'],ARRAY['mode','anchor','pool_digest','base_attributes','adapter_digest']);
+ PERFORM rpg.require(NOT(cfg?'genesis_required') OR jsonb_typeof(cfg->'genesis_required')='boolean','strict genesis profile flag must be boolean');
  SELECT doc INTO STRICT p FROM tycoon.catalog;
  a:=(cfg->>'anchor')::timestamp;
  PERFORM tycoon.validate_attributes(cfg->'base_attributes');
