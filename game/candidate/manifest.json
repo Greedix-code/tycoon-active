@@ -1805,7 +1805,7 @@
       "config": {
         "mode": "candidate-testing-only",
         "anchor": "2146-05-09T16:40:00",
-        "pool_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_CATALOG",
+        "pool_digest": "092e037355f4d1bcf6bac33b5c8648e3c75c848d52d9ec565dd89a03040dae22",
         "base_attributes": {
           "STR": "91",
           "AGI": "96",
@@ -1817,7 +1817,7 @@
           "CHA": "92",
           "LUCK": "100"
         },
-        "adapter_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_ADAPTERS",
+        "adapter_digest": "97faaa9f95b78faf551f9ff496ea5741769dff0fbbee44efec5d08c623546365",
         "genesis_required": true
       }
     }

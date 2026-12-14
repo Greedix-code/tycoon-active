@@ -17,6 +17,6 @@
     "sha256": "d7f352fedb7ee80db961627d59864ce6b24caeca0c1f45f22d34c2190dcf4971"
   },
   "checksums_sha256": "02cfa480383903ebe847b2570f7f34667c132322c71dee35f3e2a59a06d098a8",
-  "verification": "Release metadata, tag, source release record and publication receipt verified; archive bytes and integration manifest source pin must be independently verified before installation.",
+  "verification": "Actual published archive and checksum bytes independently SHA-256 verified; core and integration source pins and all 14 packaged source files matched exact pinned source. Read-only upstream validation commit c3be9e574108ec5d4a51f7b479e7f1043c83ae32, run 49410537603, job 152084274890. No upstream release or pin change.",
   "automatic_upgrade": false
 }
