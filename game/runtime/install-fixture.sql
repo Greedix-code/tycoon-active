@@ -149,8 +149,8 @@ CREATE TABLE tycoon.period_lines (
  customer uuid NOT NULL REFERENCES rpg_ledger.accounts(id), vendor uuid NOT NULL REFERENCES rpg_ledger.accounts(id),
  revenue numeric NOT NULL CHECK(revenue>=0), expense numeric NOT NULL CHECK(expense>=0), paid numeric NOT NULL CHECK(paid>=0), due numeric NOT NULL CHECK(due>=0),
  rebate numeric NOT NULL CHECK(rebate>=0), controlled boolean NOT NULL, revenue_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id), expense_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),
- immediate_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),
- PRIMARY KEY(period_id,segment_id), UNIQUE(period_id,company), CHECK(expense=paid+due), CHECK(rebate=CASE WHEN controlled THEN 2*due ELSE 0 END)
+ immediate_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id), quote jsonb NOT NULL,
+ PRIMARY KEY(period_id,segment_id), UNIQUE(segment_id), CHECK(expense=paid+due), CHECK(rebate=CASE WHEN controlled THEN 2*due ELSE 0 END)
 );
 CREATE INDEX period_closes_op ON tycoon.period_closes(operation_id);
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.period_closes FOR EACH STATEMENT EXECUTE FUNCTION rpg.reject_mutation();
@@ -219,7 +219,7 @@ BEGIN
   IF due>0 THEN
    expense_id:=tycoon.stable_id(sid,'period_expense'); PERFORM rpg.module_action('ledger.transfer',ctx,jsonb_build_object('id',expense_id,'debit',company.id,'credit',vendor.id,'amount',tycoon.major(due,precision)));
   END IF;
-  INSERT INTO tycoon.period_lines VALUES(rec.id,sid,company.owner_id,company.id,customer.id,vendor.id,revenue,(q->>'expense')::numeric,paid,due,rebate,controlled,revenue_id,expense_id,immediate_id);
+  INSERT INTO tycoon.period_lines VALUES(rec.id,sid,company.owner_id,company.id,customer.id,vendor.id,revenue,(q->>'expense')::numeric,paid,due,rebate,controlled,revenue_id,expense_id,immediate_id,line->'quote');
   total_revenue:=total_revenue+revenue; total_expense:=total_expense+(q->>'expense')::numeric; total_rebate:=total_rebate+rebate; n:=n+1;
  END LOOP;
  -- One actual aggregate rebate per currency/close, preserving individual immutable basis rows.
@@ -238,6 +238,7 @@ BEGIN
   PERFORM rpg.require(NOT EXISTS(
    SELECT 1 FROM tycoon.period_lines l LEFT JOIN rpg_ledger.transfers r ON r.id=l.revenue_id LEFT JOIN rpg_ledger.transfers x ON x.id=l.expense_id LEFT JOIN rpg_ledger.transfers p ON p.id=l.immediate_id
    WHERE l.period_id=c.period_id AND (
+    (tycoon.segment_quote(l.quote,l.paid)->>'revenue')::numeric IS DISTINCT FROM l.revenue OR (tycoon.segment_quote(l.quote,l.paid)->>'due')::numeric IS DISTINCT FROM l.due OR (tycoon.segment_quote(l.quote,l.paid)->>'expense')::numeric IS DISTINCT FROM l.expense OR
     (l.revenue=0 AND l.revenue_id IS NOT NULL) OR (l.revenue>0 AND (r.operation_id IS DISTINCT FROM op OR r.id IS DISTINCT FROM tycoon.stable_id(l.segment_id,'period_revenue') OR r.debit IS DISTINCT FROM l.customer OR r.credit IS DISTINCT FROM l.company OR r.denomination IS DISTINCT FROM c.currency OR r.amount*power(10::numeric,c.precision) IS DISTINCT FROM l.revenue))
     OR (l.due=0 AND l.expense_id IS NOT NULL) OR (l.due>0 AND (x.operation_id IS DISTINCT FROM op OR x.id IS DISTINCT FROM tycoon.stable_id(l.segment_id,'period_expense') OR x.debit IS DISTINCT FROM l.company OR x.credit IS DISTINCT FROM l.vendor OR x.denomination IS DISTINCT FROM c.currency OR x.amount*power(10::numeric,c.precision) IS DISTINCT FROM l.due))
     OR (l.paid=0 AND l.immediate_id IS NOT NULL) OR (l.paid>0 AND (p.debit IS DISTINCT FROM l.company OR p.credit IS DISTINCT FROM l.vendor OR p.denomination IS DISTINCT FROM c.currency OR p.amount*power(10::numeric,c.precision) IS DISTINCT FROM l.paid OR p.operation_id=op))

@@ -26,4 +26,16 @@ unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEF
 psql=("$PGBIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$tmp" -p 55432 -U "$(id -un)" -d postgres)
 "${psql[@]}" -1 -f "$engine/core/001_schema.sql" -f "$engine/core/002_helpers.sql" -f "$engine/core/003_turn.sql" -f "$engine/core/004_read.sql" -f "$engine/modules/ledger/install.sql" -v "catalog=$(cat gm/system/reward-pool-v1.json)" -f game/runtime/install-fixture.sql >/dev/null
 "${psql[@]}" -1 -v "manifest=$(cat game/runtime/manifest.fixture.json)" -f game/runtime/smoke.sql -f game/runtime/portfolio-smoke.sql >/dev/null
+# New connection after the fixture transaction committed; verify latest receipt against persisted state.
+"${psql[@]}" <<'SQL' >/dev/null
+DO $
+DECLARE i rpg.installation%ROWTYPE; o rpg.operations%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT i FROM rpg.installation;
+ SELECT * INTO STRICT o FROM rpg.operations WHERE committed_revision=i.revision;
+ PERFORM rpg.require(rpg.verify(i.id,o.id,o.request_hash)->>'status'='verified','post-commit reconnect verification');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.operations WHERE status='pending'),'unexpected pending state');
+ RAISE NOTICE 'fresh connection post-commit verification passed';
+END $;
+SQL
 echo "Isolated source-level SQL smoke suite passed."
