@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "testing-only exact targeted reads, evidence-bound capability and frontier results, inventory and reward stock, derived current monitor; full condition/status and advanced qualitative reward execution open",
+  "status": "testing-only exact targeted reads, evidence-bound capability/frontier, inventory/reward stock, derived current monitor and condition; complete risk, reward, accounting and acceptance open",
   "bootstrap": [
     "INDEX.md",
     "infrastructure/status.json",
@@ -78,7 +78,8 @@
         "design/phase-9i-evidence.md",
         "design/phase-9j-evidence.md",
         "design/phase-9k-evidence.md",
-        "design/phase-9l-evidence.md"
+        "design/phase-9l-evidence.md",
+        "design/phase-9m-evidence.md"
       ],
       "records": []
     }
@@ -103,6 +104,7 @@
     "methods": "tycoon.read_methods(i,rev,epoch,cfg,ids)",
     "materials": "tycoon.read_materials(i,rev,epoch,cfg,ids)",
     "frontier": "tycoon.read_frontier(i,rev,epoch,cfg,ids)",
-    "monitor": "tycoon.read_monitor(i,rev,epoch,cfg)"
+    "monitor": "tycoon.read_monitor(i,rev,epoch,cfg)",
+    "condition": "tycoon.read_condition(i,rev,epoch,cfg)"
   }
 }

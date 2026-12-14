@@ -1458,6 +1458,126 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.condition_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "kind": "string",
+        "prior_id": "string",
+        "label": "string",
+        "symptom": "string",
+        "ordinary": "boolean",
+        "from_tick": "string",
+        "treatment_id": "string",
+        "activation_fact": "string",
+        "conflict_id": "string",
+        "consent": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "kind",
+        "prior_id",
+        "label",
+        "symptom",
+        "ordinary",
+        "from_tick",
+        "treatment_id",
+        "activation_fact",
+        "conflict_id",
+        "consent",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.conflict_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "opponent": "string",
+        "encounter_key": "string",
+        "assessment_id": "string",
+        "attribute": "string",
+        "skill_id": "string",
+        "mode": "string",
+        "success": "object",
+        "failure": "object",
+        "consent": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "opponent",
+        "encounter_key",
+        "assessment_id",
+        "attribute",
+        "skill_id",
+        "mode",
+        "success",
+        "failure",
+        "consent",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.conflict_profile",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "attribute": "string",
+        "encounter_key": "string",
+        "effective_power": "string",
+        "principal_context_factor": "string",
+        "counters": "string",
+        "circumstance": "string",
+        "principal_defeats_counters": "boolean",
+        "opponent_defeats_counters": "boolean",
+        "comparable": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "attribute",
+        "encounter_key",
+        "effective_power",
+        "principal_context_factor",
+        "counters",
+        "circumstance",
+        "principal_defeats_counters",
+        "opponent_defeats_counters",
+        "comparable",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.treatment",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "condition_id": "string",
+        "symptom": "string",
+        "adequate": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "condition_id",
+        "symptom",
+        "adequate",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {

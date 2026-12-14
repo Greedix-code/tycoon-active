@@ -129,7 +129,7 @@ BEGIN
  SELECT CASE WHEN pr.revision=rev THEN 'reconciled' ELSE 'historical' END INTO portfolio_state FROM tycoon.portfolio_review pr ORDER BY pr.revision DESC LIMIT 1;
  SELECT coalesce(max(day_index),0) INTO day_done FROM tycoon.day_receipt;calendar_day:=tycoon.day_index(o.anchor,f.tick);
  RETURN jsonb_build_object('revision',f.revision::text,'tick',f.tick::text,'status','initialized',
- 'attributes',stats,'cultivation',jsonb_build_object('realm',projection->'realm','stage',projection->'stage','foundation',projection->'foundation','quantity',projection->'quantity','capacity',projection->'capacity','purity',projection->'purity','effective_qi',projection->'effective_qi'),
+ 'attributes',stats,'condition',tycoon.condition_at(rev+1)-'recovery_n','cultivation',jsonb_build_object('realm',projection->'realm','stage',projection->'stage','foundation',projection->'foundation','quantity',projection->'quantity','capacity',projection->'capacity','purity',projection->'purity','effective_qi',projection->'effective_qi'),
  'system',jsonb_build_object('stage',stage_value,'achievement_points',ap::text,'next_threshold',next_terms->>'threshold','credits',credits,'undelivered_portions',undelivered,'pending_work_activations',work_pending),
  'accounting',jsonb_build_object('portfolio_status',coalesce(portfolio_state,'unreconciled'),'calendar_boundary_pending',day_done<calendar_day));
 END $$;

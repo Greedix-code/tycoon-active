@@ -18,3 +18,5 @@ Phase 9J evidence: design/phase-9j-evidence.md. Actual personally owned whole po
 Phase 9K evidence: design/phase-9k-evidence.md. Direct/voluntary self method comprehension and quantitative material stock/portion effects verified; higher qualitative capability, other learners, qualitative material consumers and physical stock integration outstanding.
 
 Phase 9L evidence: design/phase-9l-evidence.md. Five frontier kinds, actual physical projection, second-frontier composition, safe derived monitoring verified. Qualitative outcome attestations, condition/threat monitoring, material consumers and remaining progression/accounting acceptance open.
+
+Phase 9M evidence: design/phase-9m-evidence.md. Actual condition recovery, ordinary healing portions and precommitted decisive/uncertain conflict verified. Premature risk, high-law healing, wider condition constraints and complete scenario acceptance open.
