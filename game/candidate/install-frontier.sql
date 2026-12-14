@@ -105,3 +105,32 @@ CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.frontier_
 INSERT INTO rpg.handlers VALUES ('tycoon.use_frontier','tycoon','tycoon.use_frontier(jsonb,jsonb)');
 REVOKE ALL ON ALL TABLES IN SCHEMA tycoon FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tycoon FROM PUBLIC;
+
+-- Known-state monitoring. Derived on demand from exact current context; no wall clock, new RNG or fictional advancement.
+CREATE FUNCTION tycoon.read_monitor(i uuid,rev bigint,epoch bigint,cfg text) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE f rpg.installation%ROWTYPE;p uuid;o tycoon.origin%ROWTYPE;stage_value integer;ap numeric;next_terms jsonb;
+ credits jsonb;undelivered bigint;work_pending bigint;projection jsonb;stats jsonb;portfolio_state text;day_done bigint;calendar_day bigint;
+BEGIN
+ f:=tycoon.read_context(i,rev,epoch,cfg);
+ SELECT principal INTO p FROM tycoon.authority;
+ IF p IS NULL OR NOT EXISTS(SELECT 1 FROM tycoon.origin) OR NOT EXISTS(SELECT 1 FROM tycoon.progress_origin) THEN RETURN jsonb_build_object('revision',f.revision::text,'status','not_initialized');END IF;
+ SELECT * INTO STRICT o FROM tycoon.origin WHERE principal=p;
+ stage_value:=tycoon.capability_stage(rev+1);ap:=tycoon.ap_total(rev);next_terms:=tycoon.evolution_terms(stage_value+1);
+ SELECT jsonb_object_agg(cls,n) INTO credits FROM (
+ SELECT c.cls,count(e.id)::bigint n FROM unnest(ARRAY['standard','premium','supreme']) c(cls)
+ LEFT JOIN tycoon.entitlement e ON e.class=c.cls AND e.principal=p AND NOT EXISTS(SELECT 1 FROM tycoon.reward_grant g WHERE g.credit_id=e.id)
+ GROUP BY c.cls) q;
+ SELECT coalesce(sum(g.quantity-(SELECT count(*) FROM tycoon.reward_delivery d WHERE d.credit_id=g.credit_id)),0) INTO undelivered FROM tycoon.reward_grant g WHERE g.principal=p;
+ SELECT count(*) INTO work_pending FROM tycoon.reward_activation a JOIN tycoon.reward_delivery d ON d.id=a.delivery_id
+ WHERE d.principal=p AND EXISTS(SELECT 1 FROM tycoon.reward_effect e WHERE e.activation_id=a.id AND e.domain='work' AND e.target='cultivation' AND e.operation='add')
+ AND NOT EXISTS(SELECT 1 FROM tycoon.cultivation_step s WHERE s.reward_activation_id=a.id);
+ projection:=tycoon.cultivation_projection(rev+1,f.tick);
+ SELECT jsonb_object_agg(k,tycoon.attribute_at(k,rev+1,f.tick)::text) INTO stats FROM unnest(ARRAY['STR','AGI','CON','INT','COM','PER','SPI','CHA','LUCK']) k;
+ SELECT CASE WHEN pr.revision=rev THEN 'reconciled' ELSE 'historical' END INTO portfolio_state FROM tycoon.portfolio_review pr ORDER BY pr.revision DESC LIMIT 1;
+ SELECT coalesce(max(day_index),0) INTO day_done FROM tycoon.day_receipt;calendar_day:=tycoon.day_index(o.anchor,f.tick);
+ RETURN jsonb_build_object('revision',f.revision::text,'tick',f.tick::text,'status','initialized',
+ 'attributes',stats,'cultivation',jsonb_build_object('realm',projection->'realm','stage',projection->'stage','foundation',projection->'foundation','quantity',projection->'quantity','capacity',projection->'capacity','purity',projection->'purity','effective_qi',projection->'effective_qi'),
+ 'system',jsonb_build_object('stage',stage_value,'achievement_points',ap::text,'next_threshold',next_terms->>'threshold','credits',credits,'undelivered_portions',undelivered,'pending_work_activations',work_pending),
+ 'accounting',jsonb_build_object('portfolio_status',coalesce(portfolio_state,'unreconciled'),'calendar_boundary_pending',day_done<calendar_day));
+END $$;
+REVOKE ALL ON FUNCTION tycoon.read_monitor(uuid,bigint,bigint,text) FROM PUBLIC;
