@@ -90,7 +90,7 @@ DECLARE p uuid; k text:=v->>'kind'; d jsonb:=v->'details'; start_value bigint; e
  w numeric; refine_n numeric; pure_n numeric; qi_n numeric; threshold numeric; gain numeric:=0; advance_count integer;
  method_ref uuid; compat uuid; prep uuid; reward uuid; prep_row rpg.events%ROWTYPE; prep_n numeric:=0; density numeric;
  cap numeric; old_cap numeric; cap_mod numeric; insight numeric; stability numeric; scope_value numeric; old_grade numeric;
- prior_tick bigint; spend numeric; mode_value text;
+ prior_tick bigint; spend numeric; mode_value text; proof rpg.records%ROWTYPE;
 BEGIN
  SELECT principal INTO STRICT p FROM tycoon.progress_origin;
  PERFORM rpg.keys(v,ARRAY['principal','kind','method_id','from_tick','to_tick','engaged','details','basis','compatibility'],ARRAY['principal','kind','method_id','from_tick','to_tick','engaged','details','basis','compatibility']);
@@ -98,6 +98,10 @@ BEGIN
  start_value:=rpg.uint(v->'from_tick'); end_value:=rpg.uint(v->'to_tick'); engaged:=rpg.uint(v->'engaged');
  method_ref:=(v->>'method_id')::uuid; compat:=nullif(v->>'compatibility','')::uuid;
  SELECT * INTO STRICT m FROM tycoon.cultivation_method WHERE id=method_ref AND principal=p AND revision<rev;
+ IF compat IS NOT NULL THEN
+  proof:=tycoon.private_record(compat,'tycoon.activity_compatibility');
+  PERFORM rpg.require(proof.entity_id=p AND rpg.text_array(proof.data->'kinds')@>ARRAY['cultivation'],'actual cultivation compatibility evidence required');
+ END IF;
  SELECT coalesce((SELECT (o.receipt->>'tick')::bigint FROM rpg.operations o WHERE o.committed_revision<rev AND o.status='committed' ORDER BY o.committed_revision DESC LIMIT 1),0) INTO prior_tick;
  PERFORM rpg.require((v->>'principal')::uuid=p AND end_value=t AND start_value>=prior_tick AND start_value<=end_value,'invalid authorized cultivation interval');
  b:=tycoon.cultivation_at(rev,start_value);
@@ -212,7 +216,7 @@ BEGIN
   PERFORM rpg.require(x.before_state=calc->'before' AND x.after_state=calc->'after' AND x.compatibility_id IS NOT DISTINCT FROM (calc->>'compatibility_id')::uuid AND x.preparation_id IS NOT DISTINCT FROM (calc->>'preparation_id')::uuid AND x.reward_activation_id IS NOT DISTINCT FROM (calc->>'activation_id')::uuid,'cultivation transition mismatch');
  END LOOP;
  PERFORM rpg.require((SELECT count(*) FROM tycoon.cultivation_step WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.cultivate'),'cultivation action coverage mismatch');
- FOR pair IN SELECT c.compatibility_id AS cid,a.compatibility_id AS aid,a.kind,c.principal FROM tycoon.cultivation_step c JOIN tycoon.activity a ON c.from_tick<a.to_tick AND a.from_tick<c.to_tick WHERE c.operation_id=op OR a.operation_id=op LOOP
+ FOR pair IN SELECT c.compatibility_id AS cid,a.compatibility_id AS aid,a.kind,c.principal FROM tycoon.cultivation_step c JOIN tycoon.activity a ON c.from_tick<c.to_tick AND c.from_tick<a.to_tick AND a.from_tick<c.to_tick WHERE c.operation_id=op OR a.operation_id=op LOOP
   PERFORM rpg.require(pair.cid IS NOT NULL AND pair.cid=pair.aid,'overlapping cultivation without compatible authority');
   rr:=tycoon.private_record(pair.cid,'tycoon.activity_compatibility');
   PERFORM rpg.require(rr.entity_id=pair.principal AND rpg.text_array(rr.data->'kinds')@>ARRAY['cultivation',pair.kind],'actual simultaneous cultivation capability required');
