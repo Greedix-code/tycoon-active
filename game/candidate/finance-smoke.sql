@@ -1,6 +1,8 @@
 -- Synthetic test only. No actual campaign identities or fictional state.
 CREATE TEMP TABLE candidate_manifest(doc jsonb);
 INSERT INTO candidate_manifest VALUES(jsonb_set(jsonb_set(jsonb_set(jsonb_set(:'manifest'::jsonb,'{modules,tycoon,config,pool_digest}',to_jsonb((SELECT rpg.digest(doc) FROM tycoon.catalog))),'{modules,tycoon,config,adapter_digest}',to_jsonb((SELECT rpg.digest(doc) FROM tycoon.adapter_catalog))),'{modules,tycoon,config,anchor}',to_jsonb('2000-01-10T20:00:00'::text)),'{modules,tycoon,config,base_attributes}','{"STR":"100","AGI":"100","CON":"100","INT":"100","COM":"100","PER":"100","SPI":"100","CHA":"100","LUCK":"100"}'::jsonb));
+-- Legacy independent component fixture explicitly opts out of strict integrated genesis.
+UPDATE candidate_manifest SET doc=jsonb_set(doc,'{modules,tycoon,config,genesis_required}','false');
 CREATE FUNCTION pg_temp.e(action text,args jsonb) RETURNS jsonb LANGUAGE sql AS $$
  SELECT jsonb_build_object('action',action,'tick','0','args',args)
 $$;
@@ -45,6 +47,7 @@ $$;
 CREATE FUNCTION pg_temp.refund_effects(i uuid,s uuid,owner uuid,actor uuid,mandate text,original uuid,a uuid,b uuid,amount text) RETURNS jsonb LANGUAGE sql AS $$
  SELECT jsonb_build_array(pg_temp.fact(s,'refund',a,b,amount,'refund'),pg_temp.record(i,'tycoon.refund_intent',owner,jsonb_build_object('actor',actor,'mandate',mandate,'original_id',original,'amount',amount,'actual_basis',s)),pg_temp.e('tycoon.refund',jsonb_build_object('intent_id',i)))
 $$;
+\ir genesis-smoke.sql
 DO $$
 DECLARE inst uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); corp uuid:=gen_random_uuid(); vendor uuid:=gen_random_uuid(); issuer uuid:=gen_random_uuid(); delegate uuid:=gen_random_uuid(); subactor uuid:=gen_random_uuid();
  personal uuid:=gen_random_uuid(); business uuid:=gen_random_uuid(); seller uuid:=gen_random_uuid(); mint uuid:=gen_random_uuid();

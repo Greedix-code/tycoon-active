@@ -1,4 +1,4 @@
-# Phase 9H production-oriented runtime candidate (testing only)
+# Phase 9I production-oriented runtime candidate (testing only)
 Current integrated candidate, not a live pack. One registered module/combined verifier, exact pinned upstream core/ledger. Testing lifecycle only; no actual campaign genesis or live/previously used installation. Phase 9B reference remains game/runtime/.
 
 ## Install/test
@@ -9,3 +9,6 @@ Phase 9C finance/System/period/progression/reward; 9D cultivation and targeted r
 
 ## Open
 See design/phase-9h-evidence.md: early segment settlement for ownership/control changes, nested/noncontrolled operations, remaining reserve and barter edges, automatic W orchestration, full genesis, organization reward coverage, remaining qualitative capability/method/evolution, risky breakthrough, related/temporary effects and conflict, derived safe status, integrated scenarios, security/recovery and production workloads. Archive bytes and final manifest unverified. No promotion of testing mode or engine retest absent deficiency. Separate authorization for deployment, live connectors/backup and gameplay.
+
+
+Phase 9I: strict genesis default, full atomic awakening with ordinary-life context and guaranteed assistant; initial appraisal, remote analysis, synthesis, reusable research workspace and known anchor mapping. See design/phase-9i-evidence.md for exact executable scope, installation order (install-genesis.sql then install-capability.sql after install-events.sql), 268 integrated checks (run 49347190012), limits and remaining requirements. Strict genesis tested and independently verified in discarded subfixture; later component restore excludes that fixture. Stage 5 inventory projection and higher frontier use remain open. Prior phase evidence retained.

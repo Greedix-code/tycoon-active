@@ -1140,6 +1140,180 @@
       "player_fields": [],
       "allow_extra": false,
       "scope": "entity"
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.genesis_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "assistant": "string",
+        "profile_id": "string",
+        "assistant_profile_id": "string",
+        "introduction_id": "string",
+        "recall_id": "string",
+        "skill_id": "string",
+        "basis": "string",
+        "context_id": "string"
+      },
+      "required": [
+        "principal",
+        "assistant",
+        "profile_id",
+        "assistant_profile_id",
+        "introduction_id",
+        "recall_id",
+        "skill_id",
+        "basis",
+        "context_id"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.assistant_introduction",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "assistant_id": "string",
+        "gender": "string",
+        "exceptionally_competent": "boolean",
+        "loyal": "boolean",
+        "independent_judgment": "boolean",
+        "professional_identity_verified": "boolean",
+        "mandate_inferred": "boolean",
+        "personal_commitment_inferred": "boolean",
+        "contact_route": "string",
+        "professional_scope": "string",
+        "basis": "string"
+      },
+      "required": [
+        "assistant_id",
+        "gender",
+        "exceptionally_competent",
+        "loyal",
+        "independent_judgment",
+        "professional_identity_verified",
+        "mandate_inferred",
+        "personal_commitment_inferred",
+        "contact_route",
+        "professional_scope",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.capability_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "kind": "string",
+        "inputs": "array",
+        "workspace_id": "string",
+        "output_id": "string",
+        "consent": "boolean",
+        "safe": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "kind",
+        "inputs",
+        "workspace_id",
+        "output_id",
+        "consent",
+        "safe",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.research_workspace",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "source": "string",
+        "description": "string",
+        "nonliving_only": "boolean",
+        "private_access": "boolean",
+        "reusable": "boolean"
+      },
+      "required": [
+        "source",
+        "description",
+        "nonliving_only",
+        "private_access",
+        "reusable"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.anchor_map",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "source": "string",
+        "anchors": "array",
+        "compatibility": "string",
+        "limitations": "string",
+        "travel_authorized": "boolean"
+      },
+      "required": [
+        "source",
+        "anchors",
+        "compatibility",
+        "limitations",
+        "travel_authorized"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "entity",
+      "name": "tycoon.place",
+      "schema_version": 1,
+      "fields": {},
+      "required": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.opening_context",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "employer_id": "string",
+        "workplace_id": "string",
+        "residence_id": "string",
+        "occupation": "string",
+        "employment": "string",
+        "residence_type": "string",
+        "rent_status": "string",
+        "resignation_inferred": "boolean",
+        "confrontation_inferred": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "employer_id",
+        "workplace_id",
+        "residence_id",
+        "occupation",
+        "employment",
+        "residence_type",
+        "rent_status",
+        "resignation_inferred",
+        "confrontation_inferred",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
@@ -1173,7 +1347,8 @@
           "CHA": "92",
           "LUCK": "100"
         },
-        "adapter_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_ADAPTERS"
+        "adapter_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_ADAPTERS",
+        "genesis_required": true
       }
     }
   },
