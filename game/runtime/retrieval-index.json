@@ -85,7 +85,8 @@
         "design/phase-9o-evidence.md",
         "design/phase-9p-evidence.md",
         "design/phase-9q-evidence.md",
-        "design/phase-9r-evidence.md"
+        "design/phase-9r-evidence.md",
+        "design/phase-9s-evidence.md"
       ],
       "records": []
     }
@@ -112,6 +113,7 @@
     "frontier": "tycoon.read_frontier(i,rev,epoch,cfg,ids)",
     "monitor": "tycoon.read_monitor(i,rev,epoch,cfg)",
     "condition": "tycoon.read_condition(i,rev,epoch,cfg)",
-    "risk": "tycoon.read_risk(i,rev,epoch,cfg,assessment_ref)"
+    "risk": "tycoon.read_risk(i,rev,epoch,cfg,assessment_ref)",
+    "barter": "tycoon.read_barter(i,rev,epoch,cfg,ref)"
   }
 }

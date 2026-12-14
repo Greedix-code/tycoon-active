@@ -2,7 +2,7 @@
 CREATE TABLE tycoon.title_step(
  id uuid PRIMARY KEY REFERENCES rpg.events(id),asset_id uuid NOT NULL REFERENCES rpg.entities(id),prior_step uuid UNIQUE REFERENCES tycoon.title_step(id),
  from_owner uuid REFERENCES rpg.entities(id),to_owner uuid NOT NULL REFERENCES rpg.entities(id),title_id uuid NOT NULL UNIQUE REFERENCES rpg.records(id),
- kind text NOT NULL CHECK(kind IN ('purchase','sale','reward')),operation_id uuid NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('purchase','sale','reward','barter')),operation_id uuid NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
  payment_id uuid UNIQUE REFERENCES tycoon.finance(id),sale_transfer uuid UNIQUE REFERENCES rpg_ledger.transfers(id),reward_delivery_id uuid UNIQUE REFERENCES tycoon.reward_delivery(id),
  snapshot jsonb NOT NULL,evidence jsonb NOT NULL,
  CHECK((kind='purchase')=(payment_id IS NOT NULL)),CHECK((kind='sale')=(sale_transfer IS NOT NULL)),CHECK((kind='reward')=(reward_delivery_id IS NOT NULL)),
@@ -83,7 +83,11 @@ BEGIN
  SELECT principal INTO p FROM tycoon.authority;SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
  FOR s IN SELECT * FROM tycoon.title_step WHERE operation_id=op LOOP
   SELECT * INTO STRICT f FROM rpg.events WHERE id=s.id AND visibility='private' AND tick=s.tick AND revision<=rev;
-  IF s.kind='reward' THEN
+  IF s.kind='barter' THEN
+   -- Both title legs are recomputed and checked by barter_verify.
+   PERFORM rpg.require(s.revision=rev AND f.operation_id=op AND f.revision=rev AND f.type IN('tycoon.barter_fact','tycoon.barter_leg'),'barter title source mismatch');
+   CONTINUE;
+  ELSIF s.kind='reward' THEN
    SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=s.reward_delivery_id AND operation_id=op;
    rr:=tycoon.title_record(d.actual_record,s.asset_id,d.principal,d.actual_snapshot#>>'{data,denomination}');
    PERFORM rpg.require(f.type='tycoon.delivery_fact' AND d.fact_id=s.id AND s.prior_step IS NULL AND s.from_owner IS NULL AND s.title_id=d.actual_record AND s.to_owner=d.principal AND s.tick=d.tick AND s.evidence=d.actual_snapshot AND s.snapshot=to_jsonb(rr),'actual reward title mismatch');

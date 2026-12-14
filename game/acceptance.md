@@ -30,3 +30,5 @@ Phase 9P: design/phase-9p-evidence.md. Funded nested corporate equity, ownership
 Phase 9Q: design/phase-9q-evidence.md. Independent invested-enterprise operations, explicit management, linked expenses/refunds, early/monthly no-rebate settlement verified. Remaining distribution/barter/automatic W and specific edges T-21; baseline reused.
 
 Phase 9R: design/phase-9r-evidence.md. Actual funded pro-rata corporate distributions, current immediate holder, external allocation, closed profit cap, no rebate and exact retry verified. Remaining barter/automatic W and distribution extensions in T-21.
+
+Phase 9S: design/phase-9s-evidence.md. Actual personal nonfungible title barter with agreed or later confirmed basis and exact rebate, no invented cash, verified. Automatic W review and specific barter extensions remain T-21.

@@ -30,3 +30,5 @@ Phase 9P: install-equity.sql adds subsidiary ownership forest and historical anc
 Phase 9Q: shared finance/period adapters record historical rebate eligibility and independent management for actual invested enterprises. independent-smoke.sql after subsidiary smoke; 404 checks, run 49369734044. Scope/limits design/phase-9q-evidence.md; current register game/test-process.md.
 
 Phase 9R: install-distribution.sql after install-risk.sql, distribution-smoke.sql after independent smoke. Funded actual pro-rata distributions from closed profit. 453 checks, run 49382907403. Scope/limits design/phase-9r-evidence.md; current register game/test-process.md.
+
+Phase 9S: install-barter.sql after install-distribution.sql; barter-smoke.sql after distribution smoke. Actual two-leg title swap, unresolved and reviewed agreed monetary basis. 432 checks, run 49384406673. Scope/limits design/phase-9s-evidence.md; current register game/test-process.md.

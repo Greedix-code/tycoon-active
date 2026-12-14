@@ -181,6 +181,23 @@ BEGIN
  INSERT INTO tycoon.operating_segment VALUES(r.id,a.id,b.id,c.id,a.denomination,start_day,end_day,month_day,actor,mid,quote,planned,revenue,dp,(ctx->>'request_id')::uuid,rpg.uint(ctx->'tick'),auth,eligible);
  RETURN jsonb_build_object('id',r.id,'reserved',tycoon.major(planned,dp),'currency',a.denomination);
 END $$;
+-- T-21: actual nonfungible whole-title exchange; unresolved agreed monetary basis is not a denial.
+CREATE TABLE tycoon.barter(
+ id uuid PRIMARY KEY REFERENCES rpg.events(id),incoming_leg uuid UNIQUE NOT NULL REFERENCES rpg.events(id),
+ operation_id uuid UNIQUE NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
+ principal uuid NOT NULL REFERENCES rpg.entities(id),counterparty uuid NOT NULL REFERENCES rpg.entities(id),
+ outgoing_asset uuid NOT NULL REFERENCES rpg.entities(id),incoming_asset uuid NOT NULL REFERENCES rpg.entities(id),
+ evidence jsonb NOT NULL,terms jsonb NOT NULL,CHECK(outgoing_asset<>incoming_asset),CHECK(principal<>counterparty)
+);
+CREATE TABLE tycoon.barter_basis(
+ id uuid PRIMARY KEY REFERENCES rpg.events(id),barter_id uuid UNIQUE NOT NULL REFERENCES tycoon.barter(id),
+ operation_id uuid UNIQUE NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
+ currency text NOT NULL REFERENCES tycoon.treasury(currency),amount_minor numeric NOT NULL CHECK(amount_minor>0),gross numeric NOT NULL CHECK(gross>0),
+ debt_before numeric NOT NULL CHECK(debt_before>=0),net numeric NOT NULL CHECK(net>=0),debt_after numeric NOT NULL CHECK(debt_after>=0),
+ transfer_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),evidence jsonb NOT NULL,CHECK((net=0)=(transfer_id IS NULL))
+);
+CREATE INDEX barter_basis_currency ON tycoon.barter_basis(currency,revision DESC);
+
 -- One debt authority across ordinary payments and closed monthly aggregate rebates.
 CREATE OR REPLACE FUNCTION tycoon.debt(c text) RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT coalesce((SELECT x.debt_after FROM (
@@ -188,6 +205,7 @@ CREATE OR REPLACE FUNCTION tycoon.debt(c text) RETURNS numeric LANGUAGE sql STAB
   UNION ALL
   SELECT r.debt_after,m.revision,0::bigint FROM tycoon.month_rebate r JOIN tycoon.month_close m USING(month_start) WHERE r.currency=c
   UNION ALL SELECT x.debt_after,x.revision,0::bigint FROM tycoon.segment_close x WHERE x.currency=c
+  UNION ALL SELECT x.debt_after,x.revision,0::bigint FROM tycoon.barter_basis x WHERE x.currency=c
  ) x ORDER BY x.revision DESC,x.seq DESC LIMIT 1),0)
 $$;
 CREATE FUNCTION tycoon.debt_before(c text,rev bigint,seq_value bigint DEFAULT 0) RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
@@ -196,6 +214,7 @@ CREATE FUNCTION tycoon.debt_before(c text,rev bigint,seq_value bigint DEFAULT 0)
   UNION ALL
   SELECT r.debt_after,m.revision,0::bigint FROM tycoon.month_rebate r JOIN tycoon.month_close m USING(month_start) WHERE r.currency=c AND m.revision<rev
   UNION ALL SELECT x.debt_after,x.revision,0::bigint FROM tycoon.segment_close x WHERE x.currency=c AND x.revision<rev
+  UNION ALL SELECT x.debt_after,x.revision,0::bigint FROM tycoon.barter_basis x WHERE x.currency=c AND x.revision<rev
  ) x ORDER BY x.revision DESC,x.seq DESC LIMIT 1),0)
 $$;
 CREATE FUNCTION tycoon.segment_close_terms(v jsonb,p uuid,rev bigint,t bigint) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
