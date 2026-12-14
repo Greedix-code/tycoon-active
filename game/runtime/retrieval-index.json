@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "status": "candidate routing; actual read API acceptance outstanding",
+  "bootstrap": [
+    "INDEX.md",
+    "infrastructure/status.json",
+    "infrastructure/engine-lock.json",
+    "gm/README.md",
+    "handoff/current.md"
+  ],
+  "routes": {
+    "system": {
+      "static": [
+        "canon/system-rules.md",
+        "gm/system/README.md",
+        "gm/system/cadence.md"
+      ],
+      "private_after_receipt": [
+        "gm/system/reward-pool-v1.json",
+        "gm/system/effect-adapters-v1.json"
+      ],
+      "records": []
+    },
+    "progression": {
+      "static": [
+        "canon/progression-rules.md",
+        "canon/progression-model.md"
+      ],
+      "records": [
+        "tycoon.character"
+      ]
+    },
+    "financial": {
+      "static": [
+        "canon/economy-rules.md",
+        "canon/economy-model.md"
+      ],
+      "records": [
+        "tycoon.asset_title",
+        "tycoon.mandate",
+        "tycoon.objective"
+      ]
+    },
+    "world": {
+      "static": [
+        "canon/foundation.md",
+        "gm/narrative/INDEX.md",
+        "gm/narrative/director.md"
+      ],
+      "records": [
+        "tycoon.thread",
+        "tycoon.knowledge",
+        "tycoon.relationship"
+      ]
+    },
+    "delegation": {
+      "static": [
+        "canon/foundation.md",
+        "gm/narrative/director.md"
+      ],
+      "records": [
+        "tycoon.mandate",
+        "tycoon.objective"
+      ]
+    },
+    "runtime": {
+      "static": [
+        "game/runtime/README.md",
+        "game/runtime-design.md",
+        "game/acceptance.md"
+      ],
+      "records": []
+    }
+  },
+  "private_projection": "GM-only exact IDs; fixture credits/payment/period and private catalog never player-visible",
+  "read_limits": {
+    "record_ids": 200,
+    "tasks": 200
+  },
+  "fallback": "exact authoritative source by stable route and request facts; fail on missing/stale authority; do not substitute summary"
+}
