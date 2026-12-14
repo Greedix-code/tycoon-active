@@ -38,7 +38,7 @@ CREATE FUNCTION tycoon.operating_count(p uuid,rev bigint) RETURNS bigint LANGUAG
  SELECT count(DISTINCT a.owner_id) FROM tycoon.month_line l JOIN tycoon.month_close m USING(month_start)
  JOIN tycoon.operating_segment s ON s.id=l.segment_id JOIN rpg_ledger.accounts a ON a.id=s.company JOIN rpg.entities e ON e.id=a.owner_id
  WHERE m.revision<=rev AND m.month_start=(SELECT max(c.month_start) FROM tycoon.month_close c WHERE c.revision<=rev)
- AND l.revenue_minor>0 AND l.revenue_id IS NOT NULL AND NOT e.archived AND tycoon.control_at(a.owner_id,p,rev)
+ AND s.rebate_eligible AND l.revenue_minor>0 AND l.revenue_id IS NOT NULL AND NOT e.archived AND tycoon.control_at(a.owner_id,p,rev)
 $$;
 CREATE FUNCTION tycoon.portfolio_value(v jsonb,p uuid,rev bigint) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE item jsonb;k text;rates jsonb:='{}';org uuid;asset_ref uuid;actual_title tycoon.title_step%ROWTYPE;seen_org uuid[]:='{}';seen_asset uuid[]:='{}';

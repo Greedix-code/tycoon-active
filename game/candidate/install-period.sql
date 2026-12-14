@@ -30,7 +30,7 @@ CREATE TABLE tycoon.operating_segment(
  currency text NOT NULL REFERENCES tycoon.treasury(currency), start_date date NOT NULL, end_date date NOT NULL, month_start date NOT NULL,
  actor uuid NOT NULL REFERENCES rpg.entities(id), mandate_id uuid, quote jsonb NOT NULL, planned_minor numeric NOT NULL CHECK(planned_minor>=0),
  revenue_minor numeric NOT NULL CHECK(revenue_minor>=0), decimals integer NOT NULL CHECK(decimals BETWEEN 0 AND 18), operation_id uuid NOT NULL REFERENCES rpg.operations(id),
- registration_tick bigint NOT NULL, authority_snapshot jsonb NOT NULL,
+ registration_tick bigint NOT NULL, authority_snapshot jsonb NOT NULL, rebate_eligible boolean NOT NULL,
  CHECK(start_date>=month_start AND end_date>start_date AND end_date<=(month_start+interval '1 month')::date)
 );
 CREATE INDEX segments_month ON tycoon.operating_segment(month_start,id);
@@ -47,7 +47,7 @@ CREATE TABLE tycoon.month_close(
 CREATE TABLE tycoon.month_line(
  segment_id uuid PRIMARY KEY REFERENCES tycoon.operating_segment(id),month_start date NOT NULL REFERENCES tycoon.month_close(month_start),
  revenue_minor numeric NOT NULL CHECK(revenue_minor>=0),paid_minor numeric NOT NULL CHECK(paid_minor>=0),
- due_minor numeric NOT NULL CHECK(due_minor>=0),gross_rebate_minor numeric NOT NULL CHECK(gross_rebate_minor=2*due_minor),
+ due_minor numeric NOT NULL CHECK(due_minor>=0),gross_rebate_minor numeric NOT NULL CHECK(gross_rebate_minor IN(0,2*due_minor)),
  revenue_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),expense_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),
  authority_snapshot jsonb NOT NULL
 );
@@ -63,7 +63,7 @@ CREATE TABLE tycoon.segment_close(
  segment_id uuid PRIMARY KEY REFERENCES tycoon.operating_segment(id),id uuid UNIQUE NOT NULL REFERENCES rpg.events(id),
  operation_id uuid UNIQUE NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
  revenue_minor numeric NOT NULL CHECK(revenue_minor>=0),paid_minor numeric NOT NULL CHECK(paid_minor>=0),due_minor numeric NOT NULL CHECK(due_minor>=0),
- gross_rebate_minor numeric NOT NULL CHECK(gross_rebate_minor=2*due_minor),revenue_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),expense_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),
+ gross_rebate_minor numeric NOT NULL CHECK(gross_rebate_minor IN(0,2*due_minor)),revenue_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),expense_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),
  currency text NOT NULL REFERENCES tycoon.treasury(currency),gross numeric NOT NULL CHECK(gross>=0),net numeric NOT NULL CHECK(net>=0),debt_before numeric NOT NULL CHECK(debt_before>=0),debt_after numeric NOT NULL CHECK(debt_after>=0),
  rebate_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),authority_snapshot jsonb NOT NULL,evidence jsonb NOT NULL,
  CHECK((net=0)=(rebate_id IS NULL)),CHECK((revenue_minor=0)=(revenue_id IS NULL)),CHECK((due_minor=0)=(expense_id IS NULL))
@@ -86,6 +86,26 @@ BEGIN
  IF FOUND THEN s.end_date:=a.end_date;s.quote:=a.quote;s.planned_minor:=a.planned_minor;s.revenue_minor:=a.revenue_minor;END IF;
  RETURN s;
 END $$;
+CREATE FUNCTION tycoon.independent_management(p uuid,actor uuid,account uuid,ref uuid,rev bigint,action_value text) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE a rpg_ledger.accounts%ROWTYPE;rr rpg.records%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT a FROM rpg_ledger.accounts WHERE id=account;
+ SELECT * INTO STRICT rr FROM rpg.records WHERE id=ref AND type='tycoon.independent_management' AND visibility='private' AND NOT archived AND revision<rev AND entity_id=actor;
+ PERFORM rpg.require(actor<>p AND actor<>a.owner_id AND EXISTS(SELECT 1 FROM rpg.entities WHERE id=actor AND type='tycoon.actor' AND NOT archived) AND rr.data->>'organization'=a.owner_id::text AND rr.data->>'account'=account::text AND rr.data->'actions'?action_value AND NOT tycoon.control_at(a.owner_id,p,rev-1) AND tycoon.fraction_at(a.owner_id,p,rev-1)>0,'actual independent management and held minority investment required');
+ PERFORM rpg.nonempty(rr.data->>'basis');
+ RETURN jsonb_build_object('principal',p,'actor',actor,'independent',true,'management',to_jsonb(rr));
+END $$;
+CREATE FUNCTION tycoon.operating_authority(ctx jsonb,p uuid,actor uuid,account uuid,action_value text,ref uuid,eligible boolean) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+BEGIN
+ IF eligible THEN RETURN tycoon.mandate_snapshot(ctx,p,actor,account,action_value,ref);END IF;
+ RETURN tycoon.independent_management(p,actor,account,ref,(ctx->>'revision')::bigint,action_value);
+END $$;
+CREATE FUNCTION tycoon.segment_group_valid(s tycoon.operating_segment,p uuid,rev bigint) RETURNS boolean LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+ BEGIN
+ RETURN (SELECT s.rebate_eligible=tycoon.control_at(a.owner_id,p,rev) AND (s.rebate_eligible OR tycoon.fraction_at(a.owner_id,p,rev)>0) AND NOT tycoon.control_at(b.owner_id,p,rev) AND NOT tycoon.control_at(c.owner_id,p,rev) AND a.owner_id<>b.owner_id AND a.owner_id<>c.owner_id
+ FROM rpg_ledger.accounts a,rpg_ledger.accounts b,rpg_ledger.accounts c WHERE a.id=s.company AND b.id=s.customer AND c.id=s.vendor);
+ END $$;
+
 CREATE FUNCTION tycoon.amend_terms(sid uuid,v jsonb,rev bigint,t bigint) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE s tycoon.operating_segment%ROWTYPE;o tycoon.origin%ROWTYPE;boundary date;end_value date;q jsonb;terms jsonb;
 BEGIN
@@ -105,9 +125,9 @@ BEGIN
  PERFORM tycoon.guard(ctx,'tycoon.amend_segment');PERFORM rpg.keys(d,ARRAY['fact_id'],ARRAY['fact_id']);
  SELECT * INTO STRICT f FROM rpg.events WHERE id=(d->>'fact_id')::uuid AND type='tycoon.segment_amendment_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=t;
  v:=f.data;s:=tycoon.segment_at((v->>'segment_id')::uuid,rev-1);SELECT * INTO STRICT o FROM tycoon.origin;
- PERFORM rpg.require((SELECT tick FROM rpg.installation)=t AND NOT EXISTS(SELECT 1 FROM tycoon.month_close WHERE month_start=s.month_start) AND NOT EXISTS(SELECT 1 FROM tycoon.segment_close WHERE segment_id=s.id) AND tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.company),o.principal),'actual open controlled segment required');
+ PERFORM rpg.require((SELECT tick FROM rpg.installation)=t AND NOT EXISTS(SELECT 1 FROM tycoon.month_close WHERE month_start=s.month_start) AND NOT EXISTS(SELECT 1 FROM tycoon.segment_close WHERE segment_id=s.id) AND tycoon.segment_group_valid(s,o.principal,rev-1),'actual open operating segment required');
  actor:=(v->>'actor')::uuid;mid:=nullif(v->>'mandate','')::uuid;
- auth:=tycoon.mandate_snapshot(ctx,o.principal,actor,s.company,'tycoon.amend_segment',mid);
+ auth:=tycoon.operating_authority(ctx,o.principal,actor,s.company,'tycoon.amend_segment',mid,s.rebate_eligible);
  terms:=tycoon.amend_terms(s.id,v,rev,t);
  INSERT INTO tycoon.segment_amendment VALUES(f.id,s.id,op,rev,t,(terms->>'end_date')::date,terms->'quote',(terms->>'planned_minor')::numeric,(terms->>'revenue_minor')::numeric,auth,v);
  RETURN jsonb_build_object('status','amended','segment_id',s.id,'end_date',terms->>'end_date','reserved',tycoon.reserved_balance(s.company)::text);
@@ -131,10 +151,10 @@ BEGIN
  s:=tycoon.segment_at(segment,(ctx->>'revision')::bigint);
  SELECT * INTO STRICT o FROM tycoon.origin;
  local_date:=tycoon.date_at(o.anchor,tycoon.day_index(o.anchor,rpg.uint(ctx->'tick')));
- PERFORM rpg.require(s.company=a AND s.vendor=b AND classification='external' AND s.start_date<=local_date AND local_date<s.end_date AND NOT EXISTS(SELECT 1 FROM tycoon.month_close c WHERE c.month_start=s.month_start) AND NOT EXISTS(SELECT 1 FROM tycoon.segment_close x WHERE x.segment_id=s.id),'payment outside operating segment');
+ PERFORM rpg.require(s.company=a AND s.vendor=b AND tycoon.segment_group_valid(s,o.principal,(ctx->>'revision')::bigint-1) AND classification='external' AND s.start_date<=local_date AND local_date<s.end_date AND NOT EXISTS(SELECT 1 FROM tycoon.month_close c WHERE c.month_start=s.month_start) AND NOT EXISTS(SELECT 1 FROM tycoon.segment_close x WHERE x.segment_id=s.id),'payment outside operating segment');
 END $$;
 CREATE FUNCTION tycoon.register_segment(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE r rpg.records%ROWTYPE; v jsonb; o tycoon.origin%ROWTYPE; a rpg_ledger.accounts%ROWTYPE; b rpg_ledger.accounts%ROWTYPE; c rpg_ledger.accounts%ROWTYPE; tr tycoon.treasury%ROWTYPE; q jsonb; start_day date; end_day date; month_day date; next_month date; local_day date; actor uuid; mid uuid; auth jsonb; dp integer; quote jsonb; planned numeric; revenue numeric;
+DECLARE r rpg.records%ROWTYPE; v jsonb; o tycoon.origin%ROWTYPE; a rpg_ledger.accounts%ROWTYPE; b rpg_ledger.accounts%ROWTYPE; c rpg_ledger.accounts%ROWTYPE; tr tycoon.treasury%ROWTYPE; q jsonb; start_day date; end_day date; month_day date; next_month date; local_day date; actor uuid; mid uuid; auth jsonb; dp integer; quote jsonb; planned numeric; revenue numeric; eligible boolean;rev bigint:=(ctx->>'revision')::bigint;
 BEGIN
  PERFORM tycoon.guard(ctx,'tycoon.register_segment');
  PERFORM rpg.keys(d,ARRAY['segment_id'],ARRAY['segment_id']);
@@ -149,14 +169,16 @@ BEGIN
  SELECT (config#>'{modules,ledger,config,denominations}'->>a.denomination)::integer INTO STRICT dp FROM rpg.installation;
  start_day:=(v->>'start_date')::date; end_day:=(v->>'end_date')::date; month_day:=date_trunc('month',start_day)::date; next_month:=(month_day+interval '1 month')::date;
  local_day:=tycoon.date_at(o.anchor,tycoon.day_index(o.anchor,rpg.uint(ctx->'tick')));
- PERFORM rpg.require(v->>'start_date'=start_day::text AND v->>'end_date'=end_day::text AND start_day>=local_day AND end_day>start_day AND end_day<=next_month AND r.entity_id=a.owner_id AND a.owner_id<>o.principal AND tycoon.is_controlled(a.owner_id,o.principal) AND a.nonnegative AND a.denomination=b.denomination AND a.denomination=c.denomination AND NOT tycoon.is_controlled(b.owner_id,o.principal) AND NOT tycoon.is_controlled(c.owner_id,o.principal) AND b.id<>c.id AND b.id<>tr.issuer AND c.id<>tr.issuer AND NOT EXISTS(SELECT 1 FROM tycoon.operating_segment orig CROSS JOIN LATERAL tycoon.segment_at(orig.id,(ctx->>'revision')::bigint) s WHERE orig.company=a.id AND s.start_date<end_day AND start_day<s.end_date AND s.start_date<s.end_date),'invalid or overlapping operating segment');
+ PERFORM rpg.require(v->>'start_date'=start_day::text AND v->>'end_date'=end_day::text AND start_day>=local_day AND end_day>start_day AND end_day<=next_month AND r.entity_id=a.owner_id AND a.owner_id<>o.principal AND (tycoon.control_at(a.owner_id,o.principal,rev-1) OR tycoon.fraction_at(a.owner_id,o.principal,rev-1)>0) AND a.owner_id<>b.owner_id AND a.owner_id<>c.owner_id AND a.nonnegative AND a.denomination=b.denomination AND a.denomination=c.denomination AND NOT tycoon.is_controlled(b.owner_id,o.principal) AND NOT tycoon.is_controlled(c.owner_id,o.principal) AND b.id<>c.id AND b.id<>tr.issuer AND c.id<>tr.issuer AND NOT EXISTS(SELECT 1 FROM tycoon.operating_segment orig CROSS JOIN LATERAL tycoon.segment_at(orig.id,(ctx->>'revision')::bigint) s WHERE orig.company=a.id AND s.start_date<end_day AND start_day<s.end_date AND s.start_date<s.end_date),'invalid or overlapping operating segment');
  quote:=v->'quote'; q:=tycoon.segment_quote(quote,0);
  PERFORM rpg.require(tycoon.minor(quote->'days')=end_day-start_day AND tycoon.minor(quote->'month_days')=next_month-month_day,'operating period day basis mismatch');
  planned:=(q->>'expense')::numeric; revenue:=(q->>'revenue')::numeric;
  PERFORM rpg.require(tycoon.available(a.id)>=planned/power(10::numeric,dp),'unfunded reserved operating expense');
  actor:=(v->>'actor')::uuid; mid:=nullif(v->>'mandate','')::uuid;
- auth:=tycoon.mandate_snapshot(ctx,o.principal,actor,a.id,'tycoon.register_segment',mid);
- INSERT INTO tycoon.operating_segment VALUES(r.id,a.id,b.id,c.id,a.denomination,start_day,end_day,month_day,actor,mid,quote,planned,revenue,dp,(ctx->>'request_id')::uuid,rpg.uint(ctx->'tick'),auth);
+ eligible:=tycoon.control_at(a.owner_id,o.principal,rev-1);
+ IF NOT eligible THEN PERFORM tycoon.guard(ctx,'tycoon.independent_operations');END IF;
+ auth:=tycoon.operating_authority(ctx,o.principal,actor,a.id,'tycoon.register_segment',mid,eligible);
+ INSERT INTO tycoon.operating_segment VALUES(r.id,a.id,b.id,c.id,a.denomination,start_day,end_day,month_day,actor,mid,quote,planned,revenue,dp,(ctx->>'request_id')::uuid,rpg.uint(ctx->'tick'),auth,eligible);
  RETURN jsonb_build_object('id',r.id,'reserved',tycoon.major(planned,dp),'currency',a.denomination);
 END $$;
 -- One debt authority across ordinary payments and closed monthly aggregate rebates.
@@ -183,7 +205,7 @@ BEGIN
  s:=tycoon.segment_at((v->>'segment_id')::uuid,rev-1);SELECT * INTO STRICT o FROM tycoon.origin;
  boundary:=tycoon.date_at(o.anchor,tycoon.day_index(o.anchor,t));
  PERFORM rpg.require(t=tycoon.day_tick(o.anchor,tycoon.day_index(o.anchor,t)) AND s.end_date<=boundary AND boundary<(s.month_start+interval '1 month')::date AND NOT EXISTS(SELECT 1 FROM tycoon.month_close mc WHERE mc.month_start=s.month_start AND mc.revision<rev) AND NOT EXISTS(SELECT 1 FROM tycoon.segment_close ec WHERE ec.segment_id=s.id AND ec.revision<rev),'only completed or prospectively shortened current-month segment may settle early');
- PERFORM rpg.require(tycoon.control_at((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.company),p,rev-1) AND NOT tycoon.control_at((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.customer),p,rev-1) AND NOT tycoon.control_at((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.vendor),p,rev-1),'historical controlled external operating basis required');
+ PERFORM rpg.require(tycoon.segment_group_valid(s,p,rev-1),'historical operating basis required');
  paid:=tycoon.paid_minor(s.id,rev);q:=tycoon.segment_quote(s.quote,paid);
  RETURN q||jsonb_build_object('paid',paid::text,'currency',s.currency,'decimals',s.decimals,'segment',to_jsonb(s));
 END $$;
@@ -196,15 +218,15 @@ BEGIN
  SELECT principal INTO STRICT p FROM tycoon.authority;
  SELECT * INTO STRICT f FROM rpg.events WHERE id=(d->>'fact_id')::uuid AND type='tycoon.segment_close_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=t;
  v:=f.data;q:=tycoon.segment_close_terms(v,p,rev,t);s:=tycoon.segment_at((v->>'segment_id')::uuid,rev-1);
- auth:=tycoon.mandate_snapshot(ctx,p,(v->>'actor')::uuid,s.company,'tycoon.settle_segment',nullif(v->>'mandate','')::uuid);
+ auth:=tycoon.operating_authority(ctx,p,(v->>'actor')::uuid,s.company,'tycoon.settle_segment',nullif(v->>'mandate','')::uuid,s.rebate_eligible);
  paid:=(q->>'paid')::numeric;due:=(q->>'due')::numeric;
  PERFORM rpg.require(tycoon.balance(s.company)>=due/power(10::numeric,s.decimals),'accrued reserve unavailable');
  IF s.revenue_minor>0 THEN ri:=tycoon.transfer(ctx,s.id,'period-revenue',s.customer,s.company,tycoon.major(s.revenue_minor,s.decimals)::numeric);END IF;
  IF due>0 THEN ei:=tycoon.transfer(ctx,s.id,'period-expense',s.company,s.vendor,tycoon.major(due,s.decimals)::numeric);END IF;
  SELECT * INTO STRICT tr FROM tycoon.treasury WHERE currency=s.currency;
- g:=tycoon.major(2*due,s.decimals)::numeric;debt0:=tycoon.debt_before(s.currency,rev);net:=greatest(0,g-debt0);debt1:=greatest(0,debt0-g);
+ g:=tycoon.major(CASE WHEN s.rebate_eligible THEN 2*due ELSE 0 END,s.decimals)::numeric;debt0:=tycoon.debt_before(s.currency,rev);net:=greatest(0,g-debt0);debt1:=greatest(0,debt0-g);
  IF net>0 THEN bi:=tycoon.transfer(ctx,f.id,'early-rebate',tr.issuer,tr.beneficiary,net);END IF;
- INSERT INTO tycoon.segment_close VALUES(s.id,f.id,op,rev,t,s.revenue_minor,paid,due,2*due,ri,ei,s.currency,g,net,debt0,debt1,bi,auth,v);
+ INSERT INTO tycoon.segment_close VALUES(s.id,f.id,op,rev,t,s.revenue_minor,paid,due,CASE WHEN s.rebate_eligible THEN 2*due ELSE 0 END,ri,ei,s.currency,g,net,debt0,debt1,bi,auth,v);
  RETURN jsonb_build_object('status','settled','segment_id',s.id,'revenue_minor',s.revenue_minor::text,'due_minor',due::text,'rebate_cash',net::text);
 END $$;
 CREATE FUNCTION tycoon.segment_close_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
@@ -214,7 +236,7 @@ BEGIN
  FOR x IN SELECT * FROM tycoon.segment_close WHERE operation_id=op LOOP
   SELECT * INTO STRICT f FROM rpg.events WHERE id=x.id AND type='tycoon.segment_close_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=x.tick;
   q:=tycoon.segment_close_terms(f.data,p,rev,x.tick);s:=tycoon.segment_at(x.segment_id,rev-1);
-  PERFORM rpg.require(x.revision=rev AND x.evidence=f.data AND f.data->>'segment_id'=x.segment_id::text AND x.currency=s.currency AND x.revenue_minor=(q->>'revenue')::numeric AND x.paid_minor=(q->>'paid')::numeric AND x.due_minor=(q->>'due')::numeric AND x.gross_rebate_minor=2*x.due_minor AND x.gross=tycoon.major(x.gross_rebate_minor,s.decimals)::numeric AND x.debt_before=tycoon.debt_before(x.currency,rev) AND x.net=greatest(0,x.gross-x.debt_before) AND x.debt_after=greatest(0,x.debt_before-x.gross) AND jsonb_array_length(req->'effects')=2 AND x.authority_snapshot->>'principal'=p::text AND x.authority_snapshot->>'actor'=f.data->>'actor','early settlement evidence mismatch');
+  PERFORM rpg.require(x.revision=rev AND x.evidence=f.data AND f.data->>'segment_id'=x.segment_id::text AND x.currency=s.currency AND x.revenue_minor=(q->>'revenue')::numeric AND x.paid_minor=(q->>'paid')::numeric AND x.due_minor=(q->>'due')::numeric AND x.gross_rebate_minor=CASE WHEN s.rebate_eligible THEN 2*x.due_minor ELSE 0 END AND x.gross=tycoon.major(x.gross_rebate_minor,s.decimals)::numeric AND x.debt_before=tycoon.debt_before(x.currency,rev) AND x.net=greatest(0,x.gross-x.debt_before) AND x.debt_after=greatest(0,x.debt_before-x.gross) AND jsonb_array_length(req->'effects')=2 AND x.authority_snapshot->>'principal'=p::text AND x.authority_snapshot->>'actor'=f.data->>'actor' AND (s.rebate_eligible OR x.authority_snapshot=tycoon.independent_management(p,(f.data->>'actor')::uuid,s.company,nullif(f.data->>'mandate','')::uuid,rev,'tycoon.settle_segment')),'early settlement evidence mismatch');
   IF x.revenue_minor>0 THEN
    SELECT * INTO STRICT tx FROM rpg_ledger.transfers WHERE id=x.revenue_id;
    PERFORM rpg.require(tx.operation_id=op AND tx.id=tycoon.id_for(s.id,'period-revenue') AND tx.debit=s.customer AND tx.credit=s.company AND tx.denomination=s.currency AND tx.amount*power(10::numeric,s.decimals)=x.revenue_minor,'early revenue mismatch');
@@ -249,13 +271,13 @@ BEGIN
    INSERT INTO tycoon.month_line VALUES(s.id,month_value,early.revenue_minor,early.paid_minor,early.due_minor,early.gross_rebate_minor,early.revenue_id,early.expense_id,early.authority_snapshot);
    CONTINUE;
   END IF;
-  PERFORM rpg.require(tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.company),o.principal) AND NOT tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.customer),o.principal) AND NOT tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.vendor),o.principal),'operating control changed; resolve actual period');
-  auth:=tycoon.mandate_snapshot(ctx,o.principal,s.actor,s.company,'tycoon.period',s.mandate_id);
+  PERFORM rpg.require(tycoon.segment_group_valid(s,o.principal,rev-1),'operating control changed; resolve actual period');
+  auth:=tycoon.operating_authority(ctx,o.principal,s.actor,s.company,'tycoon.period',s.mandate_id,s.rebate_eligible);
   paid:=tycoon.paid_minor(s.id,rev); q:=tycoon.segment_quote(s.quote,paid); due:=(q->>'due')::numeric; revenue_id:=NULL; expense_id:=NULL;
   PERFORM rpg.require(tycoon.balance(s.company)>=due/power(10::numeric,s.decimals),'operating reserve unavailable');
   IF s.revenue_minor>0 THEN revenue_id:=tycoon.transfer(ctx,s.id,'period-revenue',s.customer,s.company,tycoon.major(s.revenue_minor,s.decimals)::numeric); END IF;
   IF due>0 THEN expense_id:=tycoon.transfer(ctx,s.id,'period-expense',s.company,s.vendor,tycoon.major(due,s.decimals)::numeric); END IF;
-  INSERT INTO tycoon.month_line VALUES(s.id,month_value,s.revenue_minor,paid,due,2*due,revenue_id,expense_id,auth);
+  INSERT INTO tycoon.month_line VALUES(s.id,month_value,s.revenue_minor,paid,due,CASE WHEN s.rebate_eligible THEN 2*due ELSE 0 END,revenue_id,expense_id,auth);
  END LOOP;
  FOR curr IN SELECT seg.currency,seg.decimals,sum(ln.revenue_minor) AS revenue,sum(ln.paid_minor+ln.due_minor) AS expense,coalesce(sum(ln.gross_rebate_minor) FILTER(WHERE NOT EXISTS(SELECT 1 FROM tycoon.segment_close ec WHERE ec.segment_id=ln.segment_id)),0) AS rebate FROM tycoon.month_line ln JOIN tycoon.operating_segment seg ON seg.id=ln.segment_id WHERE ln.month_start=month_value GROUP BY seg.currency,seg.decimals ORDER BY seg.currency LOOP
   SELECT * INTO STRICT tr FROM tycoon.treasury WHERE currency=curr.currency;
@@ -273,18 +295,20 @@ CREATE FUNCTION tycoon.period_transfer_link(op uuid,tid uuid) RETURNS boolean LA
  OR EXISTS(SELECT 1 FROM tycoon.segment_close x WHERE x.operation_id=op AND tid IN(x.revenue_id,x.expense_id,x.rebate_id))
 $$;
 CREATE FUNCTION tycoon.period_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE op uuid:=(args->>'request_id')::uuid; c tycoon.month_close%ROWTYPE; l tycoon.month_line%ROWTYPE; s tycoon.operating_segment%ROWTYPE; q jsonb; r tycoon.month_rebate%ROWTYPE; tr tycoon.treasury%ROWTYPE; expected numeric; t rpg_ledger.transfers%ROWTYPE; am tycoon.segment_amendment%ROWTYPE; fact rpg.events%ROWTYPE; req jsonb;early tycoon.segment_close%ROWTYPE;
+DECLARE op uuid:=(args->>'request_id')::uuid; c tycoon.month_close%ROWTYPE; l tycoon.month_line%ROWTYPE; s tycoon.operating_segment%ROWTYPE; q jsonb; r tycoon.month_rebate%ROWTYPE; tr tycoon.treasury%ROWTYPE; expected numeric; t rpg_ledger.transfers%ROWTYPE; am tycoon.segment_amendment%ROWTYPE; fact rpg.events%ROWTYPE; req jsonb;early tycoon.segment_close%ROWTYPE;p uuid;rev bigint:=(ctx->>'revision')::bigint;
 BEGIN
- SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
+ SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;SELECT principal INTO p FROM tycoon.authority;
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(req->'effects') e JOIN rpg.records rr ON rr.id::text=e#>>'{args,id}' WHERE rr.type='tycoon.independent_management' AND e->>'action' IN('record.patch','record.archive')),'independent management evidence immutable');
  FOR am IN SELECT * FROM tycoon.segment_amendment WHERE operation_id=op LOOP
   SELECT * INTO STRICT fact FROM rpg.events WHERE id=am.id AND type='tycoon.segment_amendment_fact' AND visibility='private' AND operation_id=op AND revision=am.revision AND tick=am.tick;
   q:=tycoon.amend_terms(am.segment_id,fact.data,am.revision,am.tick);
-  PERFORM rpg.require(am.revision=(ctx->>'revision')::bigint AND am.evidence=fact.data AND am.end_date::text=q->>'end_date' AND am.quote=q->'quote' AND am.planned_minor=(q->>'planned_minor')::numeric AND am.revenue_minor=(q->>'revenue_minor')::numeric AND am.authority_snapshot->>'actor'=fact.data->>'actor','prospective amendment evidence mismatch');
+  PERFORM rpg.require(am.revision=(ctx->>'revision')::bigint AND am.evidence=fact.data AND am.end_date::text=q->>'end_date' AND am.quote=q->'quote' AND am.planned_minor=(q->>'planned_minor')::numeric AND am.revenue_minor=(q->>'revenue_minor')::numeric AND am.authority_snapshot->>'actor'=fact.data->>'actor' AND (tycoon.segment_at(am.segment_id,am.revision-1)).rebate_eligible=coalesce(NOT (am.authority_snapshot->>'independent')::boolean,true),'prospective amendment evidence mismatch');
  END LOOP;
+ PERFORM rpg.require((SELECT count(*) FROM tycoon.operating_segment WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.register_segment'),'segment registration coverage');
  PERFORM rpg.require((SELECT count(*) FROM tycoon.segment_amendment WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.amend_segment'),'amendment coverage mismatch');
  FOR s IN SELECT * FROM tycoon.operating_segment WHERE operation_id=op LOOP
   q:=tycoon.segment_quote(s.quote,0);
-  PERFORM rpg.require(s.planned_minor=(q->>'expense')::numeric AND s.revenue_minor=(q->>'revenue')::numeric AND s.end_date-s.start_date=tycoon.minor(s.quote->'days'),'registered segment mismatch');
+  PERFORM rpg.require(s.planned_minor=(q->>'expense')::numeric AND s.revenue_minor=(q->>'revenue')::numeric AND s.end_date-s.start_date=tycoon.minor(s.quote->'days') AND tycoon.segment_group_valid(s,p,rev-1) AND (s.rebate_eligible OR (req#>'{authorization,scopes}'?'tycoon.independent_operations' AND s.authority_snapshot=tycoon.independent_management(p,s.actor,s.company,s.mandate_id,rev,'tycoon.register_segment'))),'registered segment mismatch');
  END LOOP;
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.operating_payment a JOIN tycoon.finance f ON f.id=a.payment_id JOIN tycoon.operating_segment seg ON seg.id=a.segment_id WHERE a.operation_id=op AND (f.operation_id<>op OR f.kind<>'payment' OR f.debit<>seg.company OR f.credit<>seg.vendor OR f.currency<>seg.currency OR f.evidence#>>'{record,data,segment_id}' IS DISTINCT FROM seg.id::text)),'operating expense linkage mismatch');
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.finance f WHERE f.operation_id=op AND nullif(f.evidence#>>'{record,data,segment_id}','') IS NOT NULL AND NOT EXISTS(SELECT 1 FROM tycoon.operating_payment a WHERE a.payment_id=f.id AND a.segment_id=(f.evidence#>>'{record,data,segment_id}')::uuid)),'missing operating payment link');
@@ -298,7 +322,7 @@ BEGIN
     CONTINUE;
    END IF;
    q:=tycoon.segment_quote(s.quote,tycoon.paid_minor(s.id,c.revision));
-   PERFORM rpg.require(l.revenue_minor=(q->>'revenue')::numeric AND l.paid_minor=tycoon.paid_minor(s.id,c.revision) AND l.due_minor=(q->>'due')::numeric AND l.gross_rebate_minor=2*l.due_minor,'month quote mismatch');
+   PERFORM rpg.require(l.revenue_minor=(q->>'revenue')::numeric AND l.paid_minor=tycoon.paid_minor(s.id,c.revision) AND l.due_minor=(q->>'due')::numeric AND l.gross_rebate_minor=CASE WHEN s.rebate_eligible THEN 2*l.due_minor ELSE 0 END AND tycoon.segment_group_valid(s,p,c.revision-1) AND (s.rebate_eligible OR l.authority_snapshot=tycoon.independent_management(p,s.actor,s.company,s.mandate_id,c.revision,'tycoon.period')),'month quote mismatch');
    IF l.revenue_minor>0 THEN
     SELECT * INTO STRICT t FROM rpg_ledger.transfers WHERE id=l.revenue_id;
     PERFORM rpg.require(t.operation_id=op AND t.id=tycoon.id_for(s.id,'period-revenue') AND t.debit=s.customer AND t.credit=s.company AND t.denomination=s.currency AND t.amount*power(10::numeric,s.decimals)=l.revenue_minor,'period revenue mismatch');

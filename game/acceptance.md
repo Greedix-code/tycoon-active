@@ -26,3 +26,5 @@ Phase 9N evidence: design/phase-9n-evidence.md. Disclosed conventional premature
 Phase 9O evidence: design/phase-9o-evidence.md. Two genuine accrued settlements, actual pre-month-end control transition, frozen monthly line import, no duplicate revenue/expense/rebate verified. Dedicated mid-month equity sale, later refund/debt edges, nested/noncontrolled, barter, wealth review and actual scale acceptance remain.
 
 Phase 9P: design/phase-9p-evidence.md. Funded nested corporate equity, ownership forest and bottom-up consolidation verified; remaining independent operations and graph/accounting edges in T-21. Baseline scale evidence reused.
+
+Phase 9Q: design/phase-9q-evidence.md. Independent invested-enterprise operations, explicit management, linked expenses/refunds, early/monthly no-rebate settlement verified. Remaining distribution/barter/automatic W and specific edges T-21; baseline reused.
