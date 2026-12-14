@@ -1,0 +1,41 @@
+-- Isolated ordinary asset title custody: actual payment, purchase and sale, independently checked.
+DO $$
+DECLARE p uuid:=(SELECT principal FROM tycoon.authority);t bigint:=(SELECT tick FROM rpg.installation);f rpg.installation%ROWTYPE;
+ person uuid:=(SELECT beneficiary FROM tycoon.treasury WHERE currency='CR');dealer uuid;dcr uuid;corp uuid:=(SELECT owner_id FROM tycoon.control LIMIT 1);business uuid;vm uuid:=(SELECT beneficiary FROM tycoon.treasury WHERE currency='VM');
+ asset_ref uuid:=gen_random_uuid();title_a uuid:=gen_random_uuid();title_b uuid:=gen_random_uuid();purchase_ref uuid:=gen_random_uuid();pay_ref uuid:=gen_random_uuid();sale_ref uuid:=gen_random_uuid();fake_title uuid:=gen_random_uuid();
+ v jsonb;data jsonb;q jsonb;r jsonb;effects jsonb;report jsonb;balance0 numeric;dealer0 numeric;fcount bigint;checks integer:=0;
+ sc text[]:=ARRAY['entity.create','record.create','event.emit','tycoon.payment','tycoon.exchange_title'];
+BEGIN
+ SELECT a.id,a.owner_id INTO STRICT dcr,dealer FROM rpg_ledger.accounts a JOIN rpg_ledger.transfers tr ON tr.credit=a.id JOIN tycoon.fx_settlement x ON x.sell_transfer=tr.id LIMIT 1;
+ SELECT id INTO STRICT business FROM rpg_ledger.accounts WHERE owner_id=corp AND denomination='CR';
+ PERFORM pg_temp.checked(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('entity.create',jsonb_build_object('id',asset_ref,'type','tycoon.asset','label','synthetic actual asset','visibility','private'),t)),ARRAY['entity.create'],t));
+ data:=jsonb_build_object('asset_id',asset_ref,'ownership_fraction','1','control',true,'description','synthetic actual whole asset','denomination','CR');
+ PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('record.create',jsonb_build_object('id',fake_title,'type','tycoon.asset_title','entity_id',p,'schema_version',1,'visibility','private','data',data),t)),ARRAY['record.create'],t));checks:=checks+1;
+ v:=jsonb_build_object('kind','purchase','asset_id',asset_ref,'prior_step','','from_owner',dealer,'to_owner',p,'title_id',title_a,'debit',person,'credit',dcr,'amount','2','payment_id',pay_ref,'actor',p,'mandate','','basis','synthetic independently owned asset sale evidence');
+ effects:=jsonb_build_array(pg_temp.at_effect('record.create',jsonb_build_object('id',title_a,'type','tycoon.asset_title','entity_id',p,'schema_version',1,'visibility','private','data',data),t));
+ PERFORM pg_temp.reject(pg_temp.time_req(effects||pg_temp.economic_fact(purchase_ref,'tycoon.title_exchange_fact','tycoon.exchange_title',v,t),sc,t));checks:=checks+1;
+ effects:=effects||pg_temp.retime(pg_temp.payment_effects(pay_ref,gen_random_uuid(),p,p,'',person,dcr,'2','external'),t);
+ balance0:=tycoon.balance(person);dealer0:=tycoon.balance(dcr);fcount:=(SELECT count(*) FROM tycoon.finance);
+ PERFORM pg_temp.reject(pg_temp.time_req(effects||pg_temp.economic_fact(purchase_ref,'tycoon.title_exchange_fact','tycoon.exchange_title',v||'{"amount":"3"}',t),sc,t));checks:=checks+1;
+ PERFORM rpg.require(tycoon.balance(person)=balance0 AND tycoon.balance(dcr)=dealer0,'invalid title rolled back payment');checks:=checks+1;
+ q:=pg_temp.time_req(effects||pg_temp.economic_fact(purchase_ref,'tycoon.title_exchange_fact','tycoon.exchange_title',v,t),sc,t);r:=pg_temp.checked(q);
+ PERFORM rpg.require(tycoon.balance(person)=balance0+2 AND tycoon.balance(dcr)=dealer0+2 AND (SELECT count(*) FROM tycoon.finance)=fcount+1 AND (tycoon.title_at(asset_ref,(SELECT revision FROM rpg.installation))).to_owner=p AND EXISTS(SELECT 1 FROM tycoon.title_step WHERE id=purchase_ref AND payment_id=pay_ref) AND rpg.commit(q)=r,'atomic purchase and actual rebate');checks:=checks+1;
+ PERFORM rpg.require(tycoon.title_visible(title_a,asset_ref::text,(SELECT revision FROM rpg.installation)),'current group title projection');checks:=checks+1;
+ PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('record.patch',jsonb_build_object('id',title_a,'expected_revision',(SELECT revision::text FROM rpg.records WHERE id=title_a),'set',jsonb_build_object('ownership_fraction','0.5')),t)),ARRAY['record.patch'],t));checks:=checks+1;
+ v:=jsonb_build_object('kind','sale','asset_id',asset_ref,'prior_step',purchase_ref,'from_owner',p,'to_owner',dealer,'title_id',title_b,'debit',dcr,'credit',person,'amount','3','payment_id','','actor',p,'mandate','','basis','actual synthetic independent resale');
+ effects:=jsonb_build_array(pg_temp.at_effect('record.create',jsonb_build_object('id',title_b,'type','tycoon.asset_title','entity_id',dealer,'schema_version',1,'visibility','private','data',data),t));
+ PERFORM pg_temp.reject(pg_temp.time_req(effects||pg_temp.economic_fact(sale_ref,'tycoon.title_exchange_fact','tycoon.exchange_title',v||'{"prior_step":""}',t),sc,t));checks:=checks+1;
+ PERFORM pg_temp.reject(pg_temp.time_req(effects||pg_temp.economic_fact(sale_ref,'tycoon.title_exchange_fact','tycoon.exchange_title',v||'{"amount":"999999999999"}',t),sc,t));checks:=checks+1;
+ balance0:=tycoon.balance(person);dealer0:=tycoon.balance(dcr);fcount:=(SELECT count(*) FROM tycoon.finance);
+ q:=pg_temp.time_req(effects||pg_temp.economic_fact(sale_ref,'tycoon.title_exchange_fact','tycoon.exchange_title',v,t),sc,t);r:=pg_temp.checked(q);
+ SELECT * INTO STRICT f FROM rpg.installation;
+ PERFORM rpg.require(tycoon.balance(person)=balance0+3 AND tycoon.balance(dcr)=dealer0-3 AND (SELECT count(*) FROM tycoon.finance)=fcount AND (tycoon.title_at(asset_ref,f.revision)).to_owner=dealer AND (tycoon.title_at(asset_ref,f.revision-1)).to_owner=p AND rpg.commit(q)=r,'atomic sale, no rebate, historical custody preserved');checks:=checks+1;
+ PERFORM rpg.require(NOT tycoon.title_visible(title_a,asset_ref::text,f.revision) AND NOT tycoon.title_visible(title_b,asset_ref::text,f.revision),'sold ordinary title not disclosed as group property');checks:=checks+1;
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.reward_delivery d JOIN rpg.entities e ON e.id=(d.actual_snapshot#>>'{data,asset_id}')::uuid WHERE e.type='tycoon.asset' AND NOT EXISTS(SELECT 1 FROM tycoon.title_step s WHERE s.reward_delivery_id=d.id)),'ordinary reward titles all registered');checks:=checks+1;
+ report:=tycoon.read_liquid(f.id,f.revision,f.context_epoch,f.config_digest);
+ PERFORM rpg.require((report#>>'{currencies,CR,personal_cash}')::numeric=tycoon.balance(person) AND (report#>>'{currencies,CR,corporate_cash}')::numeric=tycoon.balance(business) AND (report#>>'{currencies,CR,group_cash}')::numeric=tycoon.balance(person)+tycoon.balance(business) AND (report#>>'{currencies,VM,personal_cash}')::numeric=tycoon.balance(vm) AND (report#>>'{currencies,CR,group_reserved}')::numeric=0,'separate exact liquid totals');checks:=checks+1;
+ PERFORM rpg.require(position(dealer::text in report::text)=0 AND position(person::text in report::text)=0 AND NOT(report?'config_digest') AND NOT(report?'net_worth') AND (SELECT revision FROM rpg.installation)=f.revision AND (SELECT tick FROM rpg.installation)=f.tick,'compact private read nonmutation');checks:=checks+1;
+ BEGIN PERFORM tycoon.read_liquid(f.id,f.revision-1,f.context_epoch,f.config_digest);RAISE EXCEPTION 'stale liquid projection accepted' USING ERRCODE='PZ099';EXCEPTION WHEN SQLSTATE '22023' THEN NULL;END;checks:=checks+1;
+ PERFORM rpg.require(NOT has_table_privilege('candidate_untrusted','tycoon.title_step','SELECT') AND NOT has_function_privilege('candidate_untrusted','tycoon.read_liquid(uuid,bigint,bigint,text)','EXECUTE'),'private title/report authority');checks:=checks+1;
+ RAISE NOTICE 'candidate title/liquid checks=% passed; liquid report bytes=%',checks,octet_length(report::text);
+END $$;

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "testing-only exact GM/player scalar retrieval and authority-filtered world planning verified; derived reports and full role/projection acceptance open",
+  "status": "testing-only exact GM/player scalar retrieval, world planning and denomination-separated liquid reports verified; full derived status/net worth and role/projection acceptance open",
   "bootstrap": [
     "INDEX.md",
     "infrastructure/status.json",
@@ -71,7 +71,8 @@
         "game/acceptance.md",
         "design/phase-9c-evidence.md",
         "design/phase-9d-evidence.md",
-        "design/phase-9e-evidence.md"
+        "design/phase-9e-evidence.md",
+        "design/phase-9f-evidence.md"
       ],
       "records": []
     }
@@ -87,6 +88,7 @@
     "player": "tycoon.read_player(i,rev,epoch,cfg,ids)",
     "cultivation_private": "tycoon.cultivation_projection(rev,t)",
     "authority": "trusted invoker only; exact current installation/revision/epoch/config required for read_gm and read_player; no public grants",
-    "world_plan": "tycoon.world_advance(i,rev,epoch,cfg,through_tick,scopes,mandates)"
+    "world_plan": "tycoon.world_advance(i,rev,epoch,cfg,through_tick,scopes,mandates)",
+    "liquid": "tycoon.read_liquid(i,rev,epoch,cfg)"
   }
 }

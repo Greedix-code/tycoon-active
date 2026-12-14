@@ -40,6 +40,7 @@ BEGIN
  src:=rpg.player_view(i,ids);
  FOR item IN SELECT value FROM jsonb_array_elements(src->'records') LOOP
   IF cardinality(tycoon.player_fields(item->>'type'))=0 THEN CONTINUE; END IF;
+  IF item->>'type'='tycoon.asset_title' AND NOT tycoon.title_visible((item->>'id')::uuid,item#>>'{data,asset_id}',rev) THEN CONTINUE; END IF;
   clean:='{}';
   FOREACH field IN ARRAY tycoon.player_fields(item->>'type') LOOP
    IF item->'data'?field AND jsonb_typeof(item->'data'->field) IN ('string','number','boolean') THEN
