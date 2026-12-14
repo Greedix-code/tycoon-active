@@ -10,12 +10,12 @@ Design only; no finalized canon, runtime manifest, installation or gameplay stat
 - F-040–F-047: attributes, Luck, Charm — design/character-attributes.md.
 - F-048–F-056: cultivation — design/cultivation.md.
 - F-057–F-063: living world, meaningful conflict, delegation, standing mandates, flexible time, narrative presentation, autonomous events and modular private bible — design/living-world.md; gm/retrieval.md.
-- F-064–F-068: independent economy, currency/scale, automated enterprise module (10/100/1,000/10,000 workload tests), dedicated monthly settlement, investments and explicit few-step streamlined world (not real-life simulation) — design/economy.md (review in progress).
+- F-064–F-069: independent economy, currency/scale, automated enterprise module (10/100/1,000/10,000 workload tests), dedicated monthly settlement, investments, streamlined world and simple commerce — design/economy.md (review in progress).
 
 Prior foundational reviews complete; economy review underway, not implementation acceptance. Full owner approvals remain in design/decisions.md. Prior detailed handoff preserved at c4ad4128a318033bce53cb44888cadd08ed054c8; historical only, not current authority. Retrieve applicable exact source rules instead of rereading all prior approvals.
 
 ## Next
 
-Next: ordinary versus martial commerce, then minimal remaining gameplay mechanics one section at a time. Avoid real-life simulation and unnecessary procedural complexity. Then private world and reward content, detailed progression/evolution formulas and registries, time/event/authority semantics, modular canon and retrieval indexes, game pack/module choices, implementation and prelaunch validation (including retrieval performance and recovery). Preserve delegated mystery, no arbitrary ceilings, no inherited mechanics and no unnecessary micromanagement. No database queries, fictional state, installation or play until separately authorized under project instructions.
+Next: essential financial records and settlement principles, then minimal remaining gameplay mechanics one section at a time. Avoid real-life simulation and unnecessary procedural complexity. Then private world and reward content, detailed progression/evolution formulas and registries, time/event/authority semantics, modular canon and retrieval indexes, game pack/module choices, implementation and prelaunch validation (including retrieval performance and recovery). Preserve delegated mystery, no arbitrary ceilings, no inherited mechanics and no unnecessary micromanagement. No database queries, fictional state, installation or play until separately authorized under project instructions.
 
 Project bootstrap matches gm/project-instructions.md as previously verified. Removal of obsolete project sources was not independently verified. Resolve exact main at next chat.

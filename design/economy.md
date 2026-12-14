@@ -1,6 +1,6 @@
 # Economy and commerce — design review v0.1
 
-Status: economic philosophy and independent pricing approved under F-064; currency and economic scale approved under F-065; business ownership and automated operations approved under F-066; dedicated monthly settlement approved under F-067; investments and streamlined-world direction approved under F-068. Currency specifics, economic calibration, detailed commerce mechanics and implementation remain outstanding. No fictional state created.
+Status: economic philosophy and independent pricing approved under F-064; currency and economic scale approved under F-065; business ownership and automated operations approved under F-066; dedicated monthly settlement approved under F-067; investments and streamlined-world direction approved under F-068; commerce and market access approved under F-069. Currency specifics, economic calibration, detailed commerce mechanics and implementation remain outstanding. No fictional state created.
 
 ## 1. Economic philosophy — approved (F-064)
 
@@ -40,6 +40,10 @@ Support public/private equity, corporate acquisitions and mergers, residential/c
 
 This is a frictionless power-fantasy game, not a simulation of real life. Favor simple processes with very few steps. A player states an objective or selects an option, and authorized routine execution resolves it without needless procedural dialogue, approval chains, paperwork, regulatory simulations, administrative delays or invented prerequisites. Competent delegates may complete the whole process within authority without further player steps. Preserve genuine independent prices, meaningful choices, conflict, resource constraints, earned advantages, exact verified accounting and reserved authority. Do not confuse these essential mechanics with a need to reproduce real-world institutions or procedural complexity. Use the simplest sufficient underlying economic model, avoiding unnecessary simulation even behind the scenes; automate and aggregate recurring calculations. Do not add mechanics merely because they exist in reality. Apply this direction throughout gameplay design and test representative acquisitions, purchases and delegated projects for unnecessary steps and latency. This reinforces F-010, F-057–F-061 and F-064–F-067, not a waiver of technical integrity or actual authority.
 
-## 8. Remaining review topics
+## 8. Commerce and market access — approved (F-069)
 
-Ordinary versus martial commerce, necessary income/expense and settlement semantics, private market calibration and acceptance tests. Prefer minimal additional mechanics; exact accounting, automated settlement, simplified process and scalability implementation remain outstanding.
+Four broad markets: ordinary (retail, luxury goods, property and businesses), exclusive (private auctions, elite services and rare acquisitions), martial (cultivation resources, techniques, artifacts and spiritual treasures), and higher-world (extraordinary goods and multiversal commerce). The normal purchasing process is identify the desired item, receive suitable options and actual independent prices, and purchase/receive on authorization. A delegated purchase may resolve all three steps through one instruction within actual mandate and funds. Preserve F-064 price independence, F-067 immediate purchase settlement, and F-068 simplicity. Exclusive and martial markets may require appropriate knowledge or connections, but established access does not require repetitive rituals. Auctions, negotiations and confrontations merit detailed narrative treatment when interesting, not as compulsory procedures. No additional market simulation required. Private market specifics and implementation remain outstanding.
+
+## 9. Remaining review topics
+
+Essential financial records and settlement principles, private market calibration and acceptance tests. Prefer the simplest sufficient accounting and automated settlement model; no additional market simulation. Exact accounting, automated settlement, simplified process and scalability implementation remain outstanding.
