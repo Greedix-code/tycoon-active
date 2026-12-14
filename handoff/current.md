@@ -1,22 +1,11 @@
-# Current design handoff — 2026-12-14
+# Current handoff — Phase 9 private development (2026-12-14)
+Design only. No deployment, binding, manifest, fictional state or gameplay authority. Engine lock and infrastructure/status.json unchanged. Foundations F-001–073 closed absent material deficiency.
 
-Design only; no finalized canon, runtime manifest, installation or gameplay state. Deployment and play unauthorized. See infrastructure/status.json and engine-lock.json. Independent upstream release acceptance reviewed; actual archive verification and campaign-specific deployment/acceptance remain required. Original campaign ended; historical engineering references only.
+## Completed
+Private modular Narrative Bible (gm/narrative/INDEX.md), initial reward catalog/cadence (gm/system/README.md), private progression/economy/opening specifications, working canon compilation (canon/INDEX.md), campaign runtime and logical pack schema design (game/runtime-design.md; game/pack-schema-design.json), comprehensive prelaunch acceptance (game/acceptance.md). Original owner approval evidence retained at baseline 50267f69fe8e6b22e46112655af7f787c3af87ca. No owner-approved canon deployment pin yet.
 
-## Approved foundations and retrieval routes
-
-- F-006–F-015: identity, setting, protagonist and authority — design/decisions.md, design/README.md (targeted sections).
-- F-016–F-035: System, including rebate, rewards, missions, achievements, evolution, inventory and assistance — design/system-specification.md.
-- F-036–F-039: skills and knowledge — design/skills-and-knowledge.md.
-- F-040–F-047: attributes, Luck, Charm — design/character-attributes.md.
-- F-048–F-056: cultivation — design/cultivation.md.
-- F-057–F-063: living world, meaningful conflict, delegation, standing mandates, flexible time, narrative presentation, autonomous events and modular private bible — design/living-world.md; gm/retrieval.md.
-- F-064–F-070: independent economy, currency/scale, automated enterprise module (10/100/1,000/10,000 workload tests), monthly settlement, investments, streamlined commerce and essential financial records — design/economy.md.
-- F-071–F-073: narrative-driven combat, condition-based health, organic relationships, reputation and influence — design/gameplay.md.
-
-Foundational design review complete (F-006–F-073), not implementation acceptance. Full owner approvals remain in design/decisions.md. Prior detailed handoff preserved at c4ad4128a318033bce53cb44888cadd08ed054c8; historical only, not current authority. Retrieve applicable exact source rules instead of rereading all prior approvals.
+## Verification
+See design/phase-9-evidence.md. Readback catalog: 162 unique entries, 81 cells, repeatable option per cell. All 73 decision IDs present. Stored reference arithmetic rerun: 690 assertions and synthetic 10/100/1000/10000 row workloads passed, not actual SQL/connector performance. No runtime or semantic catalog acceptance implied. No upstream acceptance reopened.
 
 ## Next
-
-Next: coordinated delegated private development and implementation planning. Read design/reliability-review.md for the non-governing foundational audit findings and Phase 9 priorities; no new mechanic approvals implied. Avoid real-life simulation and unnecessary procedural complexity. Prepare private world and reward content, detailed progression/evolution formulas and registries, time/event/authority semantics, modular canon and retrieval indexes, game pack/module choices, implementation and prelaunch validation (including retrieval performance and recovery). Preserve delegated mystery, no arbitrary ceilings, no inherited mechanics and no unnecessary micromanagement. No database queries, fictional state, installation or play until separately authorized under project instructions.
-
-Project bootstrap matches gm/project-instructions.md as previously verified. Removal of obsolete project sources was not independently verified. Resolve exact main at next chat.
+Phase 9 implementation refinement / build: review private effect semantics and cadence, complete executable reward/progression/economy adapters; implement one trusted tycoon module with upstream ledger, validators/verifier/projections, actual manifest and isolated synthetic integration tests. Address real discovered deficiencies, not foundational redesign. Use acceptance matrix and update evidence. Measure retrieval/ordinary/portfolio performance; verify archive bytes, separate independent deployment/permissions/backup restore only after explicit authority. Final owner prelaunch review and distinct activation/genesis/gameplay approvals. Preserve mystery. Resolve exact main next chat, reuse pinned reads, do not access original campaign or create state.
