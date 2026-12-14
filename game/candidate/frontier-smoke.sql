@@ -70,3 +70,22 @@ BEGIN
  PERFORM rpg.require(jsonb_array_length(report->'results')=6 AND f.tick=t AND position('system.frontier:' in report::text)=0 AND NOT has_table_privilege('candidate_untrusted','tycoon.frontier_use','SELECT'),'six actual scoped results, no leaked snapshots or time change');checks:=checks+1;
  RAISE NOTICE 'candidate frontier checks=% passed; actual operation types=5; second frontier composed; synthetic milestone receipts=%; result bytes=%',checks,earned,octet_length(report::text);
 END $$;
+
+DO $$
+DECLARE f rpg.installation%ROWTYPE;v jsonb;c jsonb;checks integer:=0;t bigint;num bigint;p uuid;prior_credits bigint;prior_revision bigint;
+BEGIN
+ SELECT * INTO STRICT f FROM rpg.installation;t:=f.tick;prior_revision:=f.revision;SELECT principal INTO STRICT p FROM tycoon.authority;SELECT count(*) INTO num FROM rpg.draws;
+ v:=tycoon.read_monitor(f.id,f.revision,f.context_epoch,f.config_digest);c:=tycoon.cultivation_projection(f.revision+1,t);
+ PERFORM rpg.require(v->>'status'='initialized' AND v->>'tick'=t::text AND v#>>'{cultivation,quantity}'=c->>'quantity' AND v#>>'{attributes,LUCK}'=tycoon.attribute_at('LUCK',f.revision+1,t)::text,'actual current attribute and cultivation monitoring');checks:=checks+1;
+ PERFORM rpg.require(v#>>'{system,stage}'=tycoon.capability_stage(f.revision+1)::text AND (v#>>'{system,next_threshold}')::numeric>tycoon.ap_total(f.revision) AND v#>>'{accounting,portfolio_status}'='historical','actual current evolution and stale portfolio disclosure');checks:=checks+1;
+ SELECT count(*) INTO prior_credits FROM tycoon.entitlement e WHERE e.principal=p AND NOT EXISTS(SELECT 1 FROM tycoon.reward_grant g WHERE g.credit_id=e.id);
+ PERFORM rpg.require((v#>>'{system,credits,standard}')::bigint+(v#>>'{system,credits,premium}')::bigint+(v#>>'{system,credits,supreme}')::bigint=prior_credits,'exact outstanding reward credits');checks:=checks+1;
+ PERFORM pg_temp.checked(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.draw',jsonb_build_object('credit_id',(SELECT e.id FROM tycoon.entitlement e WHERE e.principal=p AND NOT EXISTS(SELECT 1 FROM tycoon.reward_grant g WHERE g.credit_id=e.id) ORDER BY e.tick,e.id LIMIT 1)),t)),ARRAY['tycoon.draw'],t));
+ SELECT * INTO STRICT f FROM rpg.installation;
+ v:=tycoon.read_monitor(f.id,f.revision,f.context_epoch,f.config_digest);
+ PERFORM rpg.require((v#>>'{system,credits,standard}')::bigint+(v#>>'{system,credits,premium}')::bigint+(v#>>'{system,credits,supreme}')::bigint=prior_credits-1 AND f.tick=t AND (SELECT count(*) FROM rpg.draws)=num+3,'monitor follows actual changed state, no additional draws or time');checks:=checks+1;
+ BEGIN PERFORM tycoon.read_monitor(f.id,prior_revision,f.context_epoch,f.config_digest);RAISE EXCEPTION 'stale monitor context accepted' USING ERRCODE='PZ099';EXCEPTION WHEN SQLSTATE '22023' THEN NULL;END;checks:=checks+1;
+ PERFORM rpg.require(NOT has_function_privilege('candidate_untrusted','tycoon.read_monitor(uuid,bigint,bigint,text)','EXECUTE') AND NOT(v?'config_digest') AND NOT(v?'missions') AND NOT(v?'future_packages') AND NOT(v?'world_threads'),'monitor closed disclosure and permissions');checks:=checks+1;
+ PERFORM rpg.require(tycoon.read_monitor(f.id,f.revision,f.context_epoch,f.config_digest)=v AND (SELECT revision FROM rpg.installation)=f.revision AND (SELECT tick FROM rpg.installation)=t,'monitor read idempotent and nonmutating');checks:=checks+1;
+ RAISE NOTICE 'candidate monitoring checks=% passed; exact current derived state, response bytes=%',checks,octet_length(v::text);
+END $$;
