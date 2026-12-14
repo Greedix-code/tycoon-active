@@ -1314,6 +1314,71 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.inventory_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "asset_id": "string",
+        "prior_id": "string",
+        "kind": "string",
+        "profile_id": "string",
+        "destination": "string",
+        "knowledge_id": "string",
+        "consent": "boolean",
+        "safe": "boolean",
+        "accessible": "boolean",
+        "within_reach": "boolean",
+        "within_perception": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "asset_id",
+        "prior_id",
+        "kind",
+        "profile_id",
+        "destination",
+        "knowledge_id",
+        "consent",
+        "safe",
+        "accessible",
+        "within_reach",
+        "within_perception",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.portable_item",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "name": "string",
+        "category": "string",
+        "condition": "string",
+        "basis": "string",
+        "nonliving": "boolean",
+        "portable": "boolean",
+        "compatible": "boolean",
+        "tool": "boolean"
+      },
+      "required": [
+        "name",
+        "category",
+        "condition",
+        "basis",
+        "nonliving",
+        "portable",
+        "compatible",
+        "tool"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
