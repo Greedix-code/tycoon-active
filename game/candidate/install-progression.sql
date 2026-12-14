@@ -95,7 +95,7 @@ BEGIN
  PERFORM rpg.require(attr=ANY(ARRAY['STR','AGI','CON','INT','COM','PER','SPI','CHA']),'unknown attribute');
  SELECT tycoon.decimal(attributes->attr) INTO STRICT b FROM tycoon.progress_origin;
  w:=tycoon.work_fixed('training',tycoon.prior_numerator('training',attr,rev,through_tick));
- RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick);
+ RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick)+tycoon.resonance_bonus(attr,rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick);
 END $$;
 CREATE FUNCTION tycoon.rank_at(w numeric) RETURNS integer LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE rank_value integer:=0; t numeric:=1000000000000;

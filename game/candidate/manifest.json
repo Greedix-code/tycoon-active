@@ -1093,6 +1093,52 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.event_resolution_fact",
+      "schema_version": 1,
+      "fields": {
+        "offer_id": "string",
+        "mode": "string",
+        "actual_record": "string",
+        "consent": "boolean",
+        "compatible": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "offer_id",
+        "mode",
+        "actual_record",
+        "consent",
+        "compatible",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.event_delivery",
+      "schema_version": 1,
+      "fields": {
+        "offer_id": "string",
+        "kind": "string",
+        "source_id": "string",
+        "description": "string",
+        "access": "string",
+        "basis": "string"
+      },
+      "required": [
+        "offer_id",
+        "kind",
+        "source_id",
+        "description",
+        "access",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
