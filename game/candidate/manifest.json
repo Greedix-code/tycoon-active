@@ -1140,6 +1140,67 @@
       "player_fields": [],
       "allow_extra": false,
       "scope": "entity"
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.genesis_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "assistant": "string",
+        "profile_id": "string",
+        "assistant_profile_id": "string",
+        "introduction_id": "string",
+        "recall_id": "string",
+        "skill_id": "string",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "assistant",
+        "profile_id",
+        "assistant_profile_id",
+        "introduction_id",
+        "recall_id",
+        "skill_id",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.assistant_introduction",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "assistant_id": "string",
+        "gender": "string",
+        "exceptionally_competent": "boolean",
+        "loyal": "boolean",
+        "independent_judgment": "boolean",
+        "professional_identity_verified": "boolean",
+        "mandate_inferred": "boolean",
+        "personal_commitment_inferred": "boolean",
+        "contact_route": "string",
+        "professional_scope": "string",
+        "basis": "string"
+      },
+      "required": [
+        "assistant_id",
+        "gender",
+        "exceptionally_competent",
+        "loyal",
+        "independent_judgment",
+        "professional_identity_verified",
+        "mandate_inferred",
+        "personal_commitment_inferred",
+        "contact_route",
+        "professional_scope",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
