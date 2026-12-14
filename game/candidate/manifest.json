@@ -1014,6 +1014,64 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.equity_fact",
+      "schema_version": 1,
+      "fields": {
+        "organization": "string",
+        "kind": "string",
+        "fraction": "string",
+        "debit": "string",
+        "credit": "string",
+        "amount": "string",
+        "payment_id": "string",
+        "actor": "string",
+        "mandate": "string",
+        "basis": "string"
+      },
+      "required": [
+        "organization",
+        "kind",
+        "fraction",
+        "debit",
+        "credit",
+        "amount",
+        "payment_id",
+        "actor",
+        "mandate",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.portfolio_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "scope": "string",
+        "basis": "string",
+        "rates": "array",
+        "companies": "array",
+        "assets": "array",
+        "other_assets": "string",
+        "personal_liabilities": "string"
+      },
+      "required": [
+        "principal",
+        "scope",
+        "basis",
+        "rates",
+        "companies",
+        "assets",
+        "other_assets",
+        "personal_liabilities"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {

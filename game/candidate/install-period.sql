@@ -146,6 +146,7 @@ BEGIN
   INSERT INTO tycoon.month_rebate VALUES(month_value,curr.currency,g,net,debt0,debt1,rebate_id);
   summary:=summary||jsonb_build_object(curr.currency,jsonb_build_object('revenue_minor',curr.revenue::text,'expense_minor',curr.expense::text,'profit_minor',(curr.revenue-curr.expense)::text,'rebate',g::text,'rebate_cash',net::text,'obligation',debt1::text));
  END LOOP;
+ PERFORM tycoon.settle_operating_achievements(ctx,month_value);
  RETURN jsonb_build_object('month_id',month_id,'month',month_value::text,'segments',n,'currencies',summary);
 END $$;
 CREATE FUNCTION tycoon.period_transfer_link(op uuid,tid uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
