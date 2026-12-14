@@ -78,5 +78,13 @@ DO $$ DECLARE t text;BEGIN
  EXECUTE format('CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.%I FOR EACH STATEMENT EXECUTE FUNCTION rpg.reject_mutation()',t);
  END LOOP;
 END $$;
+CREATE FUNCTION tycoon.read_methods(i uuid,rev bigint,epoch bigint,cfg text,ids uuid[]) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE f rpg.installation%ROWTYPE;p uuid;items jsonb;
+BEGIN
+ f:=tycoon.read_context(i,rev,epoch,cfg);SELECT principal INTO STRICT p FROM tycoon.authority;
+ PERFORM rpg.require(ids IS NOT NULL AND cardinality(ids)<=200 AND array_position(ids,NULL) IS NULL,'invalid exact method selection');
+ SELECT coalesce(jsonb_agg(jsonb_build_object('method_id',c.method_id,'name',tycoon.catalog_entry(c.entry_id)->>'name','known_effect',c.catalog_effect,'practice_terms',CASE WHEN c.terms IS NULL THEN NULL ELSE c.terms-'basis' END,'practice_status',CASE WHEN c.terms IS NULL THEN 'qualitative_scope_only' ELSE 'registered' END) ORDER BY c.method_id),'[]') INTO items FROM tycoon.method_comprehension c WHERE c.principal=p AND c.method_id=ANY(ids) AND c.revision<=rev;
+ RETURN jsonb_build_object('revision',f.revision::text,'tick',f.tick::text,'methods',items);
+END $$;
 REVOKE ALL ON ALL TABLES IN SCHEMA tycoon FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tycoon FROM PUBLIC;
