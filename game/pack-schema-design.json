@@ -54,7 +54,8 @@
     "tycoon.event_quality",
     "tycoon.event_attribute",
     "tycoon.world_fortune",
-    "tycoon.conflict"
+    "tycoon.conflict",
+    "tycoon.fortune_variant"
   ],
   "coreRecords": [
     {

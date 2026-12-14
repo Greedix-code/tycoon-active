@@ -28,6 +28,16 @@ export const scenarios = function scenarios(k,p,adapters){
   let days=state.daysSinceIssue+(daily?1:0),issue=(daily&&days>=7)||r<BigInt(p0)*N/100n;
   return {seen:[...state.seen,event.id],daysSinceIssue:issue?0:days,offers:issue?[...state.offers,{id:"offer:"+event.id,delivery:"pending",optional:true}]:state.offers};
  }
+ function fortuneVariant(luck,roll){
+  let r=nat(roll);assert(r<N,"fortune roll");
+  // Three disjoint outcomes, frozen independent event-variant roll; never change base gift.
+  const permanent=k.binary(1n,1000n,luck);
+  const tail=min(N-1n,k.binary(51n,1000n,luck));
+  const threshold=tail<=permanent?min(N-1n,permanent+1n):tail;
+  // Reserve one integer for the temporary outcome and one for ordinary.
+  const high=permanent>threshold-1n?threshold-1n:permanent;
+  return r<high?"permanent":r<threshold?"temporary":"ordinary";
+ }
  function mandate(records,id,action,account,tick){
   let seen=new Set(),prev=null,record=records[id];const t=nat(tick);
   if(!record)return false;
@@ -67,6 +77,8 @@ export const scenarios = function scenarios(k,p,adapters){
  st=mission(st,{id:"event",kind:"event",tags:["opportunity","accomplishment","discovery"]},"599999999");
  ok(st.offers.length===2&&st.offers[1].optional,"highest probability no forced acceptance");
  ok(k.binary(10n,100n,"100")===100000000n,"ordinary event odds");
+ ok(fortuneVariant("100","0")==="permanent"&&fortuneVariant("100","999999")==="permanent"&&fortuneVariant("100","1000000")==="temporary"&&fortuneVariant("100","51000000")==="ordinary","rare fortune boundaries");
+ for(let luck of ["0.000000000001","100","100000000000000000000000000000000"])ok(fortuneVariant(luck,"0")==="permanent"&&fortuneVariant(luck,"999999999")==="ordinary","rare enhancement remains possible");
  let records={root:{id:"root",parent:null,actions:["buy","delegate"],accounts:["A","B"],reserved:["delegate"],effectiveTick:"0",revokedTick:null},child:{id:"child",parent:"root",actions:["buy"],accounts:["A"],reserved:[],effectiveTick:"1",revokedTick:null}};
  ok(mandate(records,"child","buy","A","1")&&!mandate(records,"child","buy","B","1")&&!mandate(records,"root","delegate","A","1"),"scope, funds-account and reserved decision");
  ok(!mandate({...records,root:{...records.root,revokedTick:"2"}},"child","buy","A","2"),"ancestor revocation");

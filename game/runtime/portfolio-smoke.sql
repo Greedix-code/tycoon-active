@@ -2,7 +2,7 @@
 -- All benchmark entities/accounts/funding created through core operations.
 CREATE TEMP TABLE fixture_enterprises (n integer PRIMARY KEY, owner uuid NOT NULL, company uuid NOT NULL, customer uuid NOT NULL, vendor uuid NOT NULL);
 DO $$
-DECLARE n integer; size integer; last_size integer:=0; actor uuid:=gen_random_uuid(); customer_owner uuid:=gen_random_uuid(); vendor_owner uuid:=gen_random_uuid(); issuer uuid:=gen_random_uuid(); rebate_source uuid:=gen_random_uuid(); rebate_target uuid:=gen_random_uuid(); owner uuid; company uuid; customer uuid; vendor uuid; period_id uuid; req jsonb; effects jsonb:='[]'; segments jsonb; result jsonb; response jsonb; started timestamptz; commit_ms numeric; verify_ms numeric; receipt_bytes integer; verify_bytes integer; aggregate jsonb; i uuid:=(SELECT id FROM rpg.installation);
+DECLARE n integer; size integer; last_size integer:=0; actor uuid:=gen_random_uuid(); customer_owner uuid:=gen_random_uuid(); vendor_owner uuid:=gen_random_uuid(); issuer uuid:=gen_random_uuid(); rebate_source uuid:=gen_random_uuid(); rebate_target uuid:=gen_random_uuid(); owner uuid; company uuid; customer uuid; vendor uuid; period_id uuid; req jsonb; effects jsonb:='[]'; segments jsonb; result jsonb; response jsonb; compact_commit jsonb; compact_verify jsonb; started timestamptz; commit_ms numeric; verify_ms numeric; receipt_bytes integer; verify_bytes integer; aggregate jsonb; i uuid:=(SELECT id FROM rpg.installation);
 BEGIN
  req:=pg_temp.request(jsonb_build_array(
  pg_temp.effect('entity.create',jsonb_build_object('id',actor,'type','tycoon.actor','label','fixture portfolio beneficiary','visibility','private')),
@@ -37,15 +37,18 @@ BEGIN
   req:=pg_temp.request(jsonb_build_array(pg_temp.effect('record.create',jsonb_build_object('id',period_id,'type','tycoon.fixture_period','schema_version',1,'visibility','private','data',jsonb_build_object('period_key','fixture-'||size,'mandate','fixture-portfolio','currency','CR','rebate_source',rebate_source,'rebate_target',rebate_target,'segments',segments)))),ARRAY['record.create']);
   PERFORM pg_temp.checked(req);
   req:=pg_temp.request(jsonb_build_array(pg_temp.effect('tycoon.period',jsonb_build_object('period_id',period_id))),ARRAY['tycoon.period'],ARRAY['fixture-portfolio']);
-  started:=clock_timestamp(); result:=rpg.commit(req); commit_ms:=round(extract(epoch FROM (clock_timestamp()-started))*1000,2);
-  started:=clock_timestamp(); response:=rpg.verify(i,(req->>'request_id')::uuid,rpg.digest(req)); verify_ms:=round(extract(epoch FROM (clock_timestamp()-started))*1000,2);
+  started:=clock_timestamp(); compact_commit:=tycoon.commit_period_compact(req); commit_ms:=round(extract(epoch FROM (clock_timestamp()-started))*1000,2);
+  SELECT receipt INTO STRICT result FROM rpg.operations WHERE id=(req->>'request_id')::uuid;
+  started:=clock_timestamp(); compact_verify:=tycoon.verify_period_compact(i,(req->>'request_id')::uuid,rpg.digest(req)); verify_ms:=round(extract(epoch FROM (clock_timestamp()-started))*1000,2);
+  response:=rpg.verify(i,(req->>'request_id')::uuid,rpg.digest(req));
+  PERFORM rpg.require(compact_commit->>'status'='committed' AND compact_verify->>'status'='verified' AND compact_commit->>'full_receipt_digest'=rpg.digest(result) AND compact_verify->>'full_verification_digest'=rpg.digest(response) AND compact_commit->>'module_checks_digest'=compact_verify->>'module_checks_digest' AND compact_commit->>'effect_hash'=compact_verify->>'effect_hash' AND octet_length(compact_commit::text)<32768 AND octet_length(compact_verify::text)<32768,'compact transport mismatch or size');
   PERFORM rpg.require(result->>'status'='committed' AND response->>'status'='verified','portfolio commit/verify');
   aggregate:=result#>'{effects,0,result}';
   PERFORM rpg.require((aggregate->>'segments')::integer=size AND (aggregate->>'revenue_minor')::numeric=1500000::numeric*size AND (aggregate->>'expense_minor')::numeric=600000::numeric*size AND (aggregate->>'profit_minor')::numeric=900000::numeric*size AND (aggregate->>'rebate_minor')::numeric=1200000::numeric*size,'portfolio totals mismatch');
   PERFORM rpg.require((SELECT count(*) FROM rpg_ledger.transfers WHERE operation_id=(req->>'request_id')::uuid)=2*size+1,'portfolio transfer cardinality');
-  PERFORM rpg.require(rpg.commit(req)=result,'portfolio replay mismatch');
+  PERFORM rpg.require(rpg.commit(req)=result AND tycoon.commit_period_compact(req)=compact_commit,'portfolio replay mismatch');
   PERFORM pg_temp.rejected(pg_temp.request(jsonb_build_array(pg_temp.effect('tycoon.period',jsonb_build_object('period_id',period_id))),ARRAY['tycoon.period'],ARRAY['fixture-portfolio']));
   receipt_bytes:=octet_length(result::text); verify_bytes:=octet_length(response::text);
-  RAISE NOTICE 'portfolio rows=% commit_ms=% verify_ms=% receipt_bytes=% verify_bytes=% verified',size,commit_ms,verify_ms,receipt_bytes,verify_bytes;
+  RAISE NOTICE 'portfolio compact rows=% commit_ms=% verify_ms=% full_receipt_bytes=% full_verify_bytes=% compact_receipt_bytes=% compact_verify_bytes=% verified',size,commit_ms,verify_ms,receipt_bytes,verify_bytes,octet_length(compact_commit::text),octet_length(compact_verify::text);
  END LOOP;
 END $$;

@@ -272,6 +272,31 @@ BEGIN
  END LOOP;
  RETURN jsonb_build_object('status','ok','grants_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(gg) ORDER BY gg.credit_id),'[]') FROM tycoon.grants gg WHERE gg.operation_id=op)),'payments_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(pp) ORDER BY pp.intent_id),'[]') FROM tycoon.payments pp WHERE pp.operation_id=op)),'period_digest',tycoon.period_verify(op));
 END $$;
+
+-- Compact private GM transport. The full core receipt is still committed and stored by rpg.commit.
+CREATE FUNCTION tycoon.compact_period_receipt(r jsonb) RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
+BEGIN
+ IF r->>'status'<>'committed' THEN
+  RETURN jsonb_build_object('status',r->>'status','request_id',r->>'request_id','request_hash',r->>'request_hash','base_revision',r->>'base_revision');
+ END IF;
+ PERFORM rpg.require(jsonb_array_length(r->'effects')=1 AND r#>>'{effects,0,action}'='tycoon.period','not a dedicated portfolio settlement');
+ RETURN jsonb_build_object('status',r->>'status','installation_id',r->>'installation_id','request_id',r->>'request_id','request_hash',r->>'request_hash','revision',r->>'revision','context_epoch',r->>'context_epoch','tick',r->>'tick','config_digest',r->>'config_digest','effect_hash',r->>'effect_hash','full_receipt_digest',rpg.digest(r),'module_checks_digest',rpg.digest(r->'module_checks'),'boundary',r->'boundary','period',r#>'{effects,0,result}');
+END $$;
+CREATE FUNCTION tycoon.commit_period_compact(p jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ PERFORM rpg.require(jsonb_typeof(p->'effects')='array' AND jsonb_array_length(p->'effects')=1 AND p#>>'{effects,0,action}'='tycoon.period','dedicated portfolio request required');
+ PERFORM rpg.require(EXISTS(SELECT 1 FROM rpg.installation WHERE id=(p->>'installation_id')::uuid AND lifecycle='testing'),'fixture-only transport');
+ RETURN tycoon.compact_period_receipt(rpg.commit(p));
+END $$;
+CREATE FUNCTION tycoon.verify_period_compact(i uuid,op uuid,expected_hash text) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE v jsonb;
+BEGIN
+ PERFORM rpg.require(EXISTS(SELECT 1 FROM rpg.installation WHERE id=i AND lifecycle='testing') AND EXISTS(SELECT 1 FROM rpg.operations o WHERE o.id=op AND o.request#>>'{effects,0,action}'='tycoon.period' AND jsonb_array_length(o.request->'effects')=1),'fixture-only dedicated portfolio verification');
+ v:=rpg.verify(i,op,expected_hash);
+ -- Never promote historical, pending, mismatch or failed verification to verified.
+ RETURN jsonb_build_object('status',v->>'status','request_id',v->>'request_id','request_hash',expected_hash,'revision',v->>'revision','tick',v->>'tick','effect_hash',v->>'effect_hash','committed_revision',v->>'committed_revision','current_revision',v->>'current_revision','full_verification_digest',rpg.digest(v),'module_checks_digest',CASE WHEN v?'module_checks' THEN rpg.digest(v->'module_checks') END);
+END $$;
+
 INSERT INTO rpg.modules VALUES('tycoon','0.1.0-fixture','tycoon.validate(jsonb,jsonb)','tycoon.verify(jsonb,jsonb)');
 INSERT INTO rpg.handlers VALUES('tycoon.draw','tycoon','tycoon.draw(jsonb,jsonb)'),('tycoon.payment','tycoon','tycoon.payment(jsonb,jsonb)'),('tycoon.period','tycoon','tycoon.period(jsonb,jsonb)');
 REVOKE ALL ON ALL TABLES IN SCHEMA tycoon FROM PUBLIC;
