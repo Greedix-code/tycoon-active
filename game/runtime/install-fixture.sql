@@ -157,7 +157,7 @@ BEGIN
    PERFORM rpg.require(y.operation_id=op AND y.revision=pay.revision AND y.debit=pay.rebate_debit AND y.credit=pay.rebate_credit AND y.amount=pay.rebate AND y.id=tycoon.stable_id(pay.intent_id,'rebate'),'rebate mismatch');
   ELSE PERFORM rpg.require(pay.rebate_id IS NULL,'ineligible rebate'); END IF;
  END LOOP;
- RETURN jsonb_build_object('status','ok','grants_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY credit_id),'[]') FROM tycoon.grants g WHERE operation_id=op)),'payments_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY intent_id),'[]') FROM tycoon.payments p WHERE operation_id=op)));
+ RETURN jsonb_build_object('status','ok','grants_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(gg) ORDER BY gg.credit_id),'[]') FROM tycoon.grants gg WHERE gg.operation_id=op)),'payments_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(pp) ORDER BY pp.intent_id),'[]') FROM tycoon.payments pp WHERE pp.operation_id=op)));
 END $$;
 INSERT INTO rpg.modules VALUES('tycoon','0.1.0-fixture','tycoon.validate(jsonb,jsonb)','tycoon.verify(jsonb,jsonb)');
 INSERT INTO rpg.handlers VALUES('tycoon.draw','tycoon','tycoon.draw(jsonb,jsonb)'),('tycoon.payment','tycoon','tycoon.payment(jsonb,jsonb)');
