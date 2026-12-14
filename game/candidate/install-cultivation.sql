@@ -203,7 +203,7 @@ BEGIN
   rr:=tycoon.private_record(m.id,'tycoon.cultivation_method');
   PERFORM rpg.require(m.revision=rev AND rr.entity_id=m.principal AND tycoon.method_terms(rr.data)=m.terms,'known method verification mismatch');
  END LOOP;
- PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(req->'effects') e JOIN tycoon.cultivation_method m ON m.id::text=e#>>'{args,id}' WHERE e->>'action' IN ('record.patch','record.archive')),'registered method terms immutable');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(req->'effects') e JOIN tycoon.cultivation_method cm ON cm.id::text=e#>>'{args,id}' WHERE e->>'action' IN ('record.patch','record.archive')),'registered method terms immutable');
  FOR x IN SELECT * FROM tycoon.cultivation_step WHERE operation_id=op LOOP
   SELECT * INTO STRICT f FROM rpg.events WHERE id=x.source_id;
   PERFORM rpg.require(f.type='tycoon.cultivation_fact' AND f.visibility='private' AND f.operation_id=op AND f.revision=rev AND f.tick=x.to_tick AND f.data=x.input AND x.revision=rev AND x.principal::text=x.input->>'principal' AND x.kind=x.input->>'kind' AND x.method_id::text=x.input->>'method_id' AND x.from_tick=rpg.uint(x.input->'from_tick'),'cultivation actual fact mismatch');
@@ -217,7 +217,7 @@ BEGIN
   rr:=tycoon.private_record(pair.cid,'tycoon.activity_compatibility');
   PERFORM rpg.require(rr.entity_id=pair.principal AND rpg.text_array(rr.data->'kinds')@>ARRAY['cultivation',pair.kind],'actual simultaneous cultivation capability required');
  END LOOP;
- RETURN jsonb_build_object('status','ok','methods',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.cultivation_method x WHERE operation_id=op)),'steps',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.source_id),'[]') FROM tycoon.cultivation_step x WHERE operation_id=op)));
+ RETURN jsonb_build_object('status','ok','methods',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(cm) ORDER BY cm.id),'[]') FROM tycoon.cultivation_method cm WHERE cm.operation_id=op)),'steps',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(cs) ORDER BY cs.source_id),'[]') FROM tycoon.cultivation_step cs WHERE cs.operation_id=op)));
 END $$;
 -- Existing base and independent reward modifiers retained, with current realm factor applied once.
 CREATE OR REPLACE FUNCTION tycoon.attribute_at(attr text,rev bigint,through_tick bigint) RETURNS numeric LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
