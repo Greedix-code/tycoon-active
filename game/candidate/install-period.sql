@@ -139,7 +139,7 @@ BEGIN
   IF due>0 THEN expense_id:=tycoon.transfer(ctx,s.id,'period-expense',s.company,s.vendor,tycoon.major(due,s.decimals)::numeric); END IF;
   INSERT INTO tycoon.month_line VALUES(s.id,month_value,s.revenue_minor,paid,due,2*due,revenue_id,expense_id,auth);
  END LOOP;
- FOR curr IN SELECT s.currency,s.decimals,sum(l.revenue_minor) AS revenue,sum(l.paid_minor+l.due_minor) AS expense,sum(l.gross_rebate_minor) AS rebate FROM tycoon.month_line l JOIN tycoon.operating_segment s ON s.id=l.segment_id WHERE l.month_start=month_value GROUP BY s.currency,s.decimals ORDER BY s.currency LOOP
+ FOR curr IN SELECT seg.currency,seg.decimals,sum(ln.revenue_minor) AS revenue,sum(ln.paid_minor+ln.due_minor) AS expense,sum(ln.gross_rebate_minor) AS rebate FROM tycoon.month_line ln JOIN tycoon.operating_segment seg ON seg.id=ln.segment_id WHERE ln.month_start=month_value GROUP BY seg.currency,seg.decimals ORDER BY seg.currency LOOP
   SELECT * INTO STRICT tr FROM tycoon.treasury WHERE currency=curr.currency;
   g:=tycoon.major(curr.rebate,curr.decimals)::numeric; debt0:=tycoon.debt_before(curr.currency,rev); net:=greatest(0,g-debt0); debt1:=greatest(0,debt0-g); rebate_id:=NULL;
   IF net>0 THEN rebate_id:=tycoon.transfer(ctx,month_id,'period-rebate:'||curr.currency,tr.issuer,tr.beneficiary,net); END IF;
@@ -159,7 +159,7 @@ BEGIN
   q:=tycoon.segment_quote(s.quote,0);
   PERFORM rpg.require(s.planned_minor=(q->>'expense')::numeric AND s.revenue_minor=(q->>'revenue')::numeric AND s.end_date-s.start_date=tycoon.minor(s.quote->'days'),'registered segment mismatch');
  END LOOP;
- PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.operating_payment a JOIN tycoon.finance f ON f.id=a.payment_id JOIN tycoon.operating_segment s ON s.id=a.segment_id WHERE a.operation_id=op AND (f.operation_id<>op OR f.kind<>'payment' OR f.debit<>s.company OR f.credit<>s.vendor OR f.currency<>s.currency OR f.evidence#>>'{record,data,segment_id}' IS DISTINCT FROM s.id::text)),'operating expense linkage mismatch');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.operating_payment a JOIN tycoon.finance f ON f.id=a.payment_id JOIN tycoon.operating_segment seg ON seg.id=a.segment_id WHERE a.operation_id=op AND (f.operation_id<>op OR f.kind<>'payment' OR f.debit<>seg.company OR f.credit<>seg.vendor OR f.currency<>seg.currency OR f.evidence#>>'{record,data,segment_id}' IS DISTINCT FROM seg.id::text)),'operating expense linkage mismatch');
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.finance f WHERE f.operation_id=op AND nullif(f.evidence#>>'{record,data,segment_id}','') IS NOT NULL AND NOT EXISTS(SELECT 1 FROM tycoon.operating_payment a WHERE a.payment_id=f.id AND a.segment_id=(f.evidence#>>'{record,data,segment_id}')::uuid)),'missing operating payment link');
  FOR c IN SELECT * FROM tycoon.month_close WHERE operation_id=op LOOP
   PERFORM rpg.require(c.segment_count=(SELECT count(*) FROM tycoon.operating_segment WHERE month_start=c.month_start) AND c.segment_count=(SELECT count(*) FROM tycoon.month_line WHERE month_start=c.month_start),'month coverage mismatch');
@@ -176,9 +176,9 @@ BEGIN
     PERFORM rpg.require(t.operation_id=op AND t.id=tycoon.id_for(s.id,'period-expense') AND t.debit=s.company AND t.credit=s.vendor AND t.denomination=s.currency AND t.amount*power(10::numeric,s.decimals)=l.due_minor,'period expense mismatch');
    ELSE PERFORM rpg.require(l.expense_id IS NULL,'unexpected expense'); END IF;
   END LOOP;
-  PERFORM rpg.require((SELECT count(*) FROM tycoon.month_rebate WHERE month_start=c.month_start)=(SELECT count(DISTINCT s.currency) FROM tycoon.month_line l JOIN tycoon.operating_segment s ON s.id=l.segment_id WHERE l.month_start=c.month_start),'period currency coverage mismatch');
+  PERFORM rpg.require((SELECT count(*) FROM tycoon.month_rebate WHERE month_start=c.month_start)=(SELECT count(DISTINCT seg.currency) FROM tycoon.month_line ln JOIN tycoon.operating_segment seg ON seg.id=ln.segment_id WHERE ln.month_start=c.month_start),'period currency coverage mismatch');
   FOR r IN SELECT * FROM tycoon.month_rebate WHERE month_start=c.month_start LOOP
-   SELECT sum(l.gross_rebate_minor/power(10::numeric,s.decimals)) INTO expected FROM tycoon.month_line l JOIN tycoon.operating_segment s ON s.id=l.segment_id WHERE l.month_start=c.month_start AND s.currency=r.currency;
+   SELECT sum(ln.gross_rebate_minor/power(10::numeric,seg.decimals)) INTO expected FROM tycoon.month_line ln JOIN tycoon.operating_segment seg ON seg.id=ln.segment_id WHERE ln.month_start=c.month_start AND seg.currency=r.currency;
    PERFORM rpg.require(r.gross=expected AND r.debt_before=tycoon.debt_before(r.currency,c.revision) AND r.net=greatest(0,r.gross-r.debt_before) AND r.debt_after=greatest(0,r.debt_before-r.gross),'period rebate mismatch');
    IF r.net>0 THEN
     SELECT * INTO STRICT tr FROM tycoon.treasury WHERE currency=r.currency;
