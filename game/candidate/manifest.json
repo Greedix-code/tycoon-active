@@ -977,6 +977,43 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.title_exchange_fact",
+      "schema_version": 1,
+      "fields": {
+        "kind": "string",
+        "asset_id": "string",
+        "prior_step": "string",
+        "from_owner": "string",
+        "to_owner": "string",
+        "title_id": "string",
+        "debit": "string",
+        "credit": "string",
+        "amount": "string",
+        "payment_id": "string",
+        "actor": "string",
+        "mandate": "string",
+        "basis": "string"
+      },
+      "required": [
+        "kind",
+        "asset_id",
+        "prior_step",
+        "from_owner",
+        "to_owner",
+        "title_id",
+        "debit",
+        "credit",
+        "amount",
+        "payment_id",
+        "actor",
+        "mandate",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {

@@ -118,6 +118,7 @@ BEGIN
  ELSE PERFORM rpg.require(skill_ref IS NULL,'unexpected delivery mastery scope'); END IF;
  delivery_ref:=tycoon.id_for(g.credit_id,'delivery:'||ordinal_value);
  INSERT INTO tycoon.reward_delivery VALUES(delivery_ref,g.credit_id,ordinal_value,g.principal,g.entry_id,ad,f.id,r.id,to_jsonb(r),op,rev,tick_value);
+ PERFORM tycoon.title_reward(ctx,delivery_ref);
  IF skill_ref IS NOT NULL THEN PERFORM tycoon.apply_adapter(ctx,delivery_ref,f.id,'direct_mastery',skill_ref); END IF;
  RETURN jsonb_build_object('delivery_id',delivery_ref,'credit_id',g.credit_id,'ordinal',ordinal_value,'status','delivered');
 END $$;
