@@ -139,7 +139,7 @@ END $$;
 -- Fixture-only monthly aggregate settlement; all actual money moves through the pinned ledger.
 CREATE TABLE tycoon.period_closes (
  period_id uuid PRIMARY KEY REFERENCES rpg.records(id), period_key text NOT NULL UNIQUE,
- operation_id uuid NOT NULL REFERENCES rpg.operations(id), currency text NOT NULL, precision integer NOT NULL CHECK(precision BETWEEN 0 AND 18),
+ operation_id uuid NOT NULL REFERENCES rpg.operations(id), currency text NOT NULL, decimal_places integer NOT NULL CHECK(decimal_places BETWEEN 0 AND 18),
  rebate_source uuid NOT NULL REFERENCES rpg_ledger.accounts(id), rebate_target uuid NOT NULL REFERENCES rpg_ledger.accounts(id),
  rebate_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id), rebate_total numeric NOT NULL CHECK(rebate_total>=0)
 );
@@ -179,11 +179,11 @@ BEGIN
  due:=greatest(0,tycoon.round_minor(gross*ratio,1)+fixed_cost-paid);
  RETURN jsonb_build_object('revenue',gross::text,'expense',(paid+due)::text,'due',due::text,'profit',(gross-paid-due)::text,'cash_delta',(gross-due)::text);
 END $$;
-CREATE FUNCTION tycoon.major(minor numeric,precision integer) RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
- SELECT trunc(minor/power(10::numeric,precision),precision)::text
+CREATE FUNCTION tycoon.major(minor numeric,decimal_places integer) RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+ SELECT trunc(minor/power(10::numeric,decimal_places),decimal_places)::text
 $$;
 CREATE FUNCTION tycoon.period(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE rec rpg.records%ROWTYPE; v jsonb; line jsonb; q jsonb; sid uuid; company rpg_ledger.accounts%ROWTYPE; customer rpg_ledger.accounts%ROWTYPE; vendor rpg_ledger.accounts%ROWTYPE; rs rpg_ledger.accounts%ROWTYPE; rt rpg_ledger.accounts%ROWTYPE; immediate rpg_ledger.transfers%ROWTYPE; precision integer; currency text; paid numeric; revenue numeric; due numeric; rebate numeric; total_rebate numeric:=0; total_revenue numeric:=0; total_expense numeric:=0; revenue_id uuid; expense_id uuid; immediate_id uuid; rebate_id uuid; controlled boolean; close_row tycoon.period_closes%ROWTYPE; op uuid:=(ctx->>'request_id')::uuid; n integer:=0;
+DECLARE rec rpg.records%ROWTYPE; v jsonb; line jsonb; q jsonb; sid uuid; company rpg_ledger.accounts%ROWTYPE; customer rpg_ledger.accounts%ROWTYPE; vendor rpg_ledger.accounts%ROWTYPE; rs rpg_ledger.accounts%ROWTYPE; rt rpg_ledger.accounts%ROWTYPE; immediate rpg_ledger.transfers%ROWTYPE; decimal_places integer; currency text; paid numeric; revenue numeric; due numeric; rebate numeric; total_rebate numeric:=0; total_revenue numeric:=0; total_expense numeric:=0; revenue_id uuid; expense_id uuid; immediate_id uuid; rebate_id uuid; controlled boolean; close_row tycoon.period_closes%ROWTYPE; op uuid:=(ctx->>'request_id')::uuid; n integer:=0;
 BEGIN
  PERFORM tycoon.fixture_guard(ctx,'tycoon.period');
  PERFORM rpg.keys(d,ARRAY['period_id'],ARRAY['period_id']);
@@ -192,10 +192,10 @@ BEGIN
  PERFORM rpg.keys(v,ARRAY['period_key','mandate','currency','rebate_source','rebate_target','segments'],ARRAY['period_key','mandate','currency','rebate_source','rebate_target','segments']);
  PERFORM rpg.require((ctx#>'{authorization,mandates}')?(v->>'mandate') AND jsonb_typeof(v->'segments')='array' AND jsonb_array_length(v->'segments')>0 AND NOT EXISTS(SELECT 1 FROM tycoon.period_closes WHERE period_id=rec.id OR period_key=v->>'period_key'),'period authorization or duplicate');
  PERFORM rpg.nonempty(v->>'period_key'); currency:=v->>'currency';
- SELECT (config#>'{modules,ledger,config,denominations}'->>currency)::integer INTO STRICT precision FROM rpg.installation;
+ SELECT (config#>'{modules,ledger,config,denominations}'->>currency)::integer INTO STRICT decimal_places FROM rpg.installation;
  SELECT * INTO STRICT rs FROM rpg_ledger.accounts WHERE id=(v->>'rebate_source')::uuid;
  SELECT * INTO STRICT rt FROM rpg_ledger.accounts WHERE id=(v->>'rebate_target')::uuid;
- PERFORM rpg.require(precision IS NOT NULL AND rs.denomination=currency AND rt.denomination=currency AND rs.owner_id<>rt.owner_id AND rt.nonnegative,'fixture rebate account policy');
+ PERFORM rpg.require(decimal_places IS NOT NULL AND rs.denomination=currency AND rt.denomination=currency AND rs.owner_id<>rt.owner_id AND rt.nonnegative,'fixture rebate account policy');
  FOR line IN SELECT value FROM jsonb_array_elements(v->'segments') LOOP
   PERFORM rpg.keys(line,ARRAY['id','owner_id','company','customer','vendor','controlled','authorized','quote','immediate_id'],ARRAY['id','owner_id','company','customer','vendor','controlled','authorized','quote','immediate_id']);
   PERFORM rpg.require(jsonb_typeof(line->'controlled')='boolean' AND line->'authorized'='true'::jsonb,'fixture segment authority');
@@ -208,16 +208,16 @@ BEGIN
    immediate_id:=(line->>'immediate_id')::uuid;
    SELECT * INTO STRICT immediate FROM rpg_ledger.transfers WHERE id=immediate_id;
    PERFORM rpg.require(immediate.debit=company.id AND immediate.credit=vendor.id AND immediate.denomination=currency AND immediate.revision<(ctx->>'revision')::bigint,'invalid immediate expense evidence');
-   paid:=trunc(immediate.amount*power(10::numeric,precision));
+   paid:=trunc(immediate.amount*power(10::numeric,decimal_places));
   END IF;
   q:=tycoon.segment_quote(line->'quote',paid);
   revenue:=(q->>'revenue')::numeric; due:=(q->>'due')::numeric; rebate:=CASE WHEN controlled THEN 2*due ELSE 0 END;
-  PERFORM rpg.require((SELECT balance*power(10::numeric,precision) FROM rpg_ledger.balances WHERE id=company.id)>=due,'unfunded recurring obligation');
+  PERFORM rpg.require((SELECT balance*power(10::numeric,decimal_places) FROM rpg_ledger.balances WHERE id=company.id)>=due,'unfunded recurring obligation');
   IF revenue>0 THEN
-   revenue_id:=tycoon.stable_id(sid,'period_revenue'); PERFORM rpg.module_action('ledger.transfer',ctx,jsonb_build_object('id',revenue_id,'debit',customer.id,'credit',company.id,'amount',tycoon.major(revenue,precision)));
+   revenue_id:=tycoon.stable_id(sid,'period_revenue'); PERFORM rpg.module_action('ledger.transfer',ctx,jsonb_build_object('id',revenue_id,'debit',customer.id,'credit',company.id,'amount',tycoon.major(revenue,decimal_places)));
   END IF;
   IF due>0 THEN
-   expense_id:=tycoon.stable_id(sid,'period_expense'); PERFORM rpg.module_action('ledger.transfer',ctx,jsonb_build_object('id',expense_id,'debit',company.id,'credit',vendor.id,'amount',tycoon.major(due,precision)));
+   expense_id:=tycoon.stable_id(sid,'period_expense'); PERFORM rpg.module_action('ledger.transfer',ctx,jsonb_build_object('id',expense_id,'debit',company.id,'credit',vendor.id,'amount',tycoon.major(due,decimal_places)));
   END IF;
   INSERT INTO tycoon.period_lines VALUES(rec.id,sid,company.owner_id,company.id,customer.id,vendor.id,revenue,(q->>'expense')::numeric,paid,due,rebate,controlled,revenue_id,expense_id,immediate_id,line->'quote');
   total_revenue:=total_revenue+revenue; total_expense:=total_expense+(q->>'expense')::numeric; total_rebate:=total_rebate+rebate; n:=n+1;
@@ -225,9 +225,9 @@ BEGIN
  -- One actual aggregate rebate per currency/close, preserving individual immutable basis rows.
  IF total_rebate>0 THEN
   rebate_id:=tycoon.stable_id(rec.id,'period_rebate');
-  PERFORM rpg.module_action('ledger.transfer',ctx,jsonb_build_object('id',rebate_id,'debit',rs.id,'credit',rt.id,'amount',tycoon.major(total_rebate,precision)));
+  PERFORM rpg.module_action('ledger.transfer',ctx,jsonb_build_object('id',rebate_id,'debit',rs.id,'credit',rt.id,'amount',tycoon.major(total_rebate,decimal_places)));
  END IF;
- INSERT INTO tycoon.period_closes VALUES(rec.id,v->>'period_key',op,currency,precision,rs.id,rt.id,rebate_id,total_rebate) RETURNING * INTO close_row;
+ INSERT INTO tycoon.period_closes VALUES(rec.id,v->>'period_key',op,currency,decimal_places,rs.id,rt.id,rebate_id,total_rebate) RETURNING * INTO close_row;
  RETURN jsonb_build_object('period_id',rec.id,'segments',n,'currency',currency,'revenue_minor',total_revenue::text,'expense_minor',total_expense::text,'profit_minor',(total_revenue-total_expense)::text,'rebate_minor',total_rebate::text,'close_digest',rpg.digest(to_jsonb(close_row)));
 END $$;
 CREATE FUNCTION tycoon.period_verify(op uuid) RETURNS text LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
@@ -239,11 +239,11 @@ BEGIN
    SELECT 1 FROM tycoon.period_lines l LEFT JOIN rpg_ledger.transfers r ON r.id=l.revenue_id LEFT JOIN rpg_ledger.transfers x ON x.id=l.expense_id LEFT JOIN rpg_ledger.transfers p ON p.id=l.immediate_id
    WHERE l.period_id=c.period_id AND (
     (tycoon.segment_quote(l.quote,l.paid)->>'revenue')::numeric IS DISTINCT FROM l.revenue OR (tycoon.segment_quote(l.quote,l.paid)->>'due')::numeric IS DISTINCT FROM l.due OR (tycoon.segment_quote(l.quote,l.paid)->>'expense')::numeric IS DISTINCT FROM l.expense OR
-    (l.revenue=0 AND l.revenue_id IS NOT NULL) OR (l.revenue>0 AND (r.operation_id IS DISTINCT FROM op OR r.id IS DISTINCT FROM tycoon.stable_id(l.segment_id,'period_revenue') OR r.debit IS DISTINCT FROM l.customer OR r.credit IS DISTINCT FROM l.company OR r.denomination IS DISTINCT FROM c.currency OR r.amount*power(10::numeric,c.precision) IS DISTINCT FROM l.revenue))
-    OR (l.due=0 AND l.expense_id IS NOT NULL) OR (l.due>0 AND (x.operation_id IS DISTINCT FROM op OR x.id IS DISTINCT FROM tycoon.stable_id(l.segment_id,'period_expense') OR x.debit IS DISTINCT FROM l.company OR x.credit IS DISTINCT FROM l.vendor OR x.denomination IS DISTINCT FROM c.currency OR x.amount*power(10::numeric,c.precision) IS DISTINCT FROM l.due))
-    OR (l.paid=0 AND l.immediate_id IS NOT NULL) OR (l.paid>0 AND (p.debit IS DISTINCT FROM l.company OR p.credit IS DISTINCT FROM l.vendor OR p.denomination IS DISTINCT FROM c.currency OR p.amount*power(10::numeric,c.precision) IS DISTINCT FROM l.paid OR p.operation_id=op))
+    (l.revenue=0 AND l.revenue_id IS NOT NULL) OR (l.revenue>0 AND (r.operation_id IS DISTINCT FROM op OR r.id IS DISTINCT FROM tycoon.stable_id(l.segment_id,'period_revenue') OR r.debit IS DISTINCT FROM l.customer OR r.credit IS DISTINCT FROM l.company OR r.denomination IS DISTINCT FROM c.currency OR r.amount*power(10::numeric,c.decimal_places) IS DISTINCT FROM l.revenue))
+    OR (l.due=0 AND l.expense_id IS NOT NULL) OR (l.due>0 AND (x.operation_id IS DISTINCT FROM op OR x.id IS DISTINCT FROM tycoon.stable_id(l.segment_id,'period_expense') OR x.debit IS DISTINCT FROM l.company OR x.credit IS DISTINCT FROM l.vendor OR x.denomination IS DISTINCT FROM c.currency OR x.amount*power(10::numeric,c.decimal_places) IS DISTINCT FROM l.due))
+    OR (l.paid=0 AND l.immediate_id IS NOT NULL) OR (l.paid>0 AND (p.debit IS DISTINCT FROM l.company OR p.credit IS DISTINCT FROM l.vendor OR p.denomination IS DISTINCT FROM c.currency OR p.amount*power(10::numeric,c.decimal_places) IS DISTINCT FROM l.paid OR p.operation_id=op))
    )),'period transfer mismatch');
-  PERFORM rpg.require((c.rebate_total=0 AND c.rebate_id IS NULL) OR (c.rebate_total>0 AND EXISTS(SELECT 1 FROM rpg_ledger.transfers t WHERE t.id=c.rebate_id AND t.id=tycoon.stable_id(c.period_id,'period_rebate') AND t.operation_id=op AND t.debit=c.rebate_source AND t.credit=c.rebate_target AND t.denomination=c.currency AND t.amount*power(10::numeric,c.precision)=c.rebate_total)),'period aggregate rebate mismatch');
+  PERFORM rpg.require((c.rebate_total=0 AND c.rebate_id IS NULL) OR (c.rebate_total>0 AND EXISTS(SELECT 1 FROM rpg_ledger.transfers t WHERE t.id=c.rebate_id AND t.id=tycoon.stable_id(c.period_id,'period_rebate') AND t.operation_id=op AND t.debit=c.rebate_source AND t.credit=c.rebate_target AND t.denomination=c.currency AND t.amount*power(10::numeric,c.decimal_places)=c.rebate_total)),'period aggregate rebate mismatch');
  END LOOP;
  RETURN rpg.digest(jsonb_build_object('closes',(SELECT coalesce(jsonb_agg(to_jsonb(pc) ORDER BY pc.period_id),'[]') FROM tycoon.period_closes pc WHERE pc.operation_id=op),'lines',(SELECT coalesce(jsonb_agg(to_jsonb(pl) ORDER BY pl.period_id,pl.segment_id),'[]') FROM tycoon.period_lines pl JOIN tycoon.period_closes pc ON pc.period_id=pl.period_id WHERE pc.operation_id=op)));
 END $$;
