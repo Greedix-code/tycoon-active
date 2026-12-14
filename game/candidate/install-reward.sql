@@ -73,6 +73,7 @@ BEGIN
  a:=tycoon.adapter_for(d.entry_id);
  PERFORM rpg.require(a IS NOT NULL AND d.tick<=tick_value AND mode_value IN ('direct_mastery','voluntary') ,'invalid activation or replay');
  PERFORM rpg.require((mode_value='direct_mastery' AND a->>'adapter'='mastery_entitlement' AND right(d.entry_id,2)='-A') OR (mode_value='voluntary' AND (a->>'adapter' IN ('permanent_enhancement','consumable_delivery','mastery_entitlement','method_entitlement'))),'unsupported or automatic delivery-only activation');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.material_stock WHERE delivery_id=d.id) OR tycoon.material_quantitative(d.entry_id),'qualitative material outcome requires its actual domain consumer; retain stock');
  SELECT count(*)::integer+1 INTO portion_value FROM tycoon.reward_activation WHERE delivery_id=d.id;
  PERFORM rpg.require(portion_value<=coalesce((SELECT portions FROM tycoon.material_stock WHERE delivery_id=d.id),1) AND NOT(a->>'adapter'='method_entitlement' AND right(d.entry_id,2)='-A'),'actual unused portion or voluntary entitlement required');
  IF a?'minimum_rank' THEN

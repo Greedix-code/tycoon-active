@@ -7,12 +7,12 @@ DECLARE p uuid:=(SELECT principal FROM tycoon.origin);t bigint:=(SELECT tick FRO
 BEGIN
  PERFORM rpg.require(tycoon.portion_count('R5-1-A')=3 AND tycoon.portion_count('R5-2-A')=5 AND tycoon.portion_count('R5-3-A')=3 AND tycoon.portion_count('R5-3-B')=1 AND (tycoon.reward_method_terms('R1-1-A')->>'efficiency')='3' AND (tycoon.reward_method_terms('R1-2-B')->>'capacity')='2' AND (tycoon.reward_method_terms('R1-5-A')->>'max_realm')='13','exact static portion and numerical method boundaries');checks:=checks+1;
  -- Extend ordinary draws using already-earned credits, never manufacture or choose outcomes.
- WHILE draw_count<100 AND (NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id IN('R5-1-A','R5-2-A','R5-3-A')) OR NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id LIKE 'R1-%-A') OR NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id LIKE 'R1-%-B')) LOOP
+ WHILE draw_count<100 AND (NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id IN('R5-2-A','R5-3-A')) OR NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id LIKE 'R1-%-A') OR NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id LIKE 'R1-%-B')) LOOP
   SELECT e.id INTO credit FROM tycoon.entitlement e WHERE NOT EXISTS(SELECT 1 FROM tycoon.reward_grant x WHERE x.credit_id=e.id) ORDER BY e.tick,e.id LIMIT 1;
   EXIT WHEN credit IS NULL;
   PERFORM pg_temp.checked(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.draw',jsonb_build_object('credit_id',credit),t)),ARRAY['tycoon.draw'],t));draw_count:=draw_count+1;
  END LOOP;
- FOR g IN SELECT * FROM tycoon.reward_grant x WHERE x.entry_id LIKE 'R1-%' OR x.entry_id IN('R5-1-A','R5-2-A','R5-3-A') ORDER BY rarity_index LOOP
+ FOR g IN SELECT * FROM tycoon.reward_grant x WHERE x.entry_id LIKE 'R1-%' OR x.entry_id IN('R5-2-A','R5-3-A') ORDER BY rarity_index LOOP
   IF g.entry_id LIKE 'R1-%' AND EXISTS(SELECT 1 FROM tycoon.method_comprehension mc WHERE right(mc.entry_id,2)=right(g.entry_id,2)) AND NOT EXISTS(SELECT 1 FROM tycoon.reward_delivery rd WHERE rd.credit_id=g.credit_id) THEN CONTINUE;END IF;
   IF g.entry_id LIKE 'R5-%' AND multi>0 THEN CONTINUE;END IF;
   did:=tycoon.id_for(g.credit_id,'delivery:1');

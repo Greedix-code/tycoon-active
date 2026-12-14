@@ -18,9 +18,6 @@ BEGIN
  -- Unspecified quantitative terms use ordinary baseline; passive practice conservative quarter rate.
  RETURN tycoon.method_terms(jsonb_build_object('efficiency',coalesce(m->>'efficiency','1'),'capacity',coalesce(m->>'capacity','1'),'recovery','1','purification',coalesce(m->>'purification','1'),'passive_fraction',CASE WHEN m->'passive'='true'::jsonb THEN '0.25' ELSE '0' END,'min_realm',lo::text,'max_realm',hi::text,'basis','system.reward:'||entry));
 END $$;
-CREATE FUNCTION tycoon.catalog_entry(entry text) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
- SELECT e FROM tycoon.catalog c CROSS JOIN LATERAL jsonb_array_elements(c.doc->'entries') e WHERE e->>'id'=entry
-$$;
 CREATE FUNCTION tycoon.comprehend_reward(ctx jsonb,delivery_ref uuid,activation_ref uuid DEFAULT NULL) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE d tycoon.reward_delivery%ROWTYPE;m jsonb;op uuid:=(ctx->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;t bigint:=rpg.uint(ctx->'tick');
 BEGIN
@@ -35,6 +32,7 @@ END $$;
 CREATE FUNCTION tycoon.portion_count(entry text) RETURNS integer LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT CASE entry WHEN 'R5-1-A' THEN 3 WHEN 'R5-2-A' THEN 5 WHEN 'R5-3-A' THEN 3 ELSE 1 END
 $$;
+CREATE FUNCTION tycoon.material_quantitative(entry text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$ SELECT entry IN ('R5-2-A','R5-2-B','R5-3-A','R5-3-B','R5-4-A','R5-4-B','R5-7-A','R5-7-B') $$;
 CREATE TABLE tycoon.material_stock(
  delivery_id uuid PRIMARY KEY REFERENCES tycoon.reward_delivery(id),principal uuid NOT NULL REFERENCES rpg.entities(id),
  entry_id text NOT NULL,portions integer NOT NULL CHECK(portions>0),operation_id uuid NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL
