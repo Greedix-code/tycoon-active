@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "testing-only targeted reads, evidence-bound capabilities, inventory/reward stock, derived monitor/condition/risk, early accrued and monthly settlement; nested/noncontrolled, full qualitative reward and scale acceptance open",
+  "status": "testing-only; game/test-process.md owns current evidence coverage and retest planning; historical phase reports on demand",
   "bootstrap": [
     "INDEX.md",
     "infrastructure/status.json",
@@ -66,6 +66,7 @@
     },
     "runtime": {
       "static": [
+        "game/test-process.md",
         "game/candidate/README.md",
         "game/runtime-design.md",
         "game/acceptance.md",

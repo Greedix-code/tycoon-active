@@ -1,0 +1,89 @@
+# Test process and evidence register
+
+Current as of 2026-12-14; backfilled from pinned main 2bd5e6a4d76551d40f5859aaf84d60cf2b42a30d. This is the authoritative **current coverage and test planning index**, not a new approval gate or substitute for detailed evidence. game/acceptance.md owns requirements; design/phase-9*-evidence.md and exact CI runs own historical results. Older "remaining" lists are historical snapshots, not current work orders. Testing only: no live campaign, old database, gameplay, automatic upgrades or repeat upstream acceptance.
+
+## Required process
+
+1. Before planning tests, read this file and identify the existing coverage ID, tested scope, evidence and any genuine remaining requirement. Load historical detail only when necessary. Reuse accepted evidence; do not restart a phase because a new chat begins or a historical list says open.
+2. Classify the work: NEW (untested requirement), REGRESSION (specific changed dependency or reproducible failure), or REUSE (covered, no material change). Record a concrete trigger and affected assertions for any retest. A new phase, elapsed time, larger cumulative check count or missing recollection is not a trigger. Do not rerun a completed standalone benchmark, audit or random branch merely to obtain another pass.
+3. Execute the smallest sufficient test plus normal integrated CI when modifying executable code. Existing automated smoke tests may run as regression safeguards; this is not a new acceptance workstream. A full suite/benchmark is justified only by a material cross-cutting change, demonstrated problem, explicit owner request or actual environment-specific acceptance requirement. No testing for a documentation-only edit except content/path/readback validation. Never skip integrity checks or pinned runtime verification.
+4. Capture exact tested commit, runner/environment, command or source path, run/job ID, observed pass/fail counts, actually exercised conditional cases, relevant measured timing/bytes, defect and correction, and unresolved scope. Verify success from actual output; a queued run is not success. Random cases missing in a later run do not erase valid earlier coverage when their behavior and dependencies are unchanged. Do not force production-like outcomes or select seeds.
+5. Before promotion, verify exact executable blobs against the successful tested commit. Update this register and handoff in the same promotion: add run evidence, update affected coverage rows only, keep earlier evidence accessible, and explicitly identify the next genuine gap. Record failure as failure until fixed and verified; never silently replace history or inflate cumulative counts. Report PASS/FAIL and next action to owner. A conditional or narrow pass is not proof of an entire gate.
+6. For changed code, assess impact at the feature/dependency level. Keep historical passes intact; mark only affected current coverage REGRESSION DUE until verified. Use targeted fixtures that include the changed behavior. For scale, compare existing measurements before planning a new run; require a concrete capacity question and a representative implementation/environment difference. Do not promise launch readiness from reference fixtures alone. No deployment or live test without separate explicit authority.
+
+Status meanings: PASS = verified for stated scope; PARTIAL = stated subset passed and a named residual remains; OPEN = no adequate evidence; BLOCKED = requires missing authority/artifact; REGRESSION DUE = known material change/defect requiring specified retest. PASS is scoped, not permanent immunity from regressions. Do not count an OPEN item as a failed executed test.
+
+## Completed coverage and remaining boundaries
+
+Stable IDs below are used in plans and handoffs. Evidence phase means design/phase-9<letter>-evidence.md (phase 9 means design/phase-9-evidence.md). See run history for exact refs.
+
+| ID | Status | Verified scope / evidence | Residual or disposition |
+|---|---|---|---|
+| T-01 | PASS | Upstream release acceptance retained; pinned source blobs and release metadata checked (9B, 9D, 9O) | No upstream retest absent concrete deficiency. Archive-byte/in-archive pin separate T-24. |
+| T-02 | PARTIAL | Foundation IDs, modular canon, 162 catalog IDs/81 cells, repeatable option/weights (9); adapter structure (9B,C) | Full semantic calibration/qualitative delivery and final pack approval remain. |
+| T-03 | PASS | 690 initial reference assertions; 2230 reference + 190 abstract scenario assertions, 729 draw mappings (9,9B) | Reuse reference baseline; D integrated scenarios separate T-23. |
+| T-04 | PASS | All four reference enterprise sizes 10/100/1000/10000 (9,9B) | No repeat reference arithmetic; specific new accounting behavior only. |
+| T-05 | PASS | Actual PG16 homogeneous portfolio fixture 10/100/1000/10000, sequential periods, original ledger, exact totals, replay and fresh verify (9B) | Historical fixture baseline complete, not the later candidate or live connector benchmark. |
+| T-06 | PASS | Compact fixture commit/verify all four sizes, full receipt and verifier preserved (9B) | Reuse baseline; no repeat standalone transport exercise without change. |
+| T-07 | PASS | Candidate finance/refund, exact currency/FX, real ordinary whole title, historical control, direct minority/majority equity (9C,F,G,O) | Specific edges and nested/noncontrolled/barter T-21. |
+| T-08 | PASS | Candidate monthly close, funded reserves, prior immediate deductions, prospective splits and early settlement, no duplicate rebate; actual control transition (9C,H,O) | Dedicated mid-month equity disposal and post-close refund/debt edge T-21. |
+| T-09 | PASS | Candidate genuine System draws/delivery, numerical reward effects, voluntary consent and mastery; method comprehension, actual material portions/work (9C,D,K,O) | Qualitative reward effects/other learners/custody T-20. |
+| T-10 | PASS | Candidate training/learning, cultivation/realm/Qi/foundation, safe prepared breakthrough, actual premature success/failure and recovery (9D,N,O) | Partial-preparation risky/high-law scope and related effects T-20. |
+| T-11 | PASS | Candidate missions, independent day/event streams, optional settlement and actual nonmission fulfillment; all 5 cases (9E,H,O) | Broader narrative adaptation not an automated simulation. |
+| T-12 | PASS | Candidate cumulative achievements/evolution, actual C/D/I/K and W/B first attainment (9E,G,O) | W automatic reconciliation/nested valuation T-21. |
+| T-13 | PASS | Candidate independent/delegated task execution, reserved decisions, revoked ancestor guard and independent fortune (9E) | Integrated narrative/delegated financial scenarios T-23. |
+| T-14 | PASS | Candidate strict atomic genesis, nine actual draws, guaranteed introduction and ordinary context, verified in separate discarded subfixture (9I,O) | Full delivery/organization reward and integrated strict restore T-22. |
+| T-15 | PASS | Candidate evidence-bound capability types through stage six, stage-five inventory, five advanced frontier operations incl actual tool placement and second-frontier composition (9I,J,L,O) | Borrowed/fungible custody, higher-law method execution T-20. |
+| T-16 | PASS | Candidate persistent condition, Constitution recovery, ordinary healing, decisive and genuinely uncertain conflict, reserved boundaries (9M,O) | Critical/advanced condition and threat effects T-20. |
+| T-17 | PASS | Candidate exact context reads, scalar player allowlist, liquid/portfolio/opening/capability/inventory/method/material/frontier/monitor/condition/risk projections; stale monitor rejected (9D–N) | Full role/disclosure and status integration T-23. |
+| T-18 | PASS | Candidate fresh independent verification, concurrent identical retry, disposable all-table digest/ACL dump and restore (9C–O) | Full strict fixture and independent external recovery separate T-22,T-25. |
+| T-19 | PARTIAL | C06: T-04–06 baseline plus current candidate small mixed-period/early-settlement correctness (T-08) | Do not repeat all four baseline sizes. Current candidate has different registration/reserve/period/verification paths; if capacity acceptance remains necessary, target those changes and growing history with existing benchmark as comparator. Final environment E04 separate. |
+| T-20 | PARTIAL | Reward, progression, condition and custody subsets T-09,10,15,16 | Higher qualitative material/method effects, temporary/related effects, other willing learners, authorized borrowed/fungible custody, critical/condition constraints, partial-preparation risk. |
+| T-21 | PARTIAL | Economy subsets T-07,08,12 | Nested/noncontrolled enterprises and internal ownership elimination, barter/unresolved basis, automatic W review, mid-month equity disposal, post-settlement refund/debt and future obligation cancellation edges. |
+| T-22 | PARTIAL | Strict genesis verified T-14; component restore T-18 | Strict opening actual delivery incl organization reward and restore as one persisted fixture; no actual opening yet. |
+| T-23 | PARTIAL | Component suites and abstract scenarios T-03,13,17,18 | Full integrated early/mid/high-power scenarios, actual cross-chat continuity in authorized environment, stale writer/mismatch/tamper/recovery role-context matrix, semantic disclosure/independent world and safe status. Reuse previously covered component assertions; test only missing integration/boundaries. |
+| T-24 | BLOCKED | Source blobs and release metadata matched lock | Actual pinned archive bytes and internal integration manifest source pin not independently verified; connector text/metadata insufficient. Final exact manifest/canon approval pending. |
+| T-25 | BLOCKED | No authorized live deployment | E01–E05 independent destination identity/permissions, exact installation, external backup/restore, actual connector performance and owner review; deployment, activation and gameplay distinct. |
+
+A–D remain partial; E not authorized. Acceptance clauses are not silently waived. T-19 is a distinct later-candidate capacity question, not a claim that original enterprise testing was never done.
+
+## Recorded scale baseline (T-04–06)
+
+Verified from original job 151772426337, run 49323359803, exact validation commit 2f2e7f93cc9d189ac91ba10b7b301f3ee2bc50cf; PG16 isolated socket-only. Actual original ledger settlement and compact wrapper using full commit/verify digest equality; homogeneous currency, no prior immediate payments; SQL timings not connector SLA.
+
+| Enterprises | Commit ms | Verify ms | Full receipt B | Compact receipt B | Compact verify B |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 17.20 | 4.35 | 3591 | 936 | 515 |
+| 100 | 95.15 | 30.52 | 22779 | 942 | 516 |
+| 1000 | 973.93 | 304.05 | 214577 | 947 | 516 |
+| 10000 | 9574.67 | 3025.79 | 2132484 | 952 | 516 |
+
+All four passed. Earlier raw run 49322534833 / job 151769492852 remains in 9B evidence. Baseline closed; not to be listed as unperformed. E04 is an actual environment measurement, not permission to repeat the isolated baseline.
+
+## Run history — latest successful evidence per phase
+
+Backfilled from exact pinned phase reports; 9B original compact job log independently reread during register creation, and 9O successful log retrieved during previous implementation. Other rows are transcriptions of previously recorded verified evidence, not fresh reruns. Counts are per run, NOT additive across phases; conditional assertions vary. Intermediate and failed runs (including fixes) remain in linked evidence. All integrated candidate runs use disposable PG16 and pinned upstream SQL; no real campaign data.
+
+| Phase | Exact validation SHA | Run / job | Observed checks / new scope |
+|---|---|---|---|
+| 9 | c45a14c980e87031f5872f2327921b8226d9de17 | offline reference | 690; catalog structure, exact arithmetic |
+| 9B | 2f2e7f93cc9d189ac91ba10b7b301f3ee2bc50cf | 49323359803 / 151772426337 | 2230 reference + 190 scenario; all four SQL scale sizes and compact transport |
+| 9C | 952e2c7f0c87df802f6df3eda3083d8782bee5d8 | 49330283820 / 151797236234 | 71; finance/System/period/progression/reward, retry/restore |
+| 9D | e2887575274afbf0805a1d9cbb44208f93015d60 | 49333113849 / 151807445836 | 105; cultivation, targeted retrieval, genuine work consumption |
+| 9E | ee286035d6c83434ee79038816890e30cf6a9ab8 | 49337066214 / 151821650082 | 158; mission, achievement, independent/delegated world |
+| 9F | fd96278526b8ffb399765281b6d6c4b457f23ec2 | 49340082760 / 151832601538 | 194; control, FX, opening cash, title/liquid |
+| 9G | 3f8e433a83da1a65b9fc2e45c18bf7a868d85224 | 49342921566 / 151842873479 | 218; equity, portfolio, W/B |
+| 9H | 173c8cbea9cd8046c15f3f5a27afa4f9fe3821aa | 49344718780 / 151849294160 | 244; operating splits, all 5 event cases |
+| 9I | d8c2e295b8981f4deaa6dbcd95692d9e7cc03c9f | 49347190012 / 151858185810 | 268; strict genesis, evidence-bound capabilities |
+| 9J | 7a488e98154232ac2ee9a44c83250aabe5fd92af | 49348662133 / 151863504039 | 283; inventory and physical projection |
+| 9K | 9e138b26246e154d9da3501afbb3ee7cec380ff1 | 49351068748 / 151872189712 | 303; comprehension, portions, actual assimilation |
+| 9L | db5cf4ef18fbed8b0f3323b38feb76880d6263d3 | 49352688879 / 151877982577 | 333; all 5 frontier kinds, second frontier, monitor |
+| 9M | 9a504771d83cb93279befdc1d35846f8b1c2065b | 49356564100 / 151891869326 | 357; condition, healing, conflict |
+| 9N | 1eddcdf71e1a1eac3f83aa6a4daefc9e4a84a3b5 | 49358411809 / 151898478055 | 373; 1 success/2 failures, risk and recovery |
+| 9O | 771edf00924fad3fa231ecb1bb1f80d1cb96704e | 49359430880 / 151902117240 | 402; early settlement, control change and monthly reconciliation; 47/47 executable blobs matched promoted main |
+
+Latest integrated suite source: game/candidate/run-smoke.sh and invoked SQL files. Current candidate at 9O main 2bd5e6a4d76551d40f5859aaf84d60cf2b42a30d; no executable changes made by creation of this register. Original per-run detail remains in design evidence. For future results append or update scoped row and record phase/run SHA, job, assertion scope, outcome, defects, measurements and residuals.
+
+## Next work (ordered)
+
+T-21 remaining enterprise accounting and barter; then T-20 remaining reward/custody effects and T-22 strict opening integration. Close T-23 with targeted integrated scenarios/security gaps, and T-19 only for genuinely different candidate capacity requirements. T-24/25 require missing artifacts/authority. Do not reopen T-01 or repeat T-04–06. Reassess priority using this register, not old phase handoff lists.

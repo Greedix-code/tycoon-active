@@ -1,5 +1,5 @@
 # Campaign index
-Resolve main to an exact commit. Design and isolated implementation only; no live installation. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes.
+Resolve main to an exact commit. Design and isolated implementation only; no live installation. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes. Before planning any implementation/validation work, read game/test-process.md (current coverage, evidence and retest criteria).
 
 | Topic | Authoritative design route |
 |---|---|
@@ -9,6 +9,7 @@ Resolve main to an exact commit. Design and isolated implementation only; no liv
 | Private System catalog and cadence | gm/system/README.md |
 | Detailed progression / economy | canon/progression-model.md; canon/economy-model.md |
 | Software design / schema plan | game/runtime-design.md; game/pack-schema-design.json; game/candidate/README.md; game/runtime/README.md |
+| Test process / current results | game/test-process.md |
 | Acceptance and evidence | game/acceptance.md; design/phase-9o-evidence.md; design/phase-9n-evidence.md; design/phase-9m-evidence.md; design/phase-9l-evidence.md; design/phase-9k-evidence.md; design/phase-9j-evidence.md; design/phase-9i-evidence.md; design/phase-9h-evidence.md; design/phase-9g-evidence.md; design/phase-9f-evidence.md; design/phase-9e-evidence.md; design/phase-9d-evidence.md; design/phase-9c-evidence.md; design/phase-9b-evidence.md; design/phase-9-evidence.md |
 | Retrieval / continuity | gm/retrieval.md; game/runtime/retrieval-index.json |
 | Foundational audit | design/reliability-review.md |
