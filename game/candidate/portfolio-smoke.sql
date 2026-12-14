@@ -30,6 +30,22 @@ BEGIN
  SELECT expected+coalesce(sum(tycoon.fraction_at(e.id,p,rev)*greatest(0,1000-12*10*3-100)),0) INTO expected
  FROM rpg.entities e WHERE e.type='tycoon.organization' AND e.id NOT IN(org,corp) AND tycoon.fraction_at(e.id,p,rev)>0;
  old_ap:=tycoon.ap_total(rev);
+ -- T-21: award first attainment in the same financial operation using actual supported inputs.
+ DECLARE seller uuid;pay uuid:=gen_random_uuid();valuation uuid:=gen_random_uuid();purchase jsonb;review_effects jsonb;before_cash numeric;before_debt numeric;before_revision bigint;
+ BEGIN
+  SELECT a.id INTO STRICT seller FROM rpg_ledger.accounts a JOIN rpg.entities e ON e.id=a.owner_id WHERE e.type='tycoon.counterparty' AND a.denomination='CR' LIMIT 1;
+  before_cash:=tycoon.balance(person);before_debt:=tycoon.debt('CR');before_revision:=(SELECT revision FROM rpg.installation);
+  purchase:=pg_temp.retime(pg_temp.payment_effects(pay,gen_random_uuid(),p,p,'',person,seller,'1','external'),t);
+  review_effects:=pg_temp.economic_fact(valuation,'tycoon.portfolio_fact','tycoon.portfolio_settle',v,t);
+  PERFORM pg_temp.reject(pg_temp.time_req(review_effects||purchase,sc||ARRAY['record.create','tycoon.payment'],t));
+  PERFORM rpg.require(tycoon.balance(person)=before_cash AND NOT EXISTS(SELECT 1 FROM tycoon.portfolio_review WHERE id=valuation),'late mutation rejected and rolled back');
+  q:=pg_temp.time_req(purchase||review_effects,sc||ARRAY['record.create','tycoon.payment'],t);
+  r:=pg_temp.checked(q);
+  PERFORM rpg.require((SELECT revision FROM rpg.installation)=before_revision+1 AND (SELECT tick FROM rpg.installation)=t AND tycoon.balance(person)=before_cash-1+greatest(0,2-before_debt) AND (SELECT (calculated->>'personal_net_worth')::numeric FROM tycoon.portfolio_review WHERE id=valuation)=expected+1 AND (SELECT count(*) FROM tycoon.financial_achievement WHERE review_id=valuation AND family='W' AND operation_id=(q->>'request_id')::uuid)=2 AND rpg.commit(q)=r,'actual purchase and first W attainment in one verified request');
+  RAISE NOTICE 'T21 bundled wealth milestone checks=2 passed; actual purchase and exact first attainment in one zero-time request; receipt bytes=%',octet_length(r::text);
+  RAISE EXCEPTION 'discard isolated bundled milestone fixture' USING ERRCODE='PZ021';
+ EXCEPTION WHEN SQLSTATE 'PZ021' THEN NULL;
+ END;
  q:=pg_temp.time_req(pg_temp.economic_fact(gen_random_uuid(),'tycoon.portfolio_fact','tycoon.portfolio_settle',v,t),sc,t);r:=pg_temp.checked(q);
  SELECT * INTO STRICT f FROM rpg.installation;report:=tycoon.read_portfolio(f.id,f.revision,f.context_epoch,f.config_digest);calc:=report->'report';
  PERFORM rpg.require(report->>'status'='reconciled' AND (calc->>'personal_net_worth')::numeric=expected AND (calc->>'controlled_company_cash_equivalent')::numeric=tycoon.balance((SELECT id FROM rpg_ledger.accounts WHERE owner_id=corp AND denomination='CR')) AND (calc->>'operating_controlled_enterprises')::bigint=1 AND rpg.commit(q)=r,'exact personal net worth, corporate cash not double counted and real operating count');checks:=checks+1;

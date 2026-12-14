@@ -47,7 +47,7 @@ $$;
 CREATE FUNCTION pg_temp.refund_effects(i uuid,s uuid,owner uuid,actor uuid,mandate text,original uuid,a uuid,b uuid,amount text) RETURNS jsonb LANGUAGE sql AS $$
  SELECT jsonb_build_array(pg_temp.fact(s,'refund',a,b,amount,'refund'),pg_temp.record(i,'tycoon.refund_intent',owner,jsonb_build_object('actor',actor,'mandate',mandate,'original_id',original,'amount',amount,'actual_basis',s)),pg_temp.e('tycoon.refund',jsonb_build_object('intent_id',i)))
 $$;
--- Strict genesis has separate verified evidence; not rerun in this fixture.
+\ir genesis-smoke.sql
 DO $$
 DECLARE inst uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); corp uuid:=gen_random_uuid(); vendor uuid:=gen_random_uuid(); issuer uuid:=gen_random_uuid(); delegate uuid:=gen_random_uuid(); subactor uuid:=gen_random_uuid();
  personal uuid:=gen_random_uuid(); business uuid:=gen_random_uuid(); seller uuid:=gen_random_uuid(); mint uuid:=gen_random_uuid();

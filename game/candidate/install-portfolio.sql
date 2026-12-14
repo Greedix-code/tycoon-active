@@ -1,5 +1,5 @@
 -- Phase 9G: supported direct-holding valuation and cumulative financial milestones.
--- A dedicated current-revision reconciliation is required; no fabricated value or automatic FX quote.
+-- Supported current-revision reconciliation may finish a compatible zero-time financial operation; no fabricated value or automatic FX quote.
 CREATE TABLE tycoon.portfolio_review(
  id uuid PRIMARY KEY REFERENCES rpg.events(id),operation_id uuid NOT NULL UNIQUE REFERENCES rpg.operations(id),revision bigint NOT NULL UNIQUE,tick bigint NOT NULL,
  principal uuid NOT NULL REFERENCES rpg.entities(id),input jsonb NOT NULL,calculated jsonb NOT NULL
@@ -135,7 +135,7 @@ BEGIN
  PERFORM tycoon.guard(ctx,'tycoon.portfolio_settle');PERFORM rpg.keys(d,ARRAY['fact_id'],ARRAY['fact_id']);
  SELECT principal INTO STRICT p FROM tycoon.progress_origin;
  SELECT * INTO STRICT f FROM rpg.events WHERE id=(d->>'fact_id')::uuid AND type='tycoon.portfolio_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=t;
- PERFORM rpg.require((SELECT tick FROM rpg.installation)=t,'financial reconciliation is a dedicated zero-time action');
+ PERFORM rpg.require((SELECT tick FROM rpg.installation)=t,'financial reconciliation requires the current zero-time boundary');
  v:=f.data;outcome:=tycoon.portfolio_value(v,p,rev);
  INSERT INTO tycoon.portfolio_review VALUES(f.id,op,rev,t,p,v,outcome);
  FOREACH family_value IN ARRAY ARRAY['W','B'] LOOP
@@ -158,7 +158,7 @@ BEGIN
  SELECT principal INTO p FROM tycoon.progress_origin;SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
  FOR r IN SELECT * FROM tycoon.portfolio_review WHERE operation_id=op LOOP
   SELECT * INTO STRICT f FROM rpg.events WHERE id=r.id AND type='tycoon.portfolio_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=r.tick;
-  PERFORM rpg.require(r.revision=rev AND r.principal=p AND r.input=f.data AND r.calculated=tycoon.portfolio_value(f.data,p,rev) AND jsonb_array_length(req->'effects')=2 AND req#>>'{effects,0,action}'='event.emit' AND req#>>'{effects,1,action}'='tycoon.portfolio_settle','portfolio calculation or dedicated request mismatch');
+  PERFORM rpg.require(r.revision=rev AND r.principal=p AND r.input=f.data AND r.calculated=tycoon.portfolio_value(f.data,p,rev) AND jsonb_array_length(req->'effects')>=2 AND req->'effects'->-2->>'action'='event.emit' AND (req->'effects'->-2)#>>'{args,id}'=r.id::text AND req->'effects'->-1->>'action'='tycoon.portfolio_settle' AND (req->'effects'->-1)#>>'{args,fact_id}'=r.id::text AND NOT EXISTS(SELECT 1 FROM tycoon.month_close m WHERE m.operation_id=op),'portfolio calculation or final reconciliation pair mismatch');
   FOREACH family_value IN ARRAY ARRAY['W','B'] LOOP
    amount:=CASE family_value WHEN 'W' THEN (r.calculated->>'personal_net_worth')::numeric ELSE (r.calculated->>'operating_controlled_enterprises')::numeric END;
    FOR term IN SELECT * FROM tycoon.financial_thresholds(family_value,amount) LOOP
