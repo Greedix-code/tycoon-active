@@ -193,7 +193,7 @@ BEGIN
  VALUES(r.id,(ctx->>'request_id')::uuid,(ctx->>'revision')::bigint,source_id,'refund',orig.id,orig.credit,orig.debit,orig.currency,amount,orig.eligible,orig.rate,gross,-paid,debt0,debt1,p,actor,mid,jsonb_build_object('record',to_jsonb(r),'prior_reversed',reversed),auth,eid,sid);
  RETURN jsonb_build_object('id',r.id,'amount',amount::text,'clawback',gross::text,'clawback_paid',paid::text,'rebate_obligation',debt1::text,'currency',orig.currency);
 END $$;
-CREATE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+CREATE FUNCTION tycoon.finance_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE op uuid:=(args->>'request_id')::uuid; f tycoon.finance%ROWTYPE; o tycoon.finance%ROWTYPE; tr tycoon.treasury%ROWTYPE; ext rpg_ledger.transfers%ROWTYPE; sys rpg_ledger.transfers%ROWTYPE; before_debt numeric; reversed numeric; expected boolean; basis jsonb; fact rpg.events%ROWTYPE;
 BEGIN
  FOR f IN SELECT * FROM tycoon.finance WHERE operation_id=op ORDER BY seq LOOP
