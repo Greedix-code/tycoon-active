@@ -412,7 +412,8 @@
         "credit": "string",
         "amount": "string",
         "classification": "string",
-        "actual_basis": "string"
+        "actual_basis": "string",
+        "segment_id": "string"
       },
       "required": [
         "actor",
@@ -467,6 +468,36 @@
         "amount",
         "classification",
         "evidence"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.operating_segment",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "company": "string",
+        "customer": "string",
+        "vendor": "string",
+        "start_date": "string",
+        "end_date": "string",
+        "actor": "string",
+        "mandate": "string",
+        "quote": "object",
+        "basis": "string"
+      },
+      "required": [
+        "company",
+        "customer",
+        "vendor",
+        "start_date",
+        "end_date",
+        "actor",
+        "mandate",
+        "quote",
+        "basis"
       ],
       "player_fields": [],
       "allow_extra": false

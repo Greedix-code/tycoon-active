@@ -123,7 +123,7 @@ BEGIN
  SELECT coalesce(max(day_index),0) INTO last_day FROM tycoon.day_receipt;
  PERFORM rpg.require(n=last_day+1 AND t=tycoon.day_tick(o.anchor,n),'daily cursor or boundary mismatch');
  -- Production period settlement is not yet integrated. Stop instead of crossing an unclosed month.
- PERFORM rpg.require(extract(day FROM date_value)<>1,'month boundary requires production period close');
+ PERFORM rpg.require(extract(day FROM date_value)<>1 OR EXISTS(SELECT 1 FROM tycoon.month_close WHERE month_start=(date_value-interval '1 month')::date),'month boundary requires period close');
  id:=tycoon.id_for(o.principal,'day:'||n); luck_value:=tycoon.luck(t,id);
  SELECT coalesce((SELECT days_since_issue FROM tycoon.day_receipt WHERE day_index=last_day),0)+1 INTO gap;
  m:=tycoon.day_draw(ctx,id,'tycoon.mission',1000000000); mission:=gap>=7 OR (m->>'result')::bigint<300000000;
@@ -194,7 +194,7 @@ BEGIN
  PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.entitlement e WHERE e.id=tycoon.id_for(check_credit.source_id,'entitlement:'||check_credit.source_kind||':'||check_credit.ordinal) AND e.operation_id=op AND e.principal=p AND e.source_kind=check_credit.source_kind AND e.source_id=check_credit.source_id AND e.ordinal=check_credit.ordinal AND e.class=cls AND e.tick=t),'issued credit mismatch');
 END $$;
 CREATE FUNCTION tycoon.system_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE op uuid:=(args->>'request_id')::uuid; orig tycoon.origin%ROWTYPE; req jsonb; prior bigint; target bigint; current_revision bigint; n bigint; delta bigint; g tycoon.reward_grant%ROWTYPE; credit tycoon.entitlement%ROWTYPE; d tycoon.day_receipt%ROWTYPE; p jsonb; a rpg.draws%ROWTYPE; b rpg.draws%ROWTYPE; c rpg.draws%ROWTYPE; w bigint[]; elig jsonb; chosen jsonb; bound bigint; l numeric; gap integer; m boolean; kind integer; quality boolean; f text; ai integer; expected_credits integer:=0; expected_offers integer:=0; found_origin boolean; count_days bigint; count_activations bigint; count_grants bigint;
+DECLARE op uuid:=(args->>'request_id')::uuid; orig tycoon.origin%ROWTYPE; req jsonb; prior bigint; target bigint; current_revision bigint; n bigint; delta bigint; g tycoon.reward_grant%ROWTYPE; credit tycoon.entitlement%ROWTYPE; d tycoon.day_receipt%ROWTYPE; p jsonb; a rpg.draws%ROWTYPE; b rpg.draws%ROWTYPE; c rpg.draws%ROWTYPE; w bigint[]; elig jsonb; chosen jsonb; bound bigint; l numeric; gap integer; m boolean; kind integer; quality boolean; f text; ai integer; expected_credits integer:=0; expected_offers integer:=0; found_origin boolean; count_days bigint; count_activations bigint; count_grants bigint; old_day bigint; new_day bigint; old_date date; new_date date; pending_before boolean; pending_after boolean; month_before boolean; closing_date date;
 BEGIN
  SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
  SELECT tick,revision INTO STRICT prior,current_revision FROM rpg.installation;
@@ -207,8 +207,22 @@ BEGIN
  PERFORM rpg.require((count_days=0 OR (count_activations=0 AND count_grants=0)) AND (count_activations=0 OR count_grants=0),'separate daily, activation and draw operations to freeze inputs');
  IF NOT found_origin THEN PERFORM rpg.require(target=prior,'no fictional advancement before System origin');
  ELSE
-  delta:=tycoon.day_index(orig.anchor,target)-tycoon.day_index(orig.anchor,prior);
-  PERFORM rpg.require(delta=count_days AND NOT EXISTS(SELECT 1 FROM tycoon.day_receipt x WHERE x.operation_id=op AND (x.tick<=prior OR x.tick>target)),'mandatory daily accounting missing or out of span');
+  old_day:=tycoon.day_index(orig.anchor,prior); new_day:=tycoon.day_index(orig.anchor,target);
+  old_date:=tycoon.date_at(orig.anchor,old_day); new_date:=tycoon.date_at(orig.anchor,new_day);
+  pending_before:=old_day>0 AND extract(day FROM old_date)=1 AND prior=tycoon.day_tick(orig.anchor,old_day) AND NOT EXISTS(SELECT 1 FROM tycoon.day_receipt x WHERE x.day_index=old_day AND x.operation_id<>op);
+  pending_after:=new_day>old_day AND extract(day FROM new_date)=1 AND target=tycoon.day_tick(orig.anchor,new_day) AND req->'stop_at_due'='true'::jsonb AND NOT EXISTS(SELECT 1 FROM tycoon.day_receipt x WHERE x.day_index=new_day);
+  IF pending_before THEN
+   month_before:=EXISTS(SELECT 1 FROM tycoon.month_close x WHERE x.month_start=(old_date-interval '1 month')::date AND x.operation_id<>op);
+   PERFORM rpg.require(target=prior AND jsonb_array_length(req->'effects')=1 AND req#>>'{effects,0,action}'=CASE WHEN month_before THEN 'tycoon.daily' ELSE 'tycoon.period' END,'resolve month and daily boundary first');
+   PERFORM rpg.require(CASE WHEN month_before THEN count_days=1 ELSE count_days=0 AND EXISTS(SELECT 1 FROM tycoon.month_close x WHERE x.operation_id=op) END,'incomplete month boundary action');
+  ELSE
+   PERFORM rpg.require(date_trunc('month',old_date)=date_trunc('month',new_date) OR (pending_after IS TRUE AND date_trunc('month',old_date)+interval '1 month'=new_date::timestamp),'stop at next month boundary');
+   delta:=new_day-old_day-CASE WHEN pending_after IS TRUE THEN 1 ELSE 0 END;
+   PERFORM rpg.require(delta=count_days AND NOT EXISTS(SELECT 1 FROM tycoon.day_receipt x WHERE x.operation_id=op AND (x.tick<=prior OR x.tick>target)),'mandatory daily accounting missing or out of span');
+   IF pending_after IS TRUE THEN
+    PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(req->'effects') x WHERE rpg.uint(x->'tick')=target),'no discretionary effect at unresolved month boundary');
+   END IF;
+  END IF;
   IF orig.operation_id=op THEN
    FOR n IN 1..9 LOOP PERFORM tycoon.check_credit(op,orig.principal,'awakening',orig.principal,n::integer,'standard',0); END LOOP;
    expected_credits:=expected_credits+9;
@@ -216,7 +230,7 @@ BEGIN
  END IF;
  SELECT doc INTO STRICT p FROM tycoon.catalog;
  FOR d IN SELECT * FROM tycoon.day_receipt WHERE operation_id=op ORDER BY day_index LOOP
-  PERFORM rpg.require(d.id=tycoon.id_for(orig.principal,'day:'||d.day_index) AND d.tick=tycoon.day_tick(orig.anchor,d.day_index) AND d.local_date=tycoon.date_at(orig.anchor,d.day_index) AND extract(day FROM d.local_date)<>1,'calendar receipt mismatch');
+  PERFORM rpg.require(d.id=tycoon.id_for(orig.principal,'day:'||d.day_index) AND d.tick=tycoon.day_tick(orig.anchor,d.day_index) AND d.local_date=tycoon.date_at(orig.anchor,d.day_index) AND (extract(day FROM d.local_date)<>1 OR EXISTS(SELECT 1 FROM tycoon.month_close WHERE month_start=(d.local_date-interval '1 month')::date)),'calendar receipt mismatch');
   l:=tycoon.luck(d.tick,d.id); PERFORM rpg.require(l=d.luck,'daily frozen Luck mismatch');
   SELECT coalesce((SELECT days_since_issue FROM tycoon.day_receipt WHERE day_index=d.day_index-1),0)+1 INTO gap;
   a:=tycoon.read_draw(op,d.id,'tycoon.mission',1000000000,d.mission_draw); m:=gap>=7 OR a.result<300000000;
@@ -256,11 +270,11 @@ BEGIN
 END $$;
 -- Finance verifier retained byte-for-byte apart from function name. One registered verifier combines both.
 CREATE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE f jsonb; s jsonb;
+DECLARE f jsonb; s jsonb; p jsonb;
 BEGIN
- f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args);
- PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok','candidate module verification');
- RETURN jsonb_build_object('status','ok','finance',f,'system',s);
+ f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args);
+ PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok','candidate module verification');
+ RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p);
 END $$;
 CREATE OR REPLACE FUNCTION tycoon.validate(ctx jsonb,cfg jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE p jsonb; a timestamp without time zone;
