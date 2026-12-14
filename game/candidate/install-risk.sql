@@ -56,6 +56,7 @@ CREATE FUNCTION tycoon.risk_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE 
 DECLARE op uuid:=(args->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;p uuid;req jsonb;a tycoon.breakthrough_attempt%ROWTYPE;f rpg.events%ROWTYPE;q jsonb;dr rpg.draws%ROWTYPE;ok boolean;
 BEGIN
  SELECT principal INTO p FROM tycoon.authority;SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(req->'effects') e JOIN rpg.records rr ON rr.id::text=e#>>'{args,id}' WHERE rr.type='tycoon.risk_assessment' AND e->>'action' IN ('record.patch','record.archive')),'disclosed risk assessments immutable');
  FOR a IN SELECT * FROM tycoon.breakthrough_attempt WHERE operation_id=op LOOP
   SELECT * INTO STRICT f FROM rpg.events WHERE id=a.source_id AND type='tycoon.cultivation_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=a.tick;
   q:=tycoon.risk_terms(f.data,p,rev,a.tick);
@@ -72,7 +73,7 @@ BEGIN
  f:=tycoon.read_context(i,rev,epoch,cfg);SELECT principal INTO STRICT p FROM tycoon.authority;b:=tycoon.cultivation_at(rev+1,f.tick);
  q:=tycoon.risk_terms(jsonb_build_object('principal',p,'kind','risk_breakthrough','method_id',b->>'method_id','from_tick',f.tick::text,'to_tick',f.tick::text,'engaged','0','compatibility','','details',jsonb_build_object('consent',true,'assessment_id',assessment_ref)),p,rev+1,f.tick);
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.breakthrough_attempt WHERE assessment_id=assessment_ref),'assessment already used');
- RETURN jsonb_build_object('revision',f.revision::text,'tick',f.tick::text,'assessment_id',assessment_ref,'readiness',q->'readiness','success_threshold',q->'threshold','probability_denominator',1000000000,'deficiency',q#>>'{assessment,data,deficiency}','success_realm',q#>'{success_state,realm}','success_foundation',q#>'{success_state,foundation}','failure_condition',q->'failure_condition'-'recovery_n','requires_explicit_authorization',true);
+ RETURN jsonb_build_object('revision',f.revision::text,'tick',f.tick::text,'assessment_id',assessment_ref,'readiness',q->'readiness','success_threshold',q->'threshold','probability_denominator',1000000000,'deficiency',q#>>'{assessment,data,deficiency}','success_realm',q#>'{success_state,realm}','success_foundation',q#>'{success_state,foundation}','failure_condition',(q->'failure_condition')-'recovery_n','requires_explicit_authorization',true);
 END $$;
 ALTER TABLE tycoon.breakthrough_attempt ENABLE ROW LEVEL SECURITY;
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.breakthrough_attempt FOR EACH STATEMENT EXECUTE FUNCTION rpg.reject_mutation();
