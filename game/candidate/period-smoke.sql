@@ -35,11 +35,28 @@ BEGIN
  PERFORM rpg.require(tycoon.paid_minor(seg)=1000 AND tycoon.reserved_balance(business)=46 AND tycoon.balance(business)=60 AND tycoon.available(business)=14 AND tycoon.balance(personal)=50,'immediate expense reserve release');checks:=checks+1;
  PERFORM pg_temp.checked(pg_temp.time_req(pg_temp.retime(pg_temp.refund_effects(gen_random_uuid(),gen_random_uuid(),company_owner,p,'',expense,seller,business,'5'),t),refund_scopes,t));
  PERFORM rpg.require(tycoon.paid_minor(seg)=500 AND tycoon.reserved_balance(business)=51 AND tycoon.balance(business)=65 AND tycoon.available(business)=14 AND tycoon.balance(personal)=40,'linked refund restores reserve');checks:=checks+1;
+ -- Prospective split after one actual operating day; preserve the paid amount and replace only future days.
+ t:=tycoon.day_tick(anchor,9);
+ PERFORM pg_temp.checked(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.daily','{}',t)),ARRAY['time.advance','tycoon.daily'],t));
+ DECLARE amendment uuid:=gen_random_uuid();replacement uuid:=gen_random_uuid();fact_data jsonb;req jsonb;receipt jsonb;old_rev bigint;
+ BEGIN
+  old_rev:=(SELECT revision FROM rpg.installation);
+  fact_data:=jsonb_build_object('segment_id',seg,'end_date','2000-01-19','actor',p,'mandate','','basis','synthetic prospective operating change');
+  req:=pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('event.emit',jsonb_build_object('id',amendment,'type','tycoon.segment_amendment_fact','visibility','private','data',fact_data||'{"end_date":"2000-01-18"}'),t),pg_temp.at_effect('tycoon.amend_segment',jsonb_build_object('fact_id',amendment),t)),ARRAY['event.emit','tycoon.amend_segment'],t);
+  PERFORM pg_temp.reject(req);checks:=checks+1;
+  req:=pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('event.emit',jsonb_build_object('id',amendment,'type','tycoon.segment_amendment_fact','visibility','private','data',fact_data),t),pg_temp.at_effect('tycoon.amend_segment',jsonb_build_object('fact_id',amendment),t)),ARRAY['event.emit','tycoon.amend_segment'],t);
+  receipt:=pg_temp.checked(req);
+  PERFORM rpg.require((tycoon.segment_at(seg,old_rev)).end_date='2000-02-01'::date AND (tycoon.segment_at(seg,old_rev+1)).end_date='2000-01-19'::date AND tycoon.paid_minor(seg)=500 AND tycoon.reserved_balance(business)=0 AND rpg.commit(req)=receipt,'immutable split, paid cost preserved, uncommitted future reserve released');checks:=checks+1;
+  data:=data||jsonb_build_object('start_date','2000-01-19','quote',(data->'quote')||'{"days":"13","expense_ratio":"0.4"}');
+  effects:=jsonb_build_array(pg_temp.record(replacement,'tycoon.operating_segment',company_owner,data),pg_temp.e('tycoon.register_segment',jsonb_build_object('segment_id',replacement)));
+  PERFORM pg_temp.checked(pg_temp.time_req(pg_temp.retime(effects,t),ARRAY['record.create','tycoon.register_segment'],t));
+  PERFORM rpg.require(tycoon.reserved_balance(business)=52 AND tycoon.available(business)=13,'new prospective segment funded separately');checks:=checks+1;
+ END;
  -- Cannot close prematurely.
  PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.period','{}',t)),ARRAY['tycoon.period'],t));checks:=checks+1;
  -- Resolve every ordinary day through the last day of the month, stop exactly at month end.
  effects:='[]';
- FOR day_n IN 9..21 LOOP effects:=effects||jsonb_build_array(pg_temp.at_effect('tycoon.daily','{}',tycoon.day_tick(anchor,day_n))); END LOOP;
+ FOR day_n IN 10..21 LOOP effects:=effects||jsonb_build_array(pg_temp.at_effect('tycoon.daily','{}',tycoon.day_tick(anchor,day_n))); END LOOP;
  q:=pg_temp.time_req(effects,ARRAY['time.advance','tycoon.daily'],boundary)||jsonb_build_object('stop_at_due',true);
  PERFORM pg_temp.checked(q);
  PERFORM rpg.require((SELECT tick FROM rpg.installation)=boundary AND (SELECT count(*) FROM tycoon.day_receipt)=21 AND NOT EXISTS(SELECT 1 FROM tycoon.month_close),'exact unresolved month boundary');checks:=checks+1;
@@ -47,7 +64,7 @@ BEGIN
  PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.daily','{}',boundary)),ARRAY['tycoon.daily'],boundary));checks:=checks+1;
  q:=pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.period','{}',boundary)),ARRAY['tycoon.period'],boundary);
  result:=pg_temp.checked(q);
- PERFORM rpg.require((SELECT count(*) FROM tycoon.month_close)=1 AND (SELECT count(*) FROM tycoon.month_line)=1 AND (SELECT paid_minor FROM tycoon.month_line WHERE segment_id=seg)=500 AND (SELECT due_minor FROM tycoon.month_line WHERE segment_id=seg)=5100 AND tycoon.balance(business)=154 AND tycoon.balance(personal)=142 AND tycoon.reserved_balance(business)=0 AND rpg.commit(q)=result,'atomic month close and exact prior deduction');checks:=checks+1;
+ PERFORM rpg.require((SELECT count(*) FROM tycoon.month_close)=1 AND (SELECT count(*) FROM tycoon.month_line)=2 AND (SELECT paid_minor FROM tycoon.month_line WHERE segment_id=seg)=500 AND (SELECT due_minor FROM tycoon.month_line WHERE segment_id=seg)=0 AND (SELECT sum(due_minor) FROM tycoon.month_line)=5200 AND tycoon.balance(business)=153 AND tycoon.balance(personal)=144 AND tycoon.reserved_balance(business)=0 AND rpg.commit(q)=result,'atomic month close and exact prior deduction');checks:=checks+1;
  PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.period','{}',boundary)),ARRAY['tycoon.period'],boundary));checks:=checks+1;
  PERFORM pg_temp.reject(pg_temp.time_req('[]',ARRAY['time.advance'],boundary+1));checks:=checks+1;
  PERFORM pg_temp.checked(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.daily','{}',boundary)),ARRAY['tycoon.daily'],boundary));
