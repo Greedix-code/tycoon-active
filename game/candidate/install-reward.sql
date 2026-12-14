@@ -9,10 +9,10 @@ CREATE TABLE tycoon.reward_delivery(
  UNIQUE(credit_id,ordinal)
 );
 CREATE TABLE tycoon.reward_activation(
- id uuid PRIMARY KEY,delivery_id uuid NOT NULL UNIQUE REFERENCES tycoon.reward_delivery(id),
+ id uuid PRIMARY KEY,delivery_id uuid NOT NULL REFERENCES tycoon.reward_delivery(id),
  entry_id text NOT NULL,adapter_digest text NOT NULL,mode text NOT NULL CHECK(mode IN ('direct_mastery','voluntary')),
  fact_id uuid NOT NULL REFERENCES rpg.events(id),operation_id uuid NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
- skill_id uuid REFERENCES tycoon.skill_registry(id)
+ skill_id uuid REFERENCES tycoon.skill_registry(id),portion integer NOT NULL DEFAULT 1 CHECK(portion>0),UNIQUE(delivery_id,portion),UNIQUE(fact_id)
 );
 CREATE INDEX delivery_op ON tycoon.reward_delivery(operation_id);
 CREATE INDEX activation_op ON tycoon.reward_activation(operation_id);
@@ -67,19 +67,21 @@ CREATE OR REPLACE FUNCTION tycoon.prior_numerator(kind text,target text,rev bigi
  +CASE WHEN kind='learning' THEN coalesce((SELECT sum(m.numerator) FROM tycoon.mastery_award m WHERE m.skill_id=target::uuid AND m.revision<rev AND (through_tick IS NULL OR m.tick<=through_tick)),0) ELSE 0 END
 $$;
 CREATE FUNCTION tycoon.apply_adapter(ctx jsonb,delivery uuid,fact uuid,mode_value text,skill_ref uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE d tycoon.reward_delivery%ROWTYPE; a jsonb; effect jsonb; activation uuid; i integer:=0; min_rank integer; threshold numeric; prior_n numeric; delta numeric; before_w numeric; after_w numeric; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); op uuid:=(ctx->>'request_id')::uuid;
+DECLARE d tycoon.reward_delivery%ROWTYPE; a jsonb; effect jsonb; activation uuid; i integer:=0; portion_value integer; min_rank integer; threshold numeric; prior_n numeric; delta numeric; before_w numeric; after_w numeric; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); op uuid:=(ctx->>'request_id')::uuid;
 BEGIN
  SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=delivery;
  a:=tycoon.adapter_for(d.entry_id);
- PERFORM rpg.require(a IS NOT NULL AND d.tick<=tick_value AND mode_value IN ('direct_mastery','voluntary') AND NOT EXISTS(SELECT 1 FROM tycoon.reward_activation WHERE delivery_id=d.id),'invalid activation or replay');
+ PERFORM rpg.require(a IS NOT NULL AND d.tick<=tick_value AND mode_value IN ('direct_mastery','voluntary') ,'invalid activation or replay');
  PERFORM rpg.require((mode_value='direct_mastery' AND a->>'adapter'='mastery_entitlement' AND right(d.entry_id,2)='-A') OR (mode_value='voluntary' AND (a->>'adapter' IN ('permanent_enhancement','consumable_delivery','mastery_entitlement','method_entitlement'))),'unsupported or automatic delivery-only activation');
+ SELECT count(*)::integer+1 INTO portion_value FROM tycoon.reward_activation WHERE delivery_id=d.id;
+ PERFORM rpg.require(portion_value<=coalesce((SELECT portions FROM tycoon.material_stock WHERE delivery_id=d.id),1) AND NOT(a->>'adapter'='method_entitlement' AND right(d.entry_id,2)='-A'),'actual unused portion or voluntary entitlement required');
  IF a?'minimum_rank' THEN
   PERFORM rpg.require(skill_ref IS NOT NULL AND EXISTS(SELECT 1 FROM tycoon.skill_registry WHERE id=skill_ref AND principal=d.principal),'actual registered mastery scope required');
  ELSE PERFORM rpg.require(skill_ref IS NULL,'unexpected mastery scope'); END IF;
  -- Quantitative effects are persisted as immutable exact facts, not arbitrary GM-supplied numbers.
  -- Qualitative capabilities still require the actual delivery/activation evidence and domain consumer.
- activation:=tycoon.id_for(d.id,'activation');
- INSERT INTO tycoon.reward_activation VALUES(activation,d.id,d.entry_id,d.adapter_digest,mode_value,fact,op,rev,tick_value,skill_ref);
+ activation:=tycoon.id_for(d.id,CASE WHEN portion_value=1 THEN 'activation' ELSE 'activation:'||portion_value END);
+ INSERT INTO tycoon.reward_activation VALUES(activation,d.id,d.entry_id,d.adapter_digest,mode_value,fact,op,rev,tick_value,skill_ref,portion_value);
  FOR effect IN SELECT value FROM jsonb_array_elements(a->'mechanical_effects') LOOP
   i:=i+1;
   INSERT INTO tycoon.reward_effect VALUES(activation,i,effect->>'domain',effect->>'target',effect->>'operation',tycoon.decimal(effect->'value'));
@@ -93,6 +95,7 @@ BEGIN
   INSERT INTO tycoon.mastery_award VALUES(activation,skill_ref,delta,before_w,after_w,rev,tick_value);
   PERFORM tycoon.settle_mastery(ctx,d.principal,skill_ref,activation,before_w,after_w,activation);
  END IF;
+ IF a->>'adapter'='method_entitlement' THEN PERFORM tycoon.comprehend_reward(ctx,d.id,activation);END IF;
  RETURN activation;
 END $$;
 CREATE FUNCTION tycoon.deliver(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
@@ -120,6 +123,8 @@ BEGIN
  INSERT INTO tycoon.reward_delivery VALUES(delivery_ref,g.credit_id,ordinal_value,g.principal,g.entry_id,ad,f.id,r.id,to_jsonb(r),op,rev,tick_value);
  PERFORM tycoon.title_reward(ctx,delivery_ref);
  PERFORM tycoon.equity_reward(ctx,delivery_ref);
+ PERFORM tycoon.comprehend_reward(ctx,delivery_ref);
+ PERFORM tycoon.material_receive(ctx,delivery_ref);
  IF skill_ref IS NOT NULL THEN PERFORM tycoon.apply_adapter(ctx,delivery_ref,f.id,'direct_mastery',skill_ref); END IF;
  RETURN jsonb_build_object('delivery_id',delivery_ref,'credit_id',g.credit_id,'ordinal',ordinal_value,'status','delivered');
 END $$;
@@ -158,7 +163,7 @@ BEGIN
   SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=a.delivery_id;
   SELECT * INTO STRICT f FROM rpg.events WHERE id=a.fact_id;
   m:=tycoon.adapter_for(a.entry_id);
-  PERFORM rpg.require(a.id=tycoon.id_for(d.id,'activation') AND a.entry_id=d.entry_id AND a.adapter_digest=ad AND d.tick<=a.tick AND f.tick=a.tick,'activation identity mismatch');
+  PERFORM rpg.require(a.id=tycoon.id_for(d.id,CASE WHEN a.portion=1 THEN 'activation' ELSE 'activation:'||a.portion END) AND a.portion=(SELECT count(*) FROM tycoon.reward_activation prior WHERE prior.delivery_id=d.id AND prior.revision<=a.revision) AND a.portion<=coalesce((SELECT portions FROM tycoon.material_stock WHERE delivery_id=d.id),1) AND a.entry_id=d.entry_id AND a.adapter_digest=ad AND d.tick<=a.tick AND f.tick=a.tick,'activation identity mismatch');
   IF a.mode='direct_mastery' THEN
    PERFORM rpg.require(m->>'adapter'='mastery_entitlement' AND right(d.entry_id,2)='-A' AND f.id=d.fact_id AND f.type='tycoon.delivery_fact' AND f.data->>'skill_id'=a.skill_id::text,'direct mastery evidence mismatch');
   ELSE

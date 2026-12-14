@@ -205,8 +205,12 @@ DECLARE op uuid:=(args->>'request_id')::uuid; rev bigint:=(ctx->>'revision')::bi
 BEGIN
  SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
  FOR m IN SELECT * FROM tycoon.cultivation_method WHERE operation_id=op LOOP
-  rr:=tycoon.private_record(m.id,'tycoon.cultivation_method');
-  PERFORM rpg.require(m.revision=rev AND rr.entity_id=m.principal AND tycoon.method_terms(rr.data)=m.terms,'known method verification mismatch');
+  IF EXISTS(SELECT 1 FROM tycoon.method_comprehension mc WHERE mc.method_id=m.id AND mc.operation_id=op AND mc.terms=m.terms AND mc.principal=m.principal) THEN
+   PERFORM rpg.require(m.revision=rev,'reward method revision mismatch');
+  ELSE
+   rr:=tycoon.private_record(m.id,'tycoon.cultivation_method');
+   PERFORM rpg.require(m.revision=rev AND rr.entity_id=m.principal AND tycoon.method_terms(rr.data)=m.terms,'known method verification mismatch');
+  END IF;
  END LOOP;
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(req->'effects') e JOIN tycoon.cultivation_method cm ON cm.id::text=e#>>'{args,id}' WHERE e->>'action' IN ('record.patch','record.archive')),'registered method terms immutable');
  FOR x IN SELECT * FROM tycoon.cultivation_step WHERE operation_id=op LOOP
@@ -236,11 +240,11 @@ BEGIN
  RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick)+tycoon.resonance_bonus(attr,rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick)*tycoon.cultivation_factor((c->>'realm')::integer,(c->>'stage')::integer,attr);
 END $$;
 CREATE OR REPLACE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;a jsonb;w jsonb;e jsonb;h jsonb;k jsonb;v jsonb;ev jsonb;gn jsonb;cp jsonb;iv jsonb;
+DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;a jsonb;w jsonb;e jsonb;h jsonb;k jsonb;v jsonb;ev jsonb;gn jsonb;cp jsonb;iv jsonb;mc jsonb;
 BEGIN
- f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args); z:=tycoon.cultivation_verify(ctx,args); m:=tycoon.mission_verify(ctx,args); a:=tycoon.milestone_verify(ctx,args); w:=tycoon.world_verify(ctx,args); e:=tycoon.economic_verify(ctx,args); h:=tycoon.title_verify(ctx,args); k:=tycoon.equity_verify(ctx,args); v:=tycoon.portfolio_verify(ctx,args); ev:=tycoon.event_verify(ctx,args); gn:=tycoon.genesis_verify(ctx,args); cp:=tycoon.capability_verify(ctx,args); iv:=tycoon.inventory_verify(ctx,args);
- PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok' AND z->>'status'='ok' AND m->>'status'='ok' AND a->>'status'='ok' AND w->>'status'='ok' AND e->>'status'='ok' AND h->>'status'='ok' AND k->>'status'='ok' AND v->>'status'='ok' AND ev->>'status'='ok' AND gn->>'status'='ok' AND cp->>'status'='ok' AND iv->>'status'='ok','candidate module verification');
- RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y,'cultivation',z,'mission',m,'milestones',a,'world',w,'economic',e,'title',h,'equity',k,'portfolio',v,'events',ev,'genesis',gn,'capabilities',cp,'inventory',iv);
+ f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args); z:=tycoon.cultivation_verify(ctx,args); m:=tycoon.mission_verify(ctx,args); a:=tycoon.milestone_verify(ctx,args); w:=tycoon.world_verify(ctx,args); e:=tycoon.economic_verify(ctx,args); h:=tycoon.title_verify(ctx,args); k:=tycoon.equity_verify(ctx,args); v:=tycoon.portfolio_verify(ctx,args); ev:=tycoon.event_verify(ctx,args); gn:=tycoon.genesis_verify(ctx,args); cp:=tycoon.capability_verify(ctx,args); iv:=tycoon.inventory_verify(ctx,args); mc:=tycoon.comprehension_verify(ctx,args);
+ PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok' AND z->>'status'='ok' AND m->>'status'='ok' AND a->>'status'='ok' AND w->>'status'='ok' AND e->>'status'='ok' AND h->>'status'='ok' AND k->>'status'='ok' AND v->>'status'='ok' AND ev->>'status'='ok' AND gn->>'status'='ok' AND cp->>'status'='ok' AND iv->>'status'='ok' AND mc->>'status'='ok','candidate module verification');
+ RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y,'cultivation',z,'mission',m,'milestones',a,'world',w,'economic',e,'title',h,'equity',k,'portfolio',v,'events',ev,'genesis',gn,'capabilities',cp,'inventory',iv,'comprehension',mc);
 END $$;
 DO $$
 DECLARE t text;

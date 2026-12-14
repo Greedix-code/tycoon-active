@@ -13,7 +13,7 @@ BEGIN
  n:=split_part(entry,'-',2)::integer;
  IF m IS NULL THEN RETURN NULL;END IF;
  lo:=CASE n WHEN 2 THEN 2 WHEN 3 THEN 3 ELSE 1 END;
- hi:=CASE n WHEN 1 THEN 1 WHEN 2 THEN 2 WHEN 3 THEN 4 WHEN 4 THEN 10 WHEN 5 THEN 0 END;
+ hi:=CASE n WHEN 1 THEN 1 WHEN 2 THEN 2 WHEN 3 THEN 4 WHEN 4 THEN 10 WHEN 5 THEN 13 END;
  PERFORM rpg.require(hi IS NOT NULL,'unknown numerical method scope');
  -- Unspecified quantitative terms use ordinary baseline; passive practice conservative quarter rate.
  RETURN tycoon.method_terms(jsonb_build_object('efficiency',coalesce(m->>'efficiency','1'),'capacity',coalesce(m->>'capacity','1'),'recovery','1','purification',coalesce(m->>'purification','1'),'passive_fraction',CASE WHEN m->'passive'='true'::jsonb THEN '0.25' ELSE '0' END,'min_realm',lo::text,'max_realm',hi::text,'basis','system.reward:'||entry));
