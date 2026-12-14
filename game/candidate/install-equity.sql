@@ -136,10 +136,16 @@ CREATE FUNCTION tycoon.ownership_forest(p uuid,rev bigint) RETURNS TABLE(org uui
  ) SELECT * FROM tree
 $$;
 CREATE OR REPLACE FUNCTION tycoon.control_at(owner uuid,p uuid,rev bigint) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
- SELECT owner=p OR coalesce((SELECT x.controlled FROM tycoon.ownership_forest(p,rev) x WHERE x.org=owner),false)
+ WITH RECURSIVE chain(org,controlled) AS (
+ SELECT owner,true UNION ALL SELECT e.parent,c.controlled AND e.fraction>0.5 FROM chain c JOIN LATERAL (SELECT x.parent,x.fraction FROM tycoon.subsidiary_step x WHERE x.child=c.org AND x.revision<=rev ORDER BY x.revision DESC LIMIT 1) e ON e.fraction>0
+ )
+ SELECT owner=p OR EXISTS(SELECT 1 FROM chain c CROSS JOIN LATERAL tycoon.ownership_at(c.org,p,rev) o WHERE c.controlled AND o.controlled)
 $$;
 CREATE OR REPLACE FUNCTION tycoon.fraction_at(owner uuid,p uuid,rev bigint) RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
- SELECT CASE WHEN owner=p THEN 1 ELSE coalesce((SELECT x.share FROM tycoon.ownership_forest(p,rev) x WHERE x.org=owner),0) END
+ WITH RECURSIVE chain(org,share) AS (
+ SELECT owner,1::numeric UNION ALL SELECT e.parent,c.share*e.fraction FROM chain c JOIN LATERAL (SELECT x.parent,x.fraction FROM tycoon.subsidiary_step x WHERE x.child=c.org AND x.revision<=rev ORDER BY x.revision DESC LIMIT 1) e ON e.fraction>0
+ )
+ SELECT CASE WHEN owner=p THEN 1 ELSE coalesce((SELECT sum(c.share*o.fraction) FROM chain c CROSS JOIN LATERAL tycoon.ownership_at(c.org,p,rev) o),0) END
 $$;
 CREATE FUNCTION tycoon.subtree(org uuid,rev bigint) RETURNS TABLE(id uuid) LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  WITH RECURSIVE x(id) AS (SELECT org UNION SELECT e.child FROM x JOIN tycoon.subsidiary_edges(rev) e ON e.parent=x.id) SELECT id FROM x
