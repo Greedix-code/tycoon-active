@@ -95,6 +95,7 @@ BEGIN
  SELECT principal INTO STRICT p FROM tycoon.progress_origin;
  PERFORM rpg.keys(v,ARRAY['principal','kind','method_id','from_tick','to_tick','engaged','details','basis','compatibility'],ARRAY['principal','kind','method_id','from_tick','to_tick','engaged','details','basis','compatibility']);
  PERFORM rpg.nonempty(v->>'basis');
+ IF k='risk_breakthrough' THEN RETURN tycoon.risk_calculation(v,rev,t);END IF;
  start_value:=rpg.uint(v->'from_tick'); end_value:=rpg.uint(v->'to_tick'); engaged:=rpg.uint(v->'engaged');
  method_ref:=(v->>'method_id')::uuid; compat:=nullif(v->>'compatibility','')::uuid;
  SELECT * INTO STRICT m FROM tycoon.cultivation_method WHERE id=method_ref AND principal=p AND revision<rev;
@@ -194,6 +195,7 @@ BEGIN
  SELECT * INTO STRICT f FROM rpg.events WHERE id=(d->>'fact_id')::uuid AND type='tycoon.cultivation_fact' AND visibility='private' AND operation_id=op AND tick=t AND revision=rev;
  v:=f.data;
  IF v->>'kind'='breakthrough' THEN PERFORM rpg.require((ctx#>'{authorization,scopes}')?'tycoon.major_breakthrough','reserved major breakthrough authority required'); END IF;
+ IF v->>'kind'='risk_breakthrough' THEN PERFORM tycoon.risk_prepare(ctx,f.id,v);END IF;
  calc:=tycoon.cultivation_calculate(v,rev,t);
  INSERT INTO tycoon.cultivation_step VALUES(f.id,op,rev,(v->>'principal')::uuid,v->>'kind',(v->>'method_id')::uuid,
  rpg.uint(v->'from_tick'),t,(calc->>'compatibility_id')::uuid,(calc->>'preparation_id')::uuid,(calc->>'activation_id')::uuid,v,calc->'before',calc->'after');
@@ -240,11 +242,11 @@ BEGIN
  RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick)+tycoon.resonance_bonus(attr,rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick)*tycoon.cultivation_factor((c->>'realm')::integer,(c->>'stage')::integer,attr);
 END $$;
 CREATE OR REPLACE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;a jsonb;w jsonb;e jsonb;h jsonb;k jsonb;v jsonb;ev jsonb;gn jsonb;cp jsonb;iv jsonb;mc jsonb;fr jsonb;hc jsonb;cf jsonb;
+DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;a jsonb;w jsonb;e jsonb;h jsonb;k jsonb;v jsonb;ev jsonb;gn jsonb;cp jsonb;iv jsonb;mc jsonb;fr jsonb;hc jsonb;cf jsonb;rk jsonb;
 BEGIN
- f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args); z:=tycoon.cultivation_verify(ctx,args); m:=tycoon.mission_verify(ctx,args); a:=tycoon.milestone_verify(ctx,args); w:=tycoon.world_verify(ctx,args); e:=tycoon.economic_verify(ctx,args); h:=tycoon.title_verify(ctx,args); k:=tycoon.equity_verify(ctx,args); v:=tycoon.portfolio_verify(ctx,args); ev:=tycoon.event_verify(ctx,args); gn:=tycoon.genesis_verify(ctx,args); cp:=tycoon.capability_verify(ctx,args); iv:=tycoon.inventory_verify(ctx,args); mc:=tycoon.comprehension_verify(ctx,args); fr:=tycoon.frontier_verify(ctx,args); hc:=tycoon.condition_verify(ctx,args); cf:=tycoon.conflict_verify(ctx,args);
- PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok' AND z->>'status'='ok' AND m->>'status'='ok' AND a->>'status'='ok' AND w->>'status'='ok' AND e->>'status'='ok' AND h->>'status'='ok' AND k->>'status'='ok' AND v->>'status'='ok' AND ev->>'status'='ok' AND gn->>'status'='ok' AND cp->>'status'='ok' AND iv->>'status'='ok' AND mc->>'status'='ok' AND fr->>'status'='ok' AND hc->>'status'='ok' AND cf->>'status'='ok','candidate module verification');
- RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y,'cultivation',z,'mission',m,'milestones',a,'world',w,'economic',e,'title',h,'equity',k,'portfolio',v,'events',ev,'genesis',gn,'capabilities',cp,'inventory',iv,'comprehension',mc,'frontier',fr,'condition',hc,'conflict',cf);
+ f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args); z:=tycoon.cultivation_verify(ctx,args); m:=tycoon.mission_verify(ctx,args); a:=tycoon.milestone_verify(ctx,args); w:=tycoon.world_verify(ctx,args); e:=tycoon.economic_verify(ctx,args); h:=tycoon.title_verify(ctx,args); k:=tycoon.equity_verify(ctx,args); v:=tycoon.portfolio_verify(ctx,args); ev:=tycoon.event_verify(ctx,args); gn:=tycoon.genesis_verify(ctx,args); cp:=tycoon.capability_verify(ctx,args); iv:=tycoon.inventory_verify(ctx,args); mc:=tycoon.comprehension_verify(ctx,args); fr:=tycoon.frontier_verify(ctx,args); hc:=tycoon.condition_verify(ctx,args); cf:=tycoon.conflict_verify(ctx,args); rk:=tycoon.risk_verify(ctx,args);
+ PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok' AND z->>'status'='ok' AND m->>'status'='ok' AND a->>'status'='ok' AND w->>'status'='ok' AND e->>'status'='ok' AND h->>'status'='ok' AND k->>'status'='ok' AND v->>'status'='ok' AND ev->>'status'='ok' AND gn->>'status'='ok' AND cp->>'status'='ok' AND iv->>'status'='ok' AND mc->>'status'='ok' AND fr->>'status'='ok' AND hc->>'status'='ok' AND cf->>'status'='ok' AND rk->>'status'='ok','candidate module verification');
+ RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y,'cultivation',z,'mission',m,'milestones',a,'world',w,'economic',e,'title',h,'equity',k,'portfolio',v,'events',ev,'genesis',gn,'capabilities',cp,'inventory',iv,'comprehension',mc,'frontier',fr,'condition',hc,'conflict',cf,'risk',rk);
 END $$;
 DO $$
 DECLARE t text;

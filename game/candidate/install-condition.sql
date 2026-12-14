@@ -2,7 +2,7 @@
 CREATE TABLE tycoon.condition_step(
  id uuid PRIMARY KEY REFERENCES rpg.events(id),principal uuid NOT NULL REFERENCES rpg.entities(id),
  operation_id uuid NOT NULL UNIQUE REFERENCES rpg.operations(id),revision bigint NOT NULL UNIQUE,tick bigint NOT NULL,
- kind text NOT NULL CHECK(kind IN('assess','exposure','rest','remedy','conflict')),
+ kind text NOT NULL CHECK(kind IN('assess','exposure','rest','remedy','conflict','risk')),
  prior_id uuid REFERENCES tycoon.condition_step(id),activation_id uuid UNIQUE REFERENCES tycoon.reward_activation(id),
  before_state jsonb NOT NULL,after_state jsonb NOT NULL,evidence jsonb NOT NULL
 );
@@ -28,7 +28,7 @@ BEGIN
 END $$;
 CREATE FUNCTION tycoon.condition_terms(v jsonb,p uuid,rev bigint,t bigint,op uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE b jsonb:=tycoon.condition_at(rev);a jsonb;prior uuid;kind_value text:=v->>'kind';prior_tick bigint;ft bigint;gain numeric;threshold numeric;total numeric;
- treatment rpg.records%ROWTYPE;activation tycoon.reward_activation%ROWTYPE;d tycoon.reward_delivery%ROWTYPE;cf tycoon.conflict_receipt%ROWTYPE;ar uuid;
+ treatment rpg.records%ROWTYPE;activation tycoon.reward_activation%ROWTYPE;d tycoon.reward_delivery%ROWTYPE;cf tycoon.conflict_receipt%ROWTYPE;ar uuid;risk_result jsonb;
 BEGIN
  PERFORM rpg.keys(v,ARRAY['principal','kind','prior_id','label','symptom','ordinary','from_tick','treatment_id','activation_fact','conflict_id','consent','basis'],ARRAY['principal','kind','prior_id','label','symptom','ordinary','from_tick','treatment_id','activation_fact','conflict_id','consent','basis']);
  PERFORM rpg.nonempty(v->>'basis');PERFORM rpg.require(v->>'principal'=p::text,'actual principal condition required');
@@ -36,7 +36,7 @@ BEGIN
  PERFORM rpg.require(prior IS NOT DISTINCT FROM nullif(v->>'prior_id','')::uuid,'condition history mismatch');
  SELECT coalesce((SELECT (o.receipt->>'tick')::bigint FROM rpg.operations o WHERE o.committed_revision<rev AND o.status='committed' ORDER BY o.committed_revision DESC LIMIT 1),0) INTO prior_tick;
  ft:=rpg.uint(v->'from_tick');PERFORM rpg.require(ft>=prior_tick AND ft<=t,'actual authorized condition interval required');
- PERFORM rpg.require((kind_value='rest' OR ft=t) AND (kind_value='rest' OR v->>'treatment_id'='') AND (kind_value='remedy' OR v->>'activation_fact'='') AND (kind_value='conflict' OR v->>'conflict_id'=''),'unrelated condition inputs');
+ PERFORM rpg.require((kind_value='rest' OR ft=t) AND (kind_value='rest' OR v->>'treatment_id'='') AND (kind_value='remedy' OR v->>'activation_fact'='') AND (kind_value IN('conflict','risk') OR v->>'conflict_id'=''),'unrelated condition inputs');
  IF kind_value='assess' THEN
   PERFORM rpg.require(b->>'label'='unassessed','assessment cannot reset established condition');
   a:=tycoon.condition_new(v->>'label',v->>'symptom',(v->>'ordinary')::boolean);
@@ -60,6 +60,10 @@ BEGIN
   SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=activation.delivery_id AND principal=p;
   PERFORM rpg.require(d.entry_id IN('R5-1-A','R5-1-B') AND (d.entry_id='R5-1-B' OR b->>'symptom' IN('ordinary fatigue','ordinary illness')),'exact compatible healing scope required');
   ar:=activation.id;a:=tycoon.condition_new('healthy','',false);
+ ELSIF kind_value='risk' THEN
+  SELECT jsonb_build_object('before',ba.condition_before,'after',ba.condition_after,'failure',ba.assessment_snapshot->'failure_condition') INTO STRICT risk_result FROM tycoon.breakthrough_attempt ba WHERE ba.source_id=(v->>'conflict_id')::uuid AND ba.operation_id=op AND ba.revision=rev AND ba.tick=t AND ba.principal=p;
+  PERFORM rpg.require(v->'consent'='true'::jsonb AND b=risk_result->'before' AND v->>'label'=risk_result#>>'{failure,label}' AND v->>'symptom'=risk_result#>>'{failure,symptom}' AND v->'ordinary'=risk_result#>'{failure,ordinary}','actual precommitted risk condition consequence required');
+  a:=risk_result->'after';
  ELSIF kind_value='conflict' THEN
   SELECT * INTO STRICT cf FROM tycoon.conflict_receipt WHERE id=(v->>'conflict_id')::uuid AND operation_id=op AND revision=rev AND tick=t;
   PERFORM rpg.require(cf.principal=p AND cf.outcome->>'label'=v->>'label' AND cf.outcome->>'symptom'=v->>'symptom' AND cf.outcome->'ordinary'=v->'ordinary' AND tycoon.condition_rank(v->>'label')>tycoon.condition_rank(b->>'label'),'actual conflict injury consequence required');
