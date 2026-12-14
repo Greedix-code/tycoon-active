@@ -156,7 +156,8 @@ BEGIN
     IF right(entry,2)='-B' THEN PERFORM pg_temp.checked(pg_temp.time_req(pg_temp.activation_effects(gen_random_uuid(),did,entry,true,'',t),ARRAY['event.emit','tycoon.activate'],t));END IF;
     PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.method_comprehension WHERE delivery_id=did AND principal=p AND method_id=rid AND catalog_effect=tycoon.catalog_entry(entry)->>'effect') AND EXISTS(SELECT 1 FROM tycoon.cultivation_method WHERE id=rid AND principal=p),'upper method actual comprehension and practice registry');
     b:=tycoon.cultivation_at((SELECT revision+1 FROM rpg.installation),t);
-    q:=pg_temp.time_req(pg_temp.cult_effects(gen_random_uuid(),p,'practice',rid,t,t+1,1,'{"density":"1"}'),cs,t+1);
+    PERFORM pg_temp.checked(pg_temp.time_req(pg_temp.cult_effects(gen_random_uuid(),p,'switch',rid,t,t,0,'{"consent":true}'),cs,t));
+    q:=pg_temp.time_req(pg_temp.cult_effects(gen_random_uuid(),p,'practice',rid,t,t+1,1,'{"density":"1","mode":"active"}'),cs,t+1);
     PERFORM pg_temp.checked(q);a:=tycoon.cultivation_at((SELECT revision+1 FROM rpg.installation),t+1);
     PERFORM rpg.require(a->>'method_id'=rid::text AND (a->>'work_n')::numeric+((a->>'stage')::numeric-(b->>'stage')::numeric)*tycoon.stage_work_n((b->>'realm')::integer)>(b->>'work_n')::numeric,'upper method actual numerical practice');
     methods:=methods+1;
