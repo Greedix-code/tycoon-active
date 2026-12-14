@@ -1305,7 +1305,8 @@
           "CHA": "92",
           "LUCK": "100"
         },
-        "adapter_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_ADAPTERS"
+        "adapter_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_ADAPTERS",
+        "genesis_required": true
       }
     }
   },

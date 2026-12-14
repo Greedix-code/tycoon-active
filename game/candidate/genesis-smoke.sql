@@ -2,7 +2,7 @@
 DO $$
 DECLARE inst uuid:=gen_random_uuid();p uuid:=gen_random_uuid();assistant uuid:=gen_random_uuid();issuer uuid:=gen_random_uuid();personal uuid:=gen_random_uuid();mint uuid:=gen_random_uuid();
  profile uuid:=gen_random_uuid();assistant_profile uuid:=gen_random_uuid();intro uuid:=gen_random_uuid();recall uuid:=gen_random_uuid();skill uuid:=gen_random_uuid();cash_fact uuid:=gen_random_uuid();gen_fact uuid:=gen_random_uuid();
- m jsonb;q jsonb;receipt jsonb;effects jsonb;scopes text[];v jsonb;f rpg.installation%ROWTYPE;report jsonb;checks integer:=0;n integer;
+ m jsonb;q jsonb;receipt jsonb;effects jsonb;scopes text[];cap_fact uuid:=gen_random_uuid();cap_result uuid:=gen_random_uuid();cap_effects jsonb;cap_scopes text[]:=ARRAY['record.create','event.emit','tycoon.use_capability'];v jsonb;f rpg.installation%ROWTYPE;report jsonb;checks integer:=0;n integer;
 BEGIN
  m:=(SELECT doc FROM candidate_manifest);
  m:=jsonb_set(jsonb_set(jsonb_set(m,'{modules,tycoon,config,anchor}',to_jsonb('2146-05-09T16:40:00'::text)),'{modules,tycoon,config,base_attributes}','{"STR":"91","AGI":"96","CON":"89","INT":"111","COM":"105","PER":"101","SPI":"108","CHA":"92","LUCK":"100"}'),'{modules,tycoon,config,genesis_required}','true');
@@ -36,6 +36,11 @@ BEGIN
   report:=tycoon.read_opening(f.id,f.revision,f.context_epoch,f.config_digest);
   PERFORM rpg.require(report->>'status'='initialized' AND report->>'undelivered_awakening_draws'='9' AND report#>>'{assistant,display_name}'='synthetic assistant' AND report#>>'{assistant,contact_route}'='synthetic verified contact' AND position(assistant::text in report::text)=0 AND position('loyal' in report::text)=0,'actual assistant contact, no private belief or inferred authority disclosure');checks:=checks+1;
   PERFORM pg_temp.reject(pg_temp.req(jsonb_build_array(pg_temp.e('tycoon.finish_genesis',jsonb_build_object('fact_id',gen_fact))),scopes));checks:=checks+1;
+  -- Actual stage-one appraisal of existing recall, and locked higher capability rejection.
+  cap_effects:=jsonb_build_array(pg_temp.record(cap_result,'tycoon.knowledge',p,jsonb_build_object('subject_id',p,'claim','synthetic bounded appraisal of existing information','source','system.capability:'||cap_fact::text,'confidence','limited','disclosed_tick','0')),pg_temp.e('event.emit',jsonb_build_object('id',cap_fact,'type','tycoon.capability_fact','visibility','private','data',jsonb_build_object('principal',p,'kind','appraisal','inputs',jsonb_build_array(recall),'workspace_id','','output_id',cap_result,'consent',true,'safe',true,'basis','synthetic actual local evidence'))),pg_temp.e('tycoon.use_capability',jsonb_build_object('fact_id',cap_fact)));
+  PERFORM pg_temp.reject(pg_temp.req(jsonb_set(cap_effects,'{1,args,data,kind}','"remote_analysis"'),cap_scopes));checks:=checks+1;
+  PERFORM pg_temp.checked(pg_temp.req(cap_effects,cap_scopes));
+  PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.capability_use WHERE id=cap_fact AND output_id=cap_result AND stage=1 AND kind='appraisal') AND (SELECT tick FROM rpg.installation)=0,'actual stage-one appraisal, no inferred evolution or time passage');checks:=checks+1;
   RAISE NOTICE 'candidate strict genesis checks=% passed; nine genuine opening draws and guaranteed introduction; report bytes=%',checks,octet_length(report::text);
   RAISE EXCEPTION 'synthetic genesis fixture rollback' USING ERRCODE='PZ019';
  EXCEPTION WHEN SQLSTATE 'PZ019' THEN NULL;

@@ -1,6 +1,8 @@
 -- Synthetic test only. No actual campaign identities or fictional state.
 CREATE TEMP TABLE candidate_manifest(doc jsonb);
 INSERT INTO candidate_manifest VALUES(jsonb_set(jsonb_set(jsonb_set(jsonb_set(:'manifest'::jsonb,'{modules,tycoon,config,pool_digest}',to_jsonb((SELECT rpg.digest(doc) FROM tycoon.catalog))),'{modules,tycoon,config,adapter_digest}',to_jsonb((SELECT rpg.digest(doc) FROM tycoon.adapter_catalog))),'{modules,tycoon,config,anchor}',to_jsonb('2000-01-10T20:00:00'::text)),'{modules,tycoon,config,base_attributes}','{"STR":"100","AGI":"100","CON":"100","INT":"100","COM":"100","PER":"100","SPI":"100","CHA":"100","LUCK":"100"}'::jsonb));
+-- Legacy independent component fixture explicitly opts out of strict integrated genesis.
+UPDATE candidate_manifest SET doc=jsonb_set(doc,'{modules,tycoon,config,genesis_required}','false');
 CREATE FUNCTION pg_temp.e(action text,args jsonb) RETURNS jsonb LANGUAGE sql AS $$
  SELECT jsonb_build_object('action',action,'tick','0','args',args)
 $$;
