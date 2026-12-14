@@ -1803,7 +1803,7 @@
     "tycoon": {
       "version": "0.2.0-candidate",
       "config": {
-        "mode": "candidate-testing-only",
+        "mode": "production",
         "anchor": "2146-05-09T16:40:00",
         "pool_digest": "092e037355f4d1bcf6bac33b5c8648e3c75c848d52d9ec565dd89a03040dae22",
         "base_attributes": {
@@ -1838,7 +1838,7 @@
     "tycoon.breakthrough_risk"
   ],
   "context_profile": {
-    "mode": "candidate-testing-only",
+    "mode": "production",
     "gm_policy": "gm/README.md",
     "retrieval": "gm/retrieval.md",
     "engine_release": "071e4f826a5403a103c2c96e848f5008daad3c97"
