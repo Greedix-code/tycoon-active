@@ -143,3 +143,26 @@ END $$;
 INSERT INTO rpg.handlers VALUES ('tycoon.change_control','tycoon','tycoon.change_control(jsonb,jsonb)'),('tycoon.recognize_currency','tycoon','tycoon.recognize_currency(jsonb,jsonb)'),('tycoon.fx','tycoon','tycoon.fx(jsonb,jsonb)'),('tycoon.opening_cash','tycoon','tycoon.opening_cash(jsonb,jsonb)');
 REVOKE ALL ON ALL TABLES IN SCHEMA tycoon FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tycoon FROM PUBLIC;
+
+-- Compact trusted player-facing liquid report. No conversions, estimates, account IDs or private counterparty details.
+CREATE FUNCTION tycoon.read_liquid(i uuid,rev bigint,epoch bigint,cfg text) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE f rpg.installation%ROWTYPE;p uuid;totals jsonb;
+BEGIN
+ f:=tycoon.read_context(i,rev,epoch,cfg);SELECT principal INTO STRICT p FROM tycoon.authority;
+ WITH group_accounts AS (
+  SELECT a.id,a.owner_id,a.denomination,tycoon.balance(a.id) AS cash,tycoon.reserved_balance(a.id) AS reserved
+  FROM rpg_ledger.accounts a WHERE a.nonnegative AND tycoon.control_at(a.owner_id,p,rev)
+ ), amount AS (
+  SELECT denomination,coalesce(sum(cash) FILTER(WHERE owner_id=p),0) AS personal_cash,
+   coalesce(sum(cash) FILTER(WHERE owner_id<>p),0) AS controlled_cash,coalesce(sum(reserved),0) AS reserved,
+   coalesce(sum(reserved) FILTER(WHERE owner_id=p),0) AS personal_reserved,
+   coalesce(sum(reserved) FILTER(WHERE owner_id<>p),0) AS controlled_reserved
+  FROM group_accounts GROUP BY denomination
+ )
+ SELECT coalesce(jsonb_object_agg(a.denomination,jsonb_build_object('personal_cash',a.personal_cash::text,'corporate_cash',a.controlled_cash::text,
+  'group_cash',(a.personal_cash+a.controlled_cash)::text,'personal_available',(a.personal_cash-a.personal_reserved)::text,
+  'corporate_available',(a.controlled_cash-a.controlled_reserved)::text,'group_reserved',a.reserved::text,
+  'rebate_obligation',tycoon.debt(a.denomination)::text)),'{}') INTO totals FROM amount a;
+ RETURN jsonb_build_object('revision',f.revision::text,'tick',f.tick::text,'basis','liquid-only; separate denominations; corporate cash not personal net worth','currencies',totals);
+END $$;
+REVOKE ALL ON FUNCTION tycoon.read_liquid(uuid,bigint,bigint,text) FROM PUBLIC;
