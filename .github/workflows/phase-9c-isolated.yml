@@ -1,0 +1,19 @@
+name: Phase 9C isolated candidate
+on:
+  push:
+    branches: ['validation/phase-9c']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Disposable PostgreSQL candidate smoke
+        env:
+          PGBIN: /usr/lib/postgresql/16/bin
+        run: bash game/candidate/run-smoke.sh game/validation/pinned-engine
