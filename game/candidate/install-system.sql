@@ -194,7 +194,7 @@ BEGIN
  PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.entitlement e WHERE e.id=tycoon.id_for(check_credit.source_id,'entitlement:'||check_credit.source_kind||':'||check_credit.ordinal) AND e.operation_id=op AND e.principal=p AND e.source_kind=check_credit.source_kind AND e.source_id=check_credit.source_id AND e.ordinal=check_credit.ordinal AND e.class=cls AND e.tick=t),'issued credit mismatch');
 END $$;
 CREATE FUNCTION tycoon.system_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE op uuid:=(args->>'request_id')::uuid; orig tycoon.origin%ROWTYPE; req jsonb; prior bigint; target bigint; current_revision bigint; n bigint; delta bigint; g tycoon.reward_grant%ROWTYPE; credit tycoon.entitlement%ROWTYPE; d tycoon.day_receipt%ROWTYPE; p jsonb; a rpg.draws%ROWTYPE; b rpg.draws%ROWTYPE; c rpg.draws%ROWTYPE; w bigint[]; elig jsonb; chosen jsonb; bound bigint; l numeric; gap integer; m boolean; kind integer; quality boolean; f text; ai integer; expected_credits integer:=0; expected_offers integer:=0; found_origin boolean; count_days bigint; count_activations bigint; count_grants bigint; old_day bigint; new_day bigint; old_date date; new_date date; pending_before boolean; pending_after boolean; month_before boolean; closing_date date;
+DECLARE op uuid:=(args->>'request_id')::uuid; orig tycoon.origin%ROWTYPE; req jsonb; prior bigint; target bigint; current_revision bigint; n bigint; delta bigint; g tycoon.reward_grant%ROWTYPE; credit tycoon.entitlement%ROWTYPE; d tycoon.day_receipt%ROWTYPE; p jsonb; a rpg.draws%ROWTYPE; b rpg.draws%ROWTYPE; c rpg.draws%ROWTYPE; w bigint[]; elig jsonb; chosen jsonb; bound bigint; l numeric; gap integer; m boolean; expected_kind integer; quality boolean; f text; ai integer; expected_credits integer:=0; expected_offers integer:=0; found_origin boolean; count_days bigint; count_activations bigint; count_grants bigint; old_day bigint; new_day bigint; old_date date; new_date date; pending_before boolean; pending_after boolean; month_before boolean; closing_date date;
 BEGIN
  SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
  SELECT tick,revision INTO STRICT prior,current_revision FROM rpg.installation;
@@ -237,20 +237,20 @@ BEGIN
   PERFORM rpg.require(m=d.mission_issued AND d.days_since_issue=CASE WHEN m THEN 0 ELSE gap END,'mission cadence mismatch');
   PERFORM tycoon.check_credit(op,orig.principal,'daily',d.id,1,'standard',d.tick); expected_credits:=expected_credits+1;
   IF m THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers z WHERE z.day_id=d.id AND z.kind='mission' AND z.operation_id=op),'missing mission offer'); expected_offers:=expected_offers+1; END IF;
-  a:=tycoon.read_draw(op,d.id,'tycoon.system_event',1000000000,d.event_draw); kind:=NULL; quality:=false; f:=NULL; ai:=NULL;
+  a:=tycoon.read_draw(op,d.id,'tycoon.system_event',1000000000,d.event_draw); expected_kind:=NULL; quality:=false; f:=NULL; ai:=NULL;
   IF a.result<tycoon.binary(10,100,l) THEN
-   b:=tycoon.read_draw(op,d.id,'tycoon.event_kind',100,d.kind_draw); kind:=tycoon.pick(ARRAY[30,25,20,15,10]::bigint[],b.result)+1;
+   b:=tycoon.read_draw(op,d.id,'tycoon.event_kind',100,d.kind_draw); expected_kind:=tycoon.pick(ARRAY[30,25,20,15,10]::bigint[],b.result)+1;
    c:=tycoon.read_draw(op,d.id,'tycoon.event_quality',1000000000,d.quality_draw); quality:=c.result<tycoon.binary(10,100,l);
-   IF kind=1 OR kind=2 THEN PERFORM tycoon.check_credit(op,orig.principal,'event',d.id,1,CASE WHEN kind=1 THEN 'standard' ELSE 'premium' END,d.tick); expected_credits:=expected_credits+1; END IF;
-   IF kind=2 THEN
+   IF expected_kind=1 OR expected_kind=2 THEN PERFORM tycoon.check_credit(op,orig.principal,'event',d.id,1,CASE WHEN expected_kind=1 THEN 'standard' ELSE 'premium' END,d.tick); expected_credits:=expected_credits+1; END IF;
+   IF expected_kind=2 THEN
     a:=tycoon.read_draw(op,d.id,'tycoon.fortune_variant',1000000000,d.fortune_draw); f:=tycoon.fortune_variant(l,a.result);
     IF f='temporary' THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers z WHERE z.day_id=d.id AND z.kind='temporary_fortune' AND z.operation_id=op),'missing temporary fortune'); expected_offers:=expected_offers+1; END IF;
    END IF;
-   IF kind=4 THEN a:=tycoon.read_draw(op,d.id,'tycoon.event_attribute',8,d.attribute_draw); ai:=a.result::integer; END IF;
-   IF kind IN (3,4,5) THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers z WHERE z.day_id=d.id AND z.kind=CASE kind WHEN 3 THEN 'discovery' WHEN 4 THEN 'resonance' ELSE 'service' END AND z.operation_id=op),'missing event entitlement'); expected_offers:=expected_offers+1; END IF;
+   IF expected_kind=4 THEN a:=tycoon.read_draw(op,d.id,'tycoon.event_attribute',8,d.attribute_draw); ai:=a.result::integer; END IF;
+   IF expected_kind IN (3,4,5) THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers z WHERE z.day_id=d.id AND z.kind=CASE expected_kind WHEN 3 THEN 'discovery' WHEN 4 THEN 'resonance' ELSE 'service' END AND z.operation_id=op),'missing event entitlement'); expected_offers:=expected_offers+1; END IF;
    IF quality THEN PERFORM tycoon.check_credit(op,orig.principal,'event_quality',d.id,1,'premium',d.tick); expected_credits:=expected_credits+1; END IF;
   END IF;
-  PERFORM rpg.require(d.event_kind IS NOT DISTINCT FROM kind AND d.enhanced=quality AND d.fortune IS NOT DISTINCT FROM f AND d.attribute_index IS NOT DISTINCT FROM ai AND (d.fortune_draw IS NOT NULL)=(kind IS NOT DISTINCT FROM 2) AND (d.attribute_draw IS NOT NULL)=(kind IS NOT DISTINCT FROM 4),'System event mapping mismatch');
+  PERFORM rpg.require(d.event_kind IS NOT DISTINCT FROM expected_kind AND d.enhanced=quality AND d.fortune IS NOT DISTINCT FROM f AND d.attribute_index IS NOT DISTINCT FROM ai AND (d.fortune_draw IS NOT NULL)=(expected_kind IS NOT DISTINCT FROM 2) AND (d.attribute_draw IS NOT NULL)=(expected_kind IS NOT DISTINCT FROM 4),'System event mapping mismatch');
  END LOOP;
  FOR g IN SELECT * FROM tycoon.reward_grant WHERE operation_id=op LOOP
   SELECT * INTO STRICT credit FROM tycoon.entitlement WHERE id=g.credit_id;
