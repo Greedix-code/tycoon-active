@@ -159,7 +159,7 @@ BEGIN
     auth:=jsonb_build_object('kind','cancellation','mandate',tr.mandate);
    END IF;
   END IF;
-  PERFORM rpg.require(wo.revision=rev AND wo.authority=auth AND wo.result=expected AND tr.resolution=expected AND tr.status=expected->>'status','actual world task resolution mismatch');
+  PERFORM rpg.require(wo.revision=rev AND wo.authority=auth AND wo.result=expected AND tr.resolution=CASE WHEN wo.kind='autonomous' THEN jsonb_build_object('kind','module','module','tycoon','action','tycoon.world_execute','result',expected) ELSE expected END AND tr.status=expected->>'status','actual world task resolution mismatch');
  END LOOP;
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.tasks rt WHERE rt.type IN ('tycoon.world_milestone','tycoon.objective_milestone') AND rt.revision=rev AND
  NOT EXISTS(SELECT 1 FROM tycoon.world_plan pp WHERE pp.task_id=rt.id AND pp.operation_id=op AND rt.status='scheduled') AND
