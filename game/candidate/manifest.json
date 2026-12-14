@@ -1138,7 +1138,8 @@
         "basis"
       ],
       "player_fields": [],
-      "allow_extra": false
+      "allow_extra": false,
+      "scope": "entity"
     }
   ],
   "modules": {
