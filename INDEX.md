@@ -15,6 +15,7 @@ Resolve main to an exact commit before reading. Design only; no live installatio
 | Cultivation design review | design/cultivation.md |
 | Living World and Narrative design review | design/living-world.md |
 | Economy and commerce design review | design/economy.md |
+| Combat and remaining gameplay design review | design/gameplay.md |
 | GM operating policy | gm/README.md |
 | Retrieval and continuity policy (F-063) | gm/retrieval.md |
 | Project bootstrap replacement | gm/project-instructions.md |
