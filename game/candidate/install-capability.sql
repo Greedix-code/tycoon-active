@@ -50,7 +50,7 @@ BEGIN
   snap:=snap||jsonb_build_array(to_jsonb(w));
  ELSE PERFORM rpg.require(workspace_ref IS NULL,'unrelated workspace cannot authorize capability');END IF;
  out_type:=CASE kind_value WHEN 'workspace_create' THEN 'tycoon.research_workspace' WHEN 'anchor_map' THEN 'tycoon.anchor_map' ELSE 'tycoon.knowledge' END;
- SELECT * INTO STRICT out_r FROM rpg.records WHERE id=(v->>'output_id')::uuid AND type=out_type AND entity_id=p AND NOT archived AND revision=rev;
+ SELECT * INTO STRICT out_r FROM rpg.records WHERE id=(v->>'output_id')::uuid AND type=out_type AND entity_id=p AND NOT archived AND visibility='private' AND revision=rev;
  PERFORM rpg.require(NOT(out_r.id=ANY(input_refs)) AND out_r.id IS DISTINCT FROM workspace_ref,'result must be distinct actual output');
  source_value:='system.capability:'||fact_ref::text;
  IF out_type='tycoon.knowledge' THEN

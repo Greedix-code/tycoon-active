@@ -1153,7 +1153,8 @@
         "introduction_id": "string",
         "recall_id": "string",
         "skill_id": "string",
-        "basis": "string"
+        "basis": "string",
+        "context_id": "string"
       },
       "required": [
         "principal",
@@ -1163,7 +1164,8 @@
         "introduction_id",
         "recall_id",
         "skill_id",
-        "basis"
+        "basis",
+        "context_id"
       ],
       "player_fields": [],
       "allow_extra": false
@@ -1269,6 +1271,46 @@
         "compatibility",
         "limitations",
         "travel_authorized"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "entity",
+      "name": "tycoon.place",
+      "schema_version": 1,
+      "fields": {},
+      "required": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.opening_context",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "employer_id": "string",
+        "workplace_id": "string",
+        "residence_id": "string",
+        "occupation": "string",
+        "employment": "string",
+        "residence_type": "string",
+        "rent_status": "string",
+        "resignation_inferred": "boolean",
+        "confrontation_inferred": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "employer_id",
+        "workplace_id",
+        "residence_id",
+        "occupation",
+        "employment",
+        "residence_type",
+        "rent_status",
+        "resignation_inferred",
+        "confrontation_inferred",
+        "basis"
       ],
       "player_fields": [],
       "allow_extra": false
