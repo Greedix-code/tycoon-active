@@ -96,7 +96,7 @@ BEGIN
  RETURN activation;
 END $$;
 CREATE FUNCTION tycoon.deliver(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE f rpg.events%ROWTYPE; g tycoon.reward_grant%ROWTYPE; r rpg.records%ROWTYPE; v jsonb; a jsonb; ordinal_value integer; id uuid; skill_ref uuid; op uuid:=(ctx->>'request_id')::uuid; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); ad text;
+DECLARE f rpg.events%ROWTYPE; g tycoon.reward_grant%ROWTYPE; r rpg.records%ROWTYPE; v jsonb; a jsonb; ordinal_value integer; delivery_ref uuid; skill_ref uuid; op uuid:=(ctx->>'request_id')::uuid; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); ad text;
 BEGIN
  PERFORM tycoon.guard(ctx,'tycoon.deliver'); PERFORM rpg.keys(d,ARRAY['fact_id'],ARRAY['fact_id']);
  SELECT * INTO STRICT f FROM rpg.events WHERE id=(d->>'fact_id')::uuid AND type='tycoon.delivery_fact' AND visibility='private'; v:=f.data;
@@ -116,10 +116,10 @@ BEGIN
  IF a->>'adapter'='mastery_entitlement' AND right(g.entry_id,2)='-A' THEN
   PERFORM rpg.require(skill_ref IS NOT NULL,'direct mastery requires actual skill scope');
  ELSE PERFORM rpg.require(skill_ref IS NULL,'unexpected delivery mastery scope'); END IF;
- id:=tycoon.id_for(g.credit_id,'delivery:'||ordinal_value);
- INSERT INTO tycoon.reward_delivery VALUES(id,g.credit_id,ordinal_value,g.principal,g.entry_id,ad,f.id,r.id,to_jsonb(r),op,rev,tick_value);
- IF skill_ref IS NOT NULL THEN PERFORM tycoon.apply_adapter(ctx,id,f.id,'direct_mastery',skill_ref); END IF;
- RETURN jsonb_build_object('delivery_id',id,'credit_id',g.credit_id,'ordinal',ordinal_value,'status','delivered');
+ delivery_ref:=tycoon.id_for(g.credit_id,'delivery:'||ordinal_value);
+ INSERT INTO tycoon.reward_delivery VALUES(delivery_ref,g.credit_id,ordinal_value,g.principal,g.entry_id,ad,f.id,r.id,to_jsonb(r),op,rev,tick_value);
+ IF skill_ref IS NOT NULL THEN PERFORM tycoon.apply_adapter(ctx,delivery_ref,f.id,'direct_mastery',skill_ref); END IF;
+ RETURN jsonb_build_object('delivery_id',delivery_ref,'credit_id',g.credit_id,'ordinal',ordinal_value,'status','delivered');
 END $$;
 CREATE FUNCTION tycoon.activate(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE f rpg.events%ROWTYPE; r tycoon.reward_delivery%ROWTYPE; a uuid; v jsonb; skill_ref uuid;
