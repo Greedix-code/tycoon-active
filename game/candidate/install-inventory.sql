@@ -1,7 +1,7 @@
 -- Candidate physical inventory: append-only custody of actual individually identified portable assets.
 CREATE TABLE tycoon.inventory_step(
  id uuid PRIMARY KEY REFERENCES rpg.events(id),asset_id uuid NOT NULL REFERENCES rpg.entities(id),principal uuid NOT NULL REFERENCES rpg.entities(id),
- prior_id uuid UNIQUE REFERENCES tycoon.inventory_step(id),kind text NOT NULL CHECK(kind IN('store','withdraw','project')),
+ prior_id uuid UNIQUE REFERENCES tycoon.inventory_step(id),kind text NOT NULL CHECK(kind IN('store','withdraw','project','anchor_project')),
  operation_id uuid NOT NULL REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
  title_id uuid NOT NULL REFERENCES tycoon.title_step(id),profile_id uuid NOT NULL REFERENCES rpg.records(id),
  destination uuid REFERENCES rpg.entities(id),stage integer NOT NULL CHECK(stage>=1),frozen_condition jsonb NOT NULL,evidence jsonb NOT NULL,
@@ -18,9 +18,9 @@ CREATE FUNCTION tycoon.inventory_stored(a uuid,rev bigint) RETURNS boolean LANGU
 $$;
 CREATE FUNCTION tycoon.inventory_terms(v jsonb,p uuid,rev bigint,t bigint) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE a uuid;old tycoon.inventory_step%ROWTYPE;title_row tycoon.title_step%ROWTYPE;r rpg.records%ROWTYPE;k rpg.records%ROWTYPE;
- kind_value text:=v->>'kind';stage_value integer:=tycoon.capability_stage(rev);dest uuid;condition_value jsonb;
+ kind_value text:=v->>'kind';stage_value integer:=tycoon.capability_stage(rev);dest uuid;condition_value jsonb;maprow rpg.records%ROWTYPE;
 BEGIN
- PERFORM rpg.keys(v,ARRAY['principal','asset_id','prior_id','kind','profile_id','destination','knowledge_id','consent','safe','accessible','within_reach','within_perception','basis'],ARRAY['principal','asset_id','prior_id','kind','profile_id','destination','knowledge_id','consent','safe','accessible','within_reach','within_perception','basis']);
+ PERFORM rpg.keys(v,ARRAY['principal','asset_id','prior_id','kind','profile_id','destination','knowledge_id','consent','safe','accessible','within_reach','within_perception','basis','map_id','frontier_fact'],ARRAY['principal','asset_id','prior_id','kind','profile_id','destination','knowledge_id','consent','safe','accessible','within_reach','within_perception','basis']);
  PERFORM rpg.nonempty(v->>'basis');a:=(v->>'asset_id')::uuid;
  PERFORM rpg.require(v->>'principal'=p::text AND v->'consent'='true'::jsonb AND v->'safe'='true'::jsonb AND v->'accessible'='true'::jsonb AND EXISTS(SELECT 1 FROM rpg.entities e WHERE e.id=a AND e.type='tycoon.asset' AND NOT archived),'actual safe voluntary physical custody required');
  old:=tycoon.inventory_at(a,rev-1);title_row:=tycoon.title_at(a,rev-1);
@@ -28,16 +28,20 @@ BEGIN
  r:=tycoon.private_record((v->>'profile_id')::uuid,'tycoon.portable_item');
  PERFORM rpg.require(r.entity_id=a AND r.data->'nonliving'='true'::jsonb AND r.data->'portable'='true'::jsonb AND r.data->'compatible'='true'::jsonb,'actual compatible nonliving portable item required, not an ownership record or domain');
  PERFORM rpg.nonempty(r.data->>'name');PERFORM rpg.nonempty(r.data->>'category');PERFORM rpg.nonempty(r.data->>'condition');PERFORM rpg.nonempty(r.data->>'basis');
+ PERFORM rpg.require(kind_value='anchor_project' OR (NOT(v?'map_id') AND NOT(v?'frontier_fact')),'unrelated frontier fields');
  IF kind_value='store' THEN
   PERFORM rpg.require((old.id IS NULL OR old.kind<>'store') AND v->>'destination'='' AND v->>'knowledge_id'='' AND v->'within_reach'='true'::jsonb,'item must actually be present for storage, not already stored');
   -- At entry the exact physical condition is frozen; no elapsed-time deterioration is applied.
   PERFORM rpg.require(r.revision=rev,'actual new current condition snapshot required for storage');
   condition_value:=to_jsonb(r);
- ELSIF kind_value IN('withdraw','project') THEN
+ ELSIF kind_value IN('withdraw','project','anchor_project') THEN
   PERFORM rpg.require(old.kind='store' AND old.profile_id=r.id AND old.frozen_condition=to_jsonb(r) AND old.title_id=title_row.id,'stored condition/title must remain unchanged');
   dest:=(v->>'destination')::uuid;k:=tycoon.private_record((v->>'knowledge_id')::uuid,'tycoon.knowledge');
-  PERFORM rpg.require(k.entity_id=p AND k.revision<rev AND k.data->>'subject_id'=dest::text AND rpg.uint(k.data->'disclosed_tick')<=t AND EXISTS(SELECT 1 FROM rpg.entities e WHERE e.id=dest AND e.type='tycoon.place' AND NOT archived),'actual known safe placement location required');
+  PERFORM rpg.require(k.entity_id=p AND k.revision<rev AND k.data->>'subject_id'=dest::text AND rpg.uint(k.data->'disclosed_tick')<=t AND EXISTS(SELECT 1 FROM rpg.entities e WHERE e.id=dest AND e.type=CASE WHEN kind_value='anchor_project' THEN 'tycoon.world_site' ELSE 'tycoon.place' END AND NOT archived),'actual known safe placement location required');
   IF kind_value='withdraw' THEN PERFORM rpg.require(v->'within_reach'='true'::jsonb,'ordinary retrieval requires safe direct placement');
+  ELSIF kind_value='anchor_project' THEN
+   SELECT * INTO STRICT maprow FROM rpg.records WHERE id=(v->>'map_id')::uuid AND entity_id=p AND type='tycoon.anchor_map' AND revision<rev AND NOT archived;
+   PERFORM rpg.require(stage_value>=10 AND r.data->'tool'='true'::jsonb AND v->>'frontier_fact'<>'' AND maprow.data->'anchors'?dest::text AND EXISTS(SELECT 1 FROM tycoon.capability_use u WHERE u.output_id=maprow.id AND u.kind='anchor_map' AND u.output_snapshot=to_jsonb(maprow)),'actual earned known-anchor instrument projection required');
   ELSE PERFORM rpg.require(stage_value>=5 AND v->'within_perception'='true'::jsonb AND r.data->'tool'='true'::jsonb,'earned projection of stored nonliving tool within perception required');END IF;
   condition_value:=old.frozen_condition;
  ELSE RAISE EXCEPTION 'unsupported inventory operation' USING ERRCODE='22023'; END IF;
