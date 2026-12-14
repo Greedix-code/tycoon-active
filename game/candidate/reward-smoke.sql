@@ -6,11 +6,11 @@ CREATE FUNCTION pg_temp.activation_effects(fact uuid,delivery uuid,entry text,co
  SELECT jsonb_build_array(pg_temp.at_effect('event.emit',jsonb_build_object('id',fact,'type','tycoon.activation_fact','visibility','private','data',jsonb_build_object('delivery_id',delivery,'entry_id',entry,'consent',consent,'skill_id',skill_ref,'basis','synthetic actual activation choice')),t),pg_temp.at_effect('tycoon.activate',jsonb_build_object('fact_id',fact),t))
 $$;
 -- Test only: use actual already-drawn entitlement, never substitute a selected draw.
-CREATE FUNCTION pg_temp.qualitative_effects(fact uuid,delivery uuid,entry text,recipient uuid,outcome uuid,t bigint,consent boolean DEFAULT true) RETURNS jsonb LANGUAGE sql AS $
+CREATE FUNCTION pg_temp.qualitative_effects(fact uuid,delivery uuid,entry text,recipient uuid,outcome uuid,t bigint,consent boolean DEFAULT true) RETURNS jsonb LANGUAGE sql AS $$
  SELECT jsonb_build_array(pg_temp.at_effect('record.create',jsonb_build_object('id',outcome,'type','tycoon.knowledge','entity_id',recipient,'schema_version',1,'visibility','private','data',jsonb_build_object('subject_id',recipient,'claim',(tycoon.catalog_entry(entry)->>'effect')||' | synthetic verified actual compatible outcome','source','system.reward:'||delivery::text,'confidence','verified','disclosed_tick',t::text)),t))||
  jsonb_set(jsonb_set(pg_temp.activation_effects(fact,delivery,entry,consent,'',t),'{0,args,data,recipient_id}',to_jsonb(recipient::text)), '{0,args,data,outcome_id}',to_jsonb(outcome::text))
-$;
-DO $
+$$;
+DO $$
 DECLARE p uuid:=(SELECT principal FROM tycoon.origin); t bigint:=(SELECT tick FROM rpg.installation); c record; grant_row tycoon.reward_grant%ROWTYPE; map jsonb; actual_id uuid; asset_id uuid; skill_ref uuid; delivery_fact uuid; activation_fact uuid; delivery_ref uuid; effects jsonb; q jsonb; receipt jsonb; count_delivered integer:=0; count_activated integer:=0; checks integer:=0; act_scopes text[]:=ARRAY['event.emit','tycoon.activate']; expected_effects integer; attr text; base_value numeric; projected numeric;
 BEGIN
  -- Genuine additional draws; neither seed nor result is controlled by tests.

@@ -68,16 +68,16 @@ CREATE OR REPLACE FUNCTION tycoon.prior_numerator(kind text,target text,rev bigi
 $$;
 -- Qualitative outcomes use a private, actual knowledge/capability record and the immutable activation fact.
 -- No separate NPC progression model or invented numerical benefits.
-CREATE FUNCTION tycoon.reward_recipient(d tycoon.reward_delivery,v jsonb) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+CREATE FUNCTION tycoon.reward_recipient(d tycoon.reward_delivery,v jsonb) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE recipient uuid:=coalesce(nullif(v->>'recipient_id','')::uuid,d.principal);
 BEGIN
  PERFORM rpg.require(recipient=d.principal OR (right(d.entry_id,2)='-B' AND tycoon.adapter_for(d.entry_id)->>'adapter' IN ('mastery_entitlement','method_entitlement')),'only transferable learner rewards may name another recipient');
  RETURN recipient;
-END $;
-CREATE FUNCTION tycoon.qualitative_material(entry text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $
+END $$;
+CREATE FUNCTION tycoon.qualitative_material(entry text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT entry IN('R5-5-A','R5-5-B','R5-6-A','R5-6-B','R5-8-A','R5-8-B','R5-9-A','R5-9-B')
-$;
-CREATE FUNCTION tycoon.reward_outcome(d tycoon.reward_delivery,f rpg.events) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+$$;
+CREATE FUNCTION tycoon.reward_outcome(d tycoon.reward_delivery,f rpg.events) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE recipient uuid:=tycoon.reward_recipient(d,f.data); outcome uuid:=nullif(f.data->>'outcome_id','')::uuid; r rpg.records%ROWTYPE; effect text:=tycoon.catalog_entry(d.entry_id)->>'effect';
 BEGIN
  IF NOT tycoon.qualitative_material(d.entry_id) AND recipient=d.principal THEN
@@ -87,7 +87,7 @@ BEGIN
  SELECT * INTO STRICT r FROM rpg.records WHERE id=outcome AND type='tycoon.knowledge' AND entity_id=recipient AND visibility='private' AND NOT archived AND revision=f.revision;
  PERFORM rpg.require(r.data->>'source'='system.reward:'||d.id::text AND r.data->>'subject_id'=recipient::text AND r.data->>'confidence'='verified' AND r.data->>'disclosed_tick'=f.tick::text AND left(r.data->>'claim',length(effect)+3)=effect||' | ' AND length(trim(substr(r.data->>'claim',length(effect)+4)))>0,'actual scoped catalog effect and grounded outcome required');
  RETURN outcome;
-END $;
+END $$;
 CREATE FUNCTION tycoon.apply_adapter(ctx jsonb,delivery uuid,fact uuid,mode_value text,skill_ref uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE d tycoon.reward_delivery%ROWTYPE; activation_fact rpg.events%ROWTYPE; recipient uuid; outcome uuid; a jsonb; effect jsonb; activation uuid; i integer:=0; portion_value integer; min_rank integer; threshold numeric; prior_n numeric; delta numeric; before_w numeric; after_w numeric; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); op uuid:=(ctx->>'request_id')::uuid;
 BEGIN
