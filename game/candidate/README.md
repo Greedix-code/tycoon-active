@@ -20,3 +20,5 @@ Phase 9K: install-comprehension.sql after install-inventory.sql; comprehension-s
 Phase 9L: install-frontier.sql after install-comprehension.sql; frontier-smoke.sql after comprehension smoke. Five frontier types including actual custody movement, earned compositional boundary, current derived monitor. 333 checks, run 49352688879. See design/phase-9l-evidence.md for limitations and evidence.
 
 Phase 9M: install-conflict.sql then install-condition.sql after install-frontier.sql; condition-smoke.sql after frontier smoke. Actual condition, recovery, ordinary healing and bounded conflict. 357 checks, run 49356564100. See design/phase-9m-evidence.md for scope and limits.
+
+Phase 9N: install-risk.sql after install-condition.sql; risk-smoke.sql after condition smoke. Actual premature breakthrough with disclosed readiness, dedicated draw and atomic consequence. 373 checks, run 49358411809. See design/phase-9n-evidence.md for scope and limits.

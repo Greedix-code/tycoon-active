@@ -1578,6 +1578,40 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.risk_assessment",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "state_digest": "string",
+        "condition_digest": "string",
+        "method_id": "string",
+        "realm": "string",
+        "disclosed_tick": "string",
+        "insight": "string",
+        "stability": "string",
+        "scope": "string",
+        "deficiency": "string",
+        "failure_symptom": "string",
+        "basis": "string"
+      },
+      "required": [
+        "state_digest",
+        "condition_digest",
+        "method_id",
+        "realm",
+        "disclosed_tick",
+        "insight",
+        "stability",
+        "scope",
+        "deficiency",
+        "failure_symptom",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
@@ -1628,7 +1662,8 @@
     "tycoon.event_attribute",
     "tycoon.world_fortune",
     "tycoon.conflict",
-    "tycoon.fortune_variant"
+    "tycoon.fortune_variant",
+    "tycoon.breakthrough_risk"
   ],
   "context_profile": {
     "mode": "candidate-testing-only",

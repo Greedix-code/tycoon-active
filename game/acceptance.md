@@ -20,3 +20,5 @@ Phase 9K evidence: design/phase-9k-evidence.md. Direct/voluntary self method com
 Phase 9L evidence: design/phase-9l-evidence.md. Five frontier kinds, actual physical projection, second-frontier composition, safe derived monitoring verified. Qualitative outcome attestations, condition/threat monitoring, material consumers and remaining progression/accounting acceptance open.
 
 Phase 9M evidence: design/phase-9m-evidence.md. Actual condition recovery, ordinary healing portions and precommitted decisive/uncertain conflict verified. Premature risk, high-law healing, wider condition constraints and complete scenario acceptance open.
+
+Phase 9N evidence: design/phase-9n-evidence.md. Disclosed conventional premature breakthrough with genuine risk draw, explicit authority, atomic condition/cultivation consequences and recovery verified. Partial-preparation/high-law risk and remaining reward/accounting acceptance open.
