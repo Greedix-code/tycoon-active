@@ -197,6 +197,7 @@ BEGIN
  calc:=tycoon.cultivation_calculate(v,rev,t);
  INSERT INTO tycoon.cultivation_step VALUES(f.id,op,rev,(v->>'principal')::uuid,v->>'kind',(v->>'method_id')::uuid,
  rpg.uint(v->'from_tick'),t,(calc->>'compatibility_id')::uuid,(calc->>'preparation_id')::uuid,(calc->>'activation_id')::uuid,v,calc->'before',calc->'after');
+ PERFORM tycoon.realm_achievement(ctx,f.id);
  RETURN jsonb_build_object('status','recorded','source_id',f.id,'realm',calc#>'{after,realm}','stage',calc#>'{after,stage}');
 END $$;
 CREATE FUNCTION tycoon.cultivation_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
@@ -235,11 +236,11 @@ BEGIN
  RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick)*tycoon.cultivation_factor((c->>'realm')::integer,(c->>'stage')::integer,attr);
 END $$;
 CREATE OR REPLACE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;
+DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;a jsonb;
 BEGIN
- f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args); z:=tycoon.cultivation_verify(ctx,args); m:=tycoon.mission_verify(ctx,args);
- PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok' AND z->>'status'='ok' AND m->>'status'='ok','candidate module verification');
- RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y,'cultivation',z,'mission',m);
+ f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args); z:=tycoon.cultivation_verify(ctx,args); m:=tycoon.mission_verify(ctx,args); a:=tycoon.milestone_verify(ctx,args);
+ PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok' AND z->>'status'='ok' AND m->>'status'='ok' AND a->>'status'='ok','candidate module verification');
+ RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y,'cultivation',z,'mission',m,'milestones',a);
 END $$;
 DO $$
 DECLARE t text;

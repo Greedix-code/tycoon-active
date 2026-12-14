@@ -788,6 +788,49 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "entity",
+      "name": "tycoon.world_site",
+      "schema_version": 1,
+      "fields": {},
+      "required": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "entity",
+      "name": "tycoon.invention",
+      "schema_version": 1,
+      "fields": {},
+      "required": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.milestone_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "family": "string",
+        "subject_id": "string",
+        "issuer_id": "string",
+        "standing_key": "string",
+        "classification": "string",
+        "basis": "string",
+        "original": "boolean"
+      },
+      "required": [
+        "principal",
+        "family",
+        "subject_id",
+        "issuer_id",
+        "standing_key",
+        "classification",
+        "basis",
+        "original"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
