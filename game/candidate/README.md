@@ -16,3 +16,5 @@ Phase 9I: strict genesis default, full atomic awakening with ordinary-life conte
 Phase 9J: install-inventory.sql after install-capability.sql; inventory-smoke.sql after capability smoke. Actual whole personally titled portable item, suspended condition, safe direct retrieval, earned stage-five tool projection and paginated private inventory. 283 checks, run 49348662133. See design/phase-9j-evidence.md for exact scope and blockers.
 
 Phase 9K: install-comprehension.sql after install-inventory.sql; comprehension-smoke.sql after inventory smoke. Genuine method comprehension with numerical method registry, exact material stock/independent portion effects and actual assimilation. 303 checks, run 49351068748; see design/phase-9k-evidence.md for scope, limits and evidence.
+
+Phase 9L: install-frontier.sql after install-comprehension.sql; frontier-smoke.sql after comprehension smoke. Five frontier types including actual custody movement, earned compositional boundary, current derived monitor. 333 checks, run 49352688879. See design/phase-9l-evidence.md for limitations and evidence.

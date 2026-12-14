@@ -16,3 +16,5 @@ Phase 9I evidence: design/phase-9i-evidence.md. Strict genesis independently ver
 Phase 9J evidence: design/phase-9j-evidence.md. Actual personally owned whole portable asset custody and stage-five projection verified; borrowed, fungible, reward instance and consumption integration outstanding.
 
 Phase 9K evidence: design/phase-9k-evidence.md. Direct/voluntary self method comprehension and quantitative material stock/portion effects verified; higher qualitative capability, other learners, qualitative material consumers and physical stock integration outstanding.
+
+Phase 9L evidence: design/phase-9l-evidence.md. Five frontier kinds, actual physical projection, second-frontier composition, safe derived monitoring verified. Qualitative outcome attestations, condition/threat monitoring, material consumers and remaining progression/accounting acceptance open.

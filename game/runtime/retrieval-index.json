@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "testing-only exact GM/player scalar retrieval, world planning, liquid and direct portfolio, strict genesis, evidence-bound capability, paginated inventory, known reward methods and material stock; full derived status and advanced capability adapters open",
+  "status": "testing-only exact targeted reads, evidence-bound capability and frontier results, inventory and reward stock, derived current monitor; full condition/status and advanced qualitative reward execution open",
   "bootstrap": [
     "INDEX.md",
     "infrastructure/status.json",
@@ -77,7 +77,8 @@
         "design/phase-9h-evidence.md",
         "design/phase-9i-evidence.md",
         "design/phase-9j-evidence.md",
-        "design/phase-9k-evidence.md"
+        "design/phase-9k-evidence.md",
+        "design/phase-9l-evidence.md"
       ],
       "records": []
     }
@@ -100,6 +101,8 @@
     "capability_result": "tycoon.read_capability_result(i,rev,epoch,cfg,ids)",
     "inventory": "tycoon.read_inventory(i,rev,epoch,cfg,after_asset,limit_value)",
     "methods": "tycoon.read_methods(i,rev,epoch,cfg,ids)",
-    "materials": "tycoon.read_materials(i,rev,epoch,cfg,ids)"
+    "materials": "tycoon.read_materials(i,rev,epoch,cfg,ids)",
+    "frontier": "tycoon.read_frontier(i,rev,epoch,cfg,ids)",
+    "monitor": "tycoon.read_monitor(i,rev,epoch,cfg)"
   }
 }

@@ -1332,7 +1332,9 @@
         "accessible": "boolean",
         "within_reach": "boolean",
         "within_perception": "boolean",
-        "basis": "string"
+        "basis": "string",
+        "map_id": "string",
+        "frontier_fact": "string"
       },
       "required": [
         "principal",
@@ -1376,6 +1378,83 @@
         "portable",
         "compatible",
         "tool"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "entity",
+      "name": "tycoon.law_family",
+      "schema_version": 1,
+      "fields": {},
+      "required": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.frontier_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "kind": "string",
+        "anchors": "array",
+        "laws": "array",
+        "inputs": "array",
+        "map_id": "string",
+        "workspace_id": "string",
+        "movement_id": "string",
+        "output_id": "string",
+        "consent": "boolean",
+        "safe": "boolean",
+        "authorized": "boolean",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "kind",
+        "anchors",
+        "laws",
+        "inputs",
+        "map_id",
+        "workspace_id",
+        "movement_id",
+        "output_id",
+        "consent",
+        "safe",
+        "authorized",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.frontier_result",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "source": "string",
+        "kind": "string",
+        "anchors": "array",
+        "laws": "array",
+        "nonliving_only": "boolean",
+        "verified": "boolean",
+        "reversible": "boolean",
+        "travel_authorized": "boolean",
+        "result": "string",
+        "limitations": "string"
+      },
+      "required": [
+        "source",
+        "kind",
+        "anchors",
+        "laws",
+        "nonliving_only",
+        "verified",
+        "reversible",
+        "travel_authorized",
+        "result",
+        "limitations"
       ],
       "player_fields": [],
       "allow_extra": false
