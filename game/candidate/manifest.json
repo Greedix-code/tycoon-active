@@ -1684,6 +1684,33 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.distribution_fact",
+      "schema_version": 1,
+      "fields": {
+        "company": "string",
+        "month": "string",
+        "recipient": "string",
+        "other_recipient": "string",
+        "total_minor": "string",
+        "actor": "string",
+        "mandate": "string",
+        "basis": "string"
+      },
+      "required": [
+        "company",
+        "month",
+        "recipient",
+        "other_recipient",
+        "total_minor",
+        "actor",
+        "mandate",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
