@@ -28,7 +28,7 @@ psql=("$PGBIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$tmp" -p 55432 -U "$(id -un)" -
 "${psql[@]}" -1 -v "manifest=$(cat game/runtime/manifest.fixture.json)" -f game/runtime/smoke.sql -f game/runtime/portfolio-smoke.sql >/dev/null
 # New connection after the fixture transaction committed; verify latest receipt against persisted state.
 "${psql[@]}" <<'SQL' >/dev/null
-DO $
+DO $$
 DECLARE i rpg.installation%ROWTYPE; o rpg.operations%ROWTYPE;
 BEGIN
  SELECT * INTO STRICT i FROM rpg.installation;
@@ -36,6 +36,6 @@ BEGIN
  PERFORM rpg.require(rpg.verify(i.id,o.id,o.request_hash)->>'status'='verified','post-commit reconnect verification');
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.operations WHERE status='pending'),'unexpected pending state');
  RAISE NOTICE 'fresh connection post-commit verification passed';
-END $;
+END $$;
 SQL
 echo "Isolated source-level SQL smoke suite passed."

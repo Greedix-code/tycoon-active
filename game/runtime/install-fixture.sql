@@ -158,18 +158,18 @@ CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.period_li
 ALTER TABLE tycoon.period_closes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tycoon.period_lines ENABLE ROW LEVEL SECURITY;
 
-CREATE FUNCTION tycoon.minor(p jsonb) RETURNS numeric LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $
+CREATE FUNCTION tycoon.minor(p jsonb) RETURNS numeric LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE v numeric:=tycoon.decimal(p);
 BEGIN
  PERFORM rpg.require(scale(v)=0,'minor units must be integer strings');
  RETURN v;
-END $;
-CREATE FUNCTION tycoon.round_minor(n numeric,d numeric) RETURNS numeric LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $
+END $$;
+CREATE FUNCTION tycoon.round_minor(n numeric,d numeric) RETURNS numeric LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 BEGIN
  PERFORM rpg.require(n>=0 AND d>0,'invalid rounding input');
  RETURN div(2*n+d,2*d);
-END $;
-CREATE FUNCTION tycoon.segment_quote(d jsonb,paid numeric) RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $
+END $$;
+CREATE FUNCTION tycoon.segment_quote(d jsonb,paid numeric) RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE b numeric; days numeric; month_days numeric; productivity numeric; demand numeric; ratio numeric; fixed_cost numeric; gross numeric; due numeric;
 BEGIN
  PERFORM rpg.keys(d,ARRAY['base','days','month_days','productivity','demand','expense_ratio','fixed_expense'],ARRAY['base','days','month_days','productivity','demand','expense_ratio','fixed_expense']);
@@ -178,11 +178,11 @@ BEGIN
  gross:=tycoon.round_minor(b*days*productivity*demand,month_days);
  due:=greatest(0,tycoon.round_minor(gross*ratio,1)+fixed_cost-paid);
  RETURN jsonb_build_object('revenue',gross::text,'expense',(paid+due)::text,'due',due::text,'profit',(gross-paid-due)::text,'cash_delta',(gross-due)::text);
-END $;
-CREATE FUNCTION tycoon.major(minor numeric,precision integer) RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $
+END $$;
+CREATE FUNCTION tycoon.major(minor numeric,precision integer) RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT trunc(minor/power(10::numeric,precision),precision)::text
-$;
-CREATE FUNCTION tycoon.period(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $
+$$;
+CREATE FUNCTION tycoon.period(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE rec rpg.records%ROWTYPE; v jsonb; line jsonb; q jsonb; sid uuid; company rpg_ledger.accounts%ROWTYPE; customer rpg_ledger.accounts%ROWTYPE; vendor rpg_ledger.accounts%ROWTYPE; rs rpg_ledger.accounts%ROWTYPE; rt rpg_ledger.accounts%ROWTYPE; immediate rpg_ledger.transfers%ROWTYPE; precision integer; currency text; paid numeric; revenue numeric; due numeric; rebate numeric; total_rebate numeric:=0; total_revenue numeric:=0; total_expense numeric:=0; revenue_id uuid; expense_id uuid; immediate_id uuid; rebate_id uuid; controlled boolean; close_row tycoon.period_closes%ROWTYPE; op uuid:=(ctx->>'request_id')::uuid; n integer:=0;
 BEGIN
  PERFORM tycoon.fixture_guard(ctx,'tycoon.period');
@@ -229,8 +229,8 @@ BEGIN
  END IF;
  INSERT INTO tycoon.period_closes VALUES(rec.id,v->>'period_key',op,currency,precision,rs.id,rt.id,rebate_id,total_rebate) RETURNING * INTO close_row;
  RETURN jsonb_build_object('period_id',rec.id,'segments',n,'currency',currency,'revenue_minor',total_revenue::text,'expense_minor',total_expense::text,'profit_minor',(total_revenue-total_expense)::text,'rebate_minor',total_rebate::text,'close_digest',rpg.digest(to_jsonb(close_row)));
-END $;
-CREATE FUNCTION tycoon.period_verify(op uuid) RETURNS text LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+END $$;
+CREATE FUNCTION tycoon.period_verify(op uuid) RETURNS text LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE c tycoon.period_closes%ROWTYPE;
 BEGIN
  FOR c IN SELECT * FROM tycoon.period_closes WHERE operation_id=op LOOP
@@ -246,7 +246,7 @@ BEGIN
   PERFORM rpg.require((c.rebate_total=0 AND c.rebate_id IS NULL) OR (c.rebate_total>0 AND EXISTS(SELECT 1 FROM rpg_ledger.transfers t WHERE t.id=c.rebate_id AND t.id=tycoon.stable_id(c.period_id,'period_rebate') AND t.operation_id=op AND t.debit=c.rebate_source AND t.credit=c.rebate_target AND t.denomination=c.currency AND t.amount*power(10::numeric,c.precision)=c.rebate_total)),'period aggregate rebate mismatch');
  END LOOP;
  RETURN rpg.digest(jsonb_build_object('closes',(SELECT coalesce(jsonb_agg(to_jsonb(pc) ORDER BY pc.period_id),'[]') FROM tycoon.period_closes pc WHERE pc.operation_id=op),'lines',(SELECT coalesce(jsonb_agg(to_jsonb(pl) ORDER BY pl.period_id,pl.segment_id),'[]') FROM tycoon.period_lines pl JOIN tycoon.period_closes pc ON pc.period_id=pl.period_id WHERE pc.operation_id=op)));
-END $;
+END $$;
 
 CREATE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE p jsonb; g tycoon.grants%ROWTYPE; a rpg.draws%ROWTYPE; b rpg.draws%ROWTYPE; c rpg.draws%ROWTYPE; elig jsonb; chosen jsonb; w bigint[]; bound bigint; pay tycoon.payments%ROWTYPE; x rpg_ledger.transfers%ROWTYPE; y rpg_ledger.transfers%ROWTYPE; op uuid:=(args->>'request_id')::uuid;
