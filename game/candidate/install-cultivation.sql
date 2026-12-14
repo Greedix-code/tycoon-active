@@ -233,7 +233,7 @@ BEGIN
  SELECT tycoon.decimal(attributes->attr) INTO STRICT b FROM tycoon.progress_origin;
  w:=tycoon.work_fixed('training',tycoon.prior_numerator('training',attr,rev,through_tick));
  c:=tycoon.cultivation_at(rev,through_tick);
- RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick)*tycoon.cultivation_factor((c->>'realm')::integer,(c->>'stage')::integer,attr);
+ RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick)+tycoon.resonance_bonus(attr,rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick)*tycoon.cultivation_factor((c->>'realm')::integer,(c->>'stage')::integer,attr);
 END $$;
 CREATE OR REPLACE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;a jsonb;w jsonb;e jsonb;h jsonb;k jsonb;v jsonb;ev jsonb;

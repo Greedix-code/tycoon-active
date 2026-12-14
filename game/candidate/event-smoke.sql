@@ -1,7 +1,7 @@
 -- Actual generated event entitlements, no forced outcome, seed selection or reroll.
 DO $$
 DECLARE p uuid:=(SELECT principal FROM tycoon.origin);anchor timestamp:=(SELECT origin.anchor FROM tycoon.origin);t bigint:=(SELECT tick FROM rpg.installation);n bigint;steps integer:=0; o tycoon.offers%ROWTYPE;v jsonb;q jsonb;receipt jsonb;fact_ref uuid;record_ref uuid;source_ref uuid;
- attr text;before_value numeric;before_rev bigint;credits bigint;sc text[]:=ARRAY['event.emit','tycoon.resolve_event'];checks integer:=0;actual_cases integer:=0;seen text[]:='{}';
+ attr text;state_value jsonb;before_value numeric;before_rev bigint;credits bigint;sc text[]:=ARRAY['event.emit','tycoon.resolve_event'];checks integer:=0;actual_cases integer:=0;seen text[]:='{}';
 BEGIN
  -- Continue one ordinary synthetic calendar in order, bounded to 240 additional elapsed days.
  -- No chosen rolls. If a type never occurs, keep that coverage limitation visible.
@@ -23,11 +23,11 @@ BEGIN
   IF o.kind='resonance' THEN
    IF 'resonance'=ANY(seen) THEN CONTINUE;END IF;
    attr:=tycoon.event_terms(o.kind,(SELECT attribute_index FROM tycoon.day_receipt WHERE id=o.day_id),'activated')->>'attribute';
-   before_rev:=(SELECT revision FROM rpg.installation);before_value:=tycoon.attribute_at(attr,before_rev+1,t);
+   before_rev:=(SELECT revision FROM rpg.installation);before_value:=tycoon.attribute_at(attr,before_rev+1,t);state_value:=tycoon.cultivation_at(before_rev+1,t);
    v:=jsonb_build_object('offer_id',o.id,'mode','activated','actual_record','','consent',false,'compatible',true,'basis','synthetic actual consent boundary');
    PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.economic_fact(gen_random_uuid(),'tycoon.event_resolution_fact','tycoon.resolve_event',v,t),sc,t));checks:=checks+1;
    v:=v||'{"consent":true}';q:=pg_temp.time_req(pg_temp.economic_fact(gen_random_uuid(),'tycoon.event_resolution_fact','tycoon.resolve_event',v,t),sc,t);receipt:=pg_temp.checked(q);
-   PERFORM rpg.require(tycoon.attribute_at(attr,before_rev+2,t)=before_value+10*tycoon.effect_total('modifier',attr,'multiply',before_rev+2,t) AND tycoon.attribute_at(attr,before_rev+1,t)=before_value AND tycoon.resonance_bonus(attr,before_rev+2,t)=10 AND rpg.commit(q)=receipt,'voluntary exact permanent attribute effect consumed; historical read unchanged');checks:=checks+1;
+   PERFORM rpg.require(tycoon.attribute_at(attr,before_rev+2,t)=before_value+10*tycoon.effect_total('modifier',attr,'multiply',before_rev+2,t)*tycoon.cultivation_factor((state_value->>'realm')::integer,(state_value->>'stage')::integer,attr) AND tycoon.attribute_at(attr,before_rev+1,t)=before_value AND tycoon.resonance_bonus(attr,before_rev+2,t)=10 AND rpg.commit(q)=receipt,'voluntary exact permanent attribute effect consumed; historical read unchanged');checks:=checks+1;
    seen:=array_append(seen,'resonance');
   ELSIF NOT(o.kind||':fallback'=ANY(seen)) THEN
    v:=jsonb_build_object('offer_id',o.id,'mode','fallback','actual_record','','consent',false,'compatible',true,'basis','synthetic genuine unavailability check');
