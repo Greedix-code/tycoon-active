@@ -66,17 +66,43 @@ CREATE OR REPLACE FUNCTION tycoon.prior_numerator(kind text,target text,rev bigi
  SELECT coalesce((SELECT sum(e.numerator) FROM tycoon.progress_entry e WHERE e.kind=prior_numerator.kind AND e.target=prior_numerator.target AND e.revision<rev AND (through_tick IS NULL OR e.to_tick<=through_tick)),0)
  +CASE WHEN kind='learning' THEN coalesce((SELECT sum(m.numerator) FROM tycoon.mastery_award m WHERE m.skill_id=target::uuid AND m.revision<rev AND (through_tick IS NULL OR m.tick<=through_tick)),0) ELSE 0 END
 $$;
+-- Qualitative outcomes use a private, actual knowledge/capability record and the immutable activation fact.
+-- No separate NPC progression model or invented numerical benefits.
+CREATE FUNCTION tycoon.reward_recipient(d tycoon.reward_delivery,v jsonb) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+DECLARE recipient uuid:=coalesce(nullif(v->>'recipient_id','')::uuid,d.principal);
+BEGIN
+ PERFORM rpg.require(recipient=d.principal OR (right(d.entry_id,2)='-B' AND tycoon.adapter_for(d.entry_id)->>'adapter' IN ('mastery_entitlement','method_entitlement')),'only transferable learner rewards may name another recipient');
+ RETURN recipient;
+END $;
+CREATE FUNCTION tycoon.qualitative_material(entry text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $
+ SELECT entry IN('R5-5-A','R5-5-B','R5-6-A','R5-6-B','R5-8-A','R5-8-B','R5-9-A','R5-9-B')
+$;
+CREATE FUNCTION tycoon.reward_outcome(d tycoon.reward_delivery,f rpg.events) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+DECLARE recipient uuid:=tycoon.reward_recipient(d,f.data); outcome uuid:=nullif(f.data->>'outcome_id','')::uuid; r rpg.records%ROWTYPE; effect text:=tycoon.catalog_entry(d.entry_id)->>'effect';
+BEGIN
+ IF NOT tycoon.qualitative_material(d.entry_id) AND recipient=d.principal THEN
+  PERFORM rpg.require(outcome IS NULL,'unexpected qualitative outcome');RETURN NULL;
+ END IF;
+ PERFORM rpg.require(f.data->'consent'='true'::jsonb AND outcome IS NOT NULL,'actual consent and durable qualitative outcome required');
+ SELECT * INTO STRICT r FROM rpg.records WHERE id=outcome AND type='tycoon.knowledge' AND entity_id=recipient AND visibility='private' AND NOT archived AND revision=f.revision;
+ PERFORM rpg.require(r.data->>'source'='system.reward:'||d.id::text AND r.data->>'subject_id'=recipient::text AND r.data->>'confidence'='verified' AND r.data->>'disclosed_tick'=f.tick::text AND left(r.data->>'claim',length(effect)+3)=effect||' | ' AND length(trim(substr(r.data->>'claim',length(effect)+4)))>0,'actual scoped catalog effect and grounded outcome required');
+ RETURN outcome;
+END $;
 CREATE FUNCTION tycoon.apply_adapter(ctx jsonb,delivery uuid,fact uuid,mode_value text,skill_ref uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE d tycoon.reward_delivery%ROWTYPE; a jsonb; effect jsonb; activation uuid; i integer:=0; portion_value integer; min_rank integer; threshold numeric; prior_n numeric; delta numeric; before_w numeric; after_w numeric; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); op uuid:=(ctx->>'request_id')::uuid;
+DECLARE d tycoon.reward_delivery%ROWTYPE; activation_fact rpg.events%ROWTYPE; recipient uuid; outcome uuid; a jsonb; effect jsonb; activation uuid; i integer:=0; portion_value integer; min_rank integer; threshold numeric; prior_n numeric; delta numeric; before_w numeric; after_w numeric; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); op uuid:=(ctx->>'request_id')::uuid;
 BEGIN
  SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=delivery;
+ SELECT * INTO STRICT activation_fact FROM rpg.events WHERE id=fact;
+ recipient:=tycoon.reward_recipient(d,activation_fact.data);
+ outcome:=tycoon.reward_outcome(d,activation_fact);
+ PERFORM rpg.require(recipient=d.principal OR EXISTS(SELECT 1 FROM rpg.entities WHERE id=recipient AND type='tycoon.actor' AND NOT archived),'actual willing learner identity required');
  a:=tycoon.adapter_for(d.entry_id);
  PERFORM rpg.require(a IS NOT NULL AND d.tick<=tick_value AND mode_value IN ('direct_mastery','voluntary') ,'invalid activation or replay');
  PERFORM rpg.require((mode_value='direct_mastery' AND a->>'adapter'='mastery_entitlement' AND right(d.entry_id,2)='-A') OR (mode_value='voluntary' AND (a->>'adapter' IN ('permanent_enhancement','consumable_delivery','mastery_entitlement','method_entitlement'))),'unsupported or automatic delivery-only activation');
- PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.material_stock WHERE delivery_id=d.id) OR tycoon.material_quantitative(d.entry_id) OR tycoon.healing_allowed(ctx,d.id,fact),'qualitative material outcome requires its actual domain consumer; retain stock');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.material_stock WHERE delivery_id=d.id) OR tycoon.material_quantitative(d.entry_id) OR tycoon.healing_allowed(ctx,d.id,fact) OR (tycoon.qualitative_material(d.entry_id) AND outcome IS NOT NULL),'qualitative material outcome requires its actual domain consumer; retain stock');
  SELECT count(*)::integer+1 INTO portion_value FROM tycoon.reward_activation WHERE delivery_id=d.id;
  PERFORM rpg.require(portion_value<=coalesce((SELECT portions FROM tycoon.material_stock WHERE delivery_id=d.id),1) AND NOT(a->>'adapter'='method_entitlement' AND right(d.entry_id,2)='-A'),'actual unused portion or voluntary entitlement required');
- IF a?'minimum_rank' THEN
+ IF a?'minimum_rank' AND recipient=d.principal THEN
   PERFORM rpg.require(skill_ref IS NOT NULL AND EXISTS(SELECT 1 FROM tycoon.skill_registry WHERE id=skill_ref AND principal=d.principal),'actual registered mastery scope required');
  ELSE PERFORM rpg.require(skill_ref IS NULL,'unexpected mastery scope'); END IF;
  -- Quantitative effects are persisted as immutable exact facts, not arbitrary GM-supplied numbers.
@@ -87,7 +113,7 @@ BEGIN
   i:=i+1;
   INSERT INTO tycoon.reward_effect VALUES(activation,i,effect->>'domain',effect->>'target',effect->>'operation',tycoon.decimal(effect->'value'));
  END LOOP;
- IF a?'minimum_rank' THEN
+ IF a?'minimum_rank' AND recipient=d.principal THEN
   min_rank:=(a->>'minimum_rank')::integer; threshold:=power(10::numeric,min_rank-1)*12000;
   prior_n:=tycoon.prior_numerator('learning',skill_ref::text,rev);
   delta:=greatest(0,threshold-prior_n);
@@ -134,10 +160,10 @@ DECLARE f rpg.events%ROWTYPE; r tycoon.reward_delivery%ROWTYPE; a uuid; v jsonb;
 BEGIN
  PERFORM tycoon.guard(ctx,'tycoon.activate'); PERFORM rpg.keys(d,ARRAY['fact_id'],ARRAY['fact_id']);
  SELECT * INTO STRICT f FROM rpg.events WHERE id=(d->>'fact_id')::uuid AND type='tycoon.activation_fact' AND visibility='private'; v:=f.data;
- PERFORM rpg.keys(v,ARRAY['delivery_id','entry_id','consent','skill_id','basis'],ARRAY['delivery_id','entry_id','consent','skill_id','basis']);
+ PERFORM rpg.keys(v,ARRAY['delivery_id','entry_id','consent','skill_id','basis','recipient_id','outcome_id'],ARRAY['delivery_id','entry_id','consent','skill_id','basis']);
  SELECT * INTO STRICT r FROM tycoon.reward_delivery WHERE id=(v->>'delivery_id')::uuid;
  PERFORM rpg.nonempty(v->>'basis');
- PERFORM rpg.require(v->'consent'='true'::jsonb AND f.tick=rpg.uint(ctx->'tick') AND f.revision<=(ctx->>'revision')::bigint AND v->>'entry_id'=r.entry_id,'explicit actual activation consent required');
+ PERFORM rpg.require(v->'consent'='true'::jsonb AND f.tick=rpg.uint(ctx->'tick') AND f.revision=(ctx->>'revision')::bigint AND f.operation_id=(ctx->>'request_id')::uuid AND v->>'entry_id'=r.entry_id,'explicit actual activation consent required');
  skill_ref:=nullif(v->>'skill_id','')::uuid;
  a:=tycoon.apply_adapter(ctx,r.id,f.id,'voluntary',skill_ref);
  RETURN jsonb_build_object('activation_id',a,'delivery_id',r.id,'status','activated');
@@ -170,10 +196,12 @@ BEGIN
   ELSE
    PERFORM rpg.require(f.type='tycoon.activation_fact' AND f.visibility='private' AND f.data->'consent'='true'::jsonb AND f.data->>'delivery_id'=d.id::text AND f.data->>'entry_id'=d.entry_id AND nullif(f.data->>'skill_id','')::uuid IS NOT DISTINCT FROM a.skill_id,'activation consent mismatch');
   END IF;
+  PERFORM tycoon.reward_outcome(d,f);
   expected:=m->'mechanical_effects';
   SELECT coalesce(jsonb_agg(jsonb_build_object('domain',e.domain,'target',e.target,'operation',e.operation,'value',e.value::text) ORDER BY e.ordinal),'[]') INTO actual FROM tycoon.reward_effect e WHERE e.activation_id=a.id;
-  PERFORM rpg.require(expected=actual AND (m?'minimum_rank')=EXISTS(SELECT 1 FROM tycoon.mastery_award x WHERE x.activation_id=a.id),'exact reward effect or mastery mismatch');
+  PERFORM rpg.require(expected=actual AND ((m?'minimum_rank') AND tycoon.reward_recipient(d,f.data)=d.principal)=EXISTS(SELECT 1 FROM tycoon.mastery_award x WHERE x.activation_id=a.id),'exact reward effect or mastery mismatch');
  END LOOP;
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.operations o CROSS JOIN LATERAL jsonb_array_elements(o.request->'effects') e JOIN rpg.events f ON f.type='tycoon.activation_fact' AND f.data->>'outcome_id'=e#>>'{args,id}' JOIN tycoon.reward_activation ra ON ra.fact_id=f.id WHERE o.id=op AND e->>'action' IN ('record.patch','record.archive')),'durable reward outcome records immutable');
  PERFORM rpg.require((SELECT count(*) FROM tycoon.reward_activation WHERE operation_id=op)<=1 AND NOT(EXISTS(SELECT 1 FROM tycoon.activity WHERE operation_id=op) AND EXISTS(SELECT 1 FROM tycoon.reward_activation WHERE operation_id=op)),'dedicated reward activation/progression operations');
  RETURN jsonb_build_object('status','ok','delivery',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.reward_delivery x WHERE operation_id=op)),'activation',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.reward_activation x WHERE operation_id=op)),'effects',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.activation_id,x.ordinal),'[]') FROM tycoon.reward_effect x JOIN tycoon.reward_activation y ON y.id=x.activation_id WHERE y.operation_id=op)),'mastery',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.activation_id),'[]') FROM tycoon.mastery_award x JOIN tycoon.reward_activation y ON y.id=x.activation_id WHERE y.operation_id=op)));
 END $$;

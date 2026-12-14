@@ -6,6 +6,8 @@ DECLARE p uuid:=(SELECT principal FROM tycoon.origin);t bigint:=(SELECT tick FRO
  sc text[]:=ARRAY['record.create','event.emit','tycoon.deliver'];act text[]:=ARRAY['event.emit','tycoon.activate'];
 BEGIN
  PERFORM rpg.require(tycoon.portion_count('R5-1-A')=3 AND tycoon.portion_count('R5-2-A')=5 AND tycoon.portion_count('R5-3-A')=3 AND tycoon.portion_count('R5-3-B')=1 AND (tycoon.reward_method_terms('R1-1-A')->>'efficiency')='3' AND (tycoon.reward_method_terms('R1-2-B')->>'capacity')='2' AND (tycoon.reward_method_terms('R1-5-A')->>'max_realm')='13','exact static portion and numerical method boundaries');checks:=checks+1;
+ PERFORM rpg.require((SELECT count(*) FROM jsonb_array_elements((SELECT doc->'entries' FROM tycoon.catalog)) e WHERE tycoon.qualitative_material(e->>'id'))=8 AND (SELECT count(*) FROM jsonb_array_elements((SELECT doc->'entries' FROM tycoon.catalog)) e WHERE e->>'family'='cultivation' AND split_part(e->>'id','-',2)::integer>=6 AND tycoon.reward_method_terms(e->>'id') IS NOT NULL)=8,'all upper qualitative material and method routes present');
+ RAISE NOTICE 'T20 static upper reward routing check passed (8 material, 8 method routes)';
  -- Extend ordinary draws using already-earned credits, never manufacture or choose outcomes.
  WHILE draw_count<100 AND (NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id IN('R5-2-A','R5-3-A')) OR NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id LIKE 'R1-%-A') OR NOT EXISTS(SELECT 1 FROM tycoon.reward_grant WHERE entry_id LIKE 'R1-%-B')) LOOP
   SELECT e.id INTO credit FROM tycoon.entitlement e WHERE NOT EXISTS(SELECT 1 FROM tycoon.reward_grant x WHERE x.credit_id=e.id) ORDER BY e.tick,e.id LIMIT 1;
@@ -60,5 +62,15 @@ BEGIN
   END IF;
  END LOOP;
  PERFORM rpg.require(NOT has_table_privilege('candidate_untrusted','tycoon.method_comprehension','SELECT') AND NOT has_table_privilege('candidate_untrusted','tycoon.material_stock','SELECT') AND NOT has_function_privilege('candidate_untrusted','tycoon.comprehend_reward(jsonb,uuid,uuid)','EXECUTE'),'private comprehension/stock authority');checks:=checks+1;
+ FOR d IN SELECT rd.* FROM tycoon.reward_delivery rd WHERE tycoon.qualitative_material(rd.entry_id) AND NOT EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.delivery_id=rd.id) LOOP
+  BEGIN
+   fid:=gen_random_uuid();rid:=gen_random_uuid();did:=d.id;
+   q:=pg_temp.time_req(pg_temp.qualitative_effects(fid,did,d.entry_id,p,rid,t),ARRAY['record.create','event.emit','tycoon.activate'],t);
+   receipt:=pg_temp.checked(q);
+   PERFORM rpg.require(tycoon.material_remaining(did,(SELECT revision FROM rpg.installation))=0 AND EXISTS(SELECT 1 FROM rpg.records WHERE id=rid AND entity_id=p) AND (SELECT count(*) FROM tycoon.reward_effect WHERE activation_id=tycoon.id_for(did,'activation'))=jsonb_array_length(tycoon.adapter_for(d.entry_id)->'mechanical_effects') AND rpg.commit(q)=receipt,'upper material exact stock, outcome and numeric effect');
+   RAISE NOTICE 'T20 genuine upper material activation passed';
+   RAISE EXCEPTION 'discard upper material fixture' USING ERRCODE='PZ020';
+  EXCEPTION WHEN SQLSTATE 'PZ020' THEN NULL;END;
+ END LOOP;
  RAISE NOTICE 'candidate comprehension/material checks=% passed; genuine method deliveries reviewed=%; multi-portion stocks exhausted=%; additional genuine draws=%; genuine material work portions assimilated=%',checks,methods,multi,draw_count,assimilated;
 END $$;
