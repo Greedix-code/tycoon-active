@@ -35,6 +35,12 @@ BEGIN
   IF map->>'adapter'='mastery_entitlement' AND right(grant_row.entry_id,2)='-A' THEN
    PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.delivery_id=delivery_ref AND a.mode='direct_mastery') AND tycoon.rank_at(tycoon.work_fixed('learning',tycoon.prior_numerator('learning',skill_ref::text,(SELECT revision+1 FROM rpg.installation))))>=(map->>'minimum_rank')::integer,'direct mastery delivery');
    count_activated:=count_activated+1;
+  ELSIF map->>'adapter'='method_entitlement' AND right(grant_row.entry_id,2)='-A' THEN
+   PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.method_comprehension mc WHERE mc.delivery_id=delivery_ref AND mc.activation_id IS NULL AND mc.terms IS NOT DISTINCT FROM tycoon.reward_method_terms(grant_row.entry_id)),'direct method comprehension on actual delivery');checks:=checks+1;
+   PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.activation_effects(gen_random_uuid(),delivery_ref,grant_row.entry_id,true,'',t),act_scopes,t));
+  ELSIF tycoon.catalog_entry(grant_row.entry_id)->>'family'='material' AND NOT tycoon.material_quantitative(grant_row.entry_id) THEN
+   PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.activation_effects(gen_random_uuid(),delivery_ref,grant_row.entry_id,true,'',t),act_scopes,t));
+   PERFORM rpg.require(tycoon.material_remaining(delivery_ref,(SELECT revision FROM rpg.installation))=tycoon.portion_count(grant_row.entry_id),'unsupported qualitative use preserves genuine stock');checks:=checks+1;
   ELSIF map->>'adapter' IN ('permanent_enhancement','consumable_delivery','mastery_entitlement','method_entitlement') THEN
    PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.delivery_id=delivery_ref),'delivery forced activation');
    PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.activation_effects(gen_random_uuid(),delivery_ref,grant_row.entry_id,false,coalesce(skill_ref::text,''),t),act_scopes,t));
@@ -42,6 +48,8 @@ BEGIN
    receipt:=pg_temp.checked(q); count_activated:=count_activated+1;
    PERFORM rpg.require(rpg.commit(q)=receipt AND EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.delivery_id=delivery_ref),'voluntary activation replay');
    PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('tycoon.activate',jsonb_build_object('fact_id',activation_fact),t)),ARRAY['tycoon.activate'],t));
+   IF map->>'adapter'='method_entitlement' THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.method_comprehension mc WHERE mc.delivery_id=delivery_ref AND mc.activation_id IS NOT NULL),'voluntary actual method comprehension');checks:=checks+1;END IF;
+   IF tycoon.catalog_entry(grant_row.entry_id)->>'family'='material' THEN PERFORM rpg.require(tycoon.material_remaining(delivery_ref,(SELECT revision FROM rpg.installation))=tycoon.portion_count(grant_row.entry_id)-1,'exact remaining material stock');checks:=checks+1;END IF;
    checks:=checks+1;
   ELSE
    PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.activation_effects(gen_random_uuid(),delivery_ref,grant_row.entry_id,true,'',t),act_scopes,t));
