@@ -67,28 +67,14 @@
     "runtime": {
       "static": [
         "game/test-process.md",
-        "game/candidate/README.md",
-        "game/runtime-design.md",
-        "game/acceptance.md",
-        "design/phase-9c-evidence.md",
-        "design/phase-9d-evidence.md",
-        "design/phase-9e-evidence.md",
-        "design/phase-9f-evidence.md",
-        "design/phase-9g-evidence.md",
-        "design/phase-9h-evidence.md",
-        "design/phase-9i-evidence.md",
-        "design/phase-9j-evidence.md",
-        "design/phase-9k-evidence.md",
-        "design/phase-9l-evidence.md",
-        "design/phase-9m-evidence.md",
-        "design/phase-9n-evidence.md",
-        "design/phase-9o-evidence.md",
-        "design/phase-9p-evidence.md",
-        "design/phase-9q-evidence.md",
-        "design/phase-9r-evidence.md",
-        "design/phase-9s-evidence.md"
+        "game/candidate/README.md"
       ],
-      "records": []
+      "records": [],
+      "on_demand": [
+        "game/runtime-design.md",
+        "game/acceptance.md"
+      ],
+      "historical": "Use the exact coverage ID and evidence link in game/test-process.md only when required; never load the historical phase series as a bundle."
     }
   },
   "private_projection": "GM-only exact IDs; fixture credits/payment/period and private catalog never player-visible",
