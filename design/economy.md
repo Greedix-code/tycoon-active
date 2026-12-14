@@ -1,6 +1,6 @@
 # Economy and commerce — design review v0.1
 
-Status: economic philosophy and independent pricing approved under F-064. Currency, economic calibration, detailed commerce mechanics and implementation remain outstanding. No fictional state created.
+Status: economic philosophy and independent pricing approved under F-064; currency and economic scale approved under F-065. Currency specifics, economic calibration, detailed commerce mechanics and implementation remain outstanding. No fictional state created.
 
 ## 1. Economic philosophy — approved (F-064)
 
@@ -12,6 +12,10 @@ World, regional and local economic scales, prices, valuations, inventory and com
 
 Exact market benchmarks and pricing methods remain private GM design work. Validate independent quotes and rankings at different protagonist balances, actual price evolution from genuine market causes, accurate settlement and genuine earned advantages. No fictional prices established here.
 
-## 3. Remaining review topics
+## 3. Currency and economic scale — approved (F-065)
 
-Currency and independent economic benchmarks, business ownership and autonomous operations, investments and acquisitions, ordinary versus martial commerce, detailed income/expense and settlement semantics, private market calibration and acceptance tests. Exact accounting and implementation remain outstanding.
+Four broad economic domains: ordinary civilization (national fiat currencies); hidden martial civilization (fiat, spiritual resources and barter); advanced cultivation worlds (spiritual currencies and higher-order resources); greater realities (civilization-specific currencies and extraordinary mediums of exchange). Each economy has independent purchasing power and valuation standards. Currency exchange exists where economically appropriate; extraordinary resources may have value beyond conventional monetary measurement, and no universal conversion rate applies between fundamentally different economies. Wealth accumulation has no artificial ceiling. The System automatically handles currency recognition and accounting, without implying unlimited exchange availability or automatic conversion. Establish independent economic benchmarks from ordinary goods through multinational corporations and extraordinary cultivation treasures, consistent with F-064. Currency names, exchange rates, economic benchmarks and higher-world details are delegated GM worldbuilding. Exact denomination/precision, exchange and nonmonetary valuation semantics, rebate interactions and accounting implementation remain outstanding; do not invent a universal valuation or alter approved rebate eligibility. No actual currencies, prices, exchange rates or fictional state established by this approval.
+
+## 4. Remaining review topics
+
+Business ownership and autonomous operations, investments and acquisitions, ordinary versus martial commerce, detailed income/expense and settlement semantics, private market calibration and acceptance tests. Test independent quotes, multi-currency exact accounting, genuine exchange constraints, nonmonetary valuation and approved rebate interactions. Exact accounting and implementation remain outstanding.
