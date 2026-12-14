@@ -49,7 +49,7 @@ BEGIN
 END $$;
 CREATE FUNCTION tycoon.guard(ctx jsonb,action_name text) RETURNS void LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 BEGIN
- PERFORM rpg.require(EXISTS(SELECT 1 FROM rpg.installation i WHERE i.id=(ctx->>'installation_id')::uuid AND i.lifecycle='testing' AND i.config_digest=ctx->>'config_digest' AND i.config#>>'{modules,tycoon,config,mode}'='candidate-testing-only') AND (ctx#>'{authorization,scopes}')?action_name,'candidate testing authority required');
+ PERFORM rpg.require(EXISTS(SELECT 1 FROM rpg.installation i WHERE i.id=(ctx->>'installation_id')::uuid AND i.config_digest=ctx->>'config_digest' AND ((i.lifecycle='testing' AND i.config#>>'{modules,tycoon,config,mode}'='candidate-testing-only') OR (i.lifecycle='active' AND i.config#>>'{modules,tycoon,config,mode}'='production' AND i.config#>'{modules,tycoon,config,genesis_required}'='true'::jsonb))) AND (ctx#>'{authorization,scopes}')?action_name,'matching installation lifecycle, mode and action authority required');
 END $$;
 CREATE FUNCTION tycoon.private_record(rid uuid,typ text) RETURNS rpg.records LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE r rpg.records%ROWTYPE;

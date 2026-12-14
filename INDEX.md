@@ -1,5 +1,5 @@
 # Campaign index
-Resolve main to an exact commit. Design and isolated implementation only; no live installation. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes. Before planning any implementation/validation work, read game/test-process.md (current coverage, evidence and retest criteria).
+Resolve main to an exact commit. Approved production configuration; no live installation or deployment authority. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes. Before planning any implementation/validation work, read game/test-process.md (current coverage, evidence and retest criteria).
 
 | Topic | Authoritative design route |
 |---|---|
@@ -16,4 +16,4 @@ Resolve main to an exact commit. Design and isolated implementation only; no liv
 | Owner approvals and historical design evidence | design/decisions.md; design/README.md; original reviewed sections (pinned baseline in canon index) |
 | Unbound deployment template / Project instructions | infrastructure/binding.example.json; gm/project-instructions.md |
 
-Canon compilation is the working design authority; original owner approvals prevail on conflict. Delegated numerical/content choices are candidate implementation design, not final deployment acceptance. No approved manifest, live binding or gameplay authorization. Do not load all private content or historical sources by default.
+Canon compilation is the working design authority; original owner approvals prevail on conflict. The owner approved the exact production manifest and canon on 2026-12-14, subject to the accepted streamlined scope recorded in game/test-process.md. No live binding, deployment, activation or gameplay authorization. Do not load all private content or historical sources by default.

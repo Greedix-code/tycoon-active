@@ -11,7 +11,7 @@
   "database_project_id": null,
   "installation_id": null,
   "backup_destination": null,
-  "game_manifest_path": "game/manifest.json",
+  "game_manifest_path": "game/candidate/manifest.json",
   "gm_policy_path": "gm/README.md",
   "handoff_path": "handoff/current.md"
 }

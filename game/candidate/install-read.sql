@@ -6,8 +6,8 @@ DECLARE f rpg.installation%ROWTYPE;
 BEGIN
  SELECT * INTO STRICT f FROM rpg.installation WHERE id=i;
  PERFORM rpg.require((f.revision=rev AND f.context_epoch=epoch AND f.config_digest=cfg
-  AND f.lifecycle='testing' AND f.config#>>'{modules,tycoon,config,mode}'='candidate-testing-only') IS TRUE,
-  'wrong or stale candidate read context');
+  AND ((f.lifecycle='testing' AND f.config#>>'{modules,tycoon,config,mode}'='candidate-testing-only') OR (f.lifecycle IN ('active','paused') AND f.config#>>'{modules,tycoon,config,mode}'='production' AND f.config#>'{modules,tycoon,config,genesis_required}'='true'::jsonb))) IS TRUE,
+  'wrong or stale campaign read context');
  RETURN f;
 END $$;
 CREATE FUNCTION tycoon.read_gm(i uuid,rev bigint,epoch bigint,cfg text,ids uuid[],through_tick bigint DEFAULT NULL,task_limit integer DEFAULT 50)

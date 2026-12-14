@@ -285,7 +285,7 @@ BEGIN
  a:=(cfg->>'anchor')::timestamp;
  PERFORM tycoon.validate_attributes(cfg->'base_attributes');
  PERFORM tycoon.validate_adapters(cfg->>'adapter_digest');
- PERFORM rpg.require(cfg->>'mode'='candidate-testing-only' AND cfg->>'pool_digest'=rpg.digest(p) AND date_trunc('minute',a)=a AND p->>'version'='1' AND jsonb_array_length(p->'tiers')=9 AND jsonb_array_length(p->'families')=9,'candidate configuration mismatch');
+ PERFORM rpg.require((cfg->>'mode'='candidate-testing-only' OR (cfg->>'mode'='production' AND cfg->'genesis_required'='true'::jsonb)) AND cfg->>'pool_digest'=rpg.digest(p) AND date_trunc('minute',a)=a AND p->>'version'='1' AND jsonb_array_length(p->'tiers')=9 AND jsonb_array_length(p->'families')=9,'candidate configuration mismatch');
  PERFORM rpg.require((SELECT count(*)=162 AND count(DISTINCT e->>'id')=162 FROM jsonb_array_elements(p->'entries') e),'catalog entry count or identity');
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements_text(p->'tiers') t CROSS JOIN jsonb_array_elements_text(p->'families') f WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'entries') e WHERE e->>'tier'=t AND e->>'family'=f AND e->>'repeat'='stackable independent instance')),'catalog exhaustion');
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'entries') e WHERE NOT(e ?& ARRAY['id','tier','family','name','effect','weight','quantity','repeat','activation','limits','duration','scope']) OR NOT(p->'tiers'?(e->>'tier')) OR NOT(p->'families'?(e->>'family')) OR e->>'repeat' NOT IN ('unique','stackable independent instance') OR jsonb_typeof(e->'weight')<>'number' OR (e->>'weight')!~'^[1-9][0-9]*$' OR jsonb_typeof(e->'quantity')<>'number' OR (e->>'quantity')!~'^[1-9][0-9]*$'),'catalog nested validation');
