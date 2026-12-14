@@ -23,10 +23,10 @@ BEGIN
  PERFORM rpg.keys(v,ARRAY['principal','kind','anchors','laws','inputs','map_id','workspace_id','movement_id','output_id','consent','safe','authorized','basis'],ARRAY['principal','kind','anchors','laws','inputs','map_id','workspace_id','movement_id','output_id','consent','safe','authorized','basis']);
  PERFORM rpg.nonempty(v->>'basis');lim:=tycoon.frontier_limit(kind_value,stage_value);
  PERFORM rpg.require(v->>'principal'=p::text AND v->'consent'='true'::jsonb AND v->'safe'='true'::jsonb AND v->'authorized'='true'::jsonb,'voluntary actual safe authorized frontier use required');
- SELECT coalesce(array_agg(x::uuid ORDER BY x),'{}') INTO anchors FROM jsonb_array_elements_text(v->'anchors') x;
- SELECT coalesce(array_agg(x::uuid ORDER BY x),'{}') INTO laws FROM jsonb_array_elements_text(v->'laws') x;
- SELECT coalesce(array_agg(x::uuid ORDER BY x),'{}') INTO inputs FROM jsonb_array_elements_text(v->'inputs') x;
- PERFORM rpg.require(cardinality(anchors)=(SELECT count(DISTINCT x) FROM unnest(anchors) x) AND cardinality(laws)=(SELECT count(DISTINCT x) FROM unnest(laws) x) AND cardinality(inputs)=(SELECT count(DISTINCT x) FROM unnest(inputs) x),'distinct actual scope identities required');
+ SELECT coalesce(array_agg(j.value::uuid ORDER BY j.value),'{}') INTO anchors FROM jsonb_array_elements_text(v->'anchors') j(value);
+ SELECT coalesce(array_agg(j.value::uuid ORDER BY j.value),'{}') INTO laws FROM jsonb_array_elements_text(v->'laws') j(value);
+ SELECT coalesce(array_agg(j.value::uuid ORDER BY j.value),'{}') INTO inputs FROM jsonb_array_elements_text(v->'inputs') j(value);
+ PERFORM rpg.require(cardinality(anchors)=(SELECT count(DISTINCT j.value) FROM unnest(anchors) j(value)) AND cardinality(laws)=(SELECT count(DISTINCT j.value) FROM unnest(laws) j(value)) AND cardinality(inputs)=(SELECT count(DISTINCT j.value) FROM unnest(inputs) j(value)),'distinct actual scope identities required');
  anchor_base:=CASE WHEN kind_value='route' THEN 2 ELSE 1 END;
  PERFORM rpg.require(cardinality(anchors)>=anchor_base AND cardinality(inputs)>=1,'actual known anchor and supplied inputs required');
  map_ref:=(v->>'map_id')::uuid;
