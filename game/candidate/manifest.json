@@ -627,7 +627,9 @@
         "entry_id": "string",
         "consent": "boolean",
         "skill_id": "string",
-        "basis": "string"
+        "basis": "string",
+        "recipient_id": "string",
+        "outcome_id": "string"
       },
       "required": [
         "delivery_id",

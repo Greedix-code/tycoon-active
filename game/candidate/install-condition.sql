@@ -55,10 +55,10 @@ BEGIN
   total:=(b->>'recovery_n')::numeric+gain;
   a:=CASE WHEN total>=threshold THEN tycoon.condition_new('healthy','',false) ELSE b||jsonb_build_object('recovery_n',total::text) END;
  ELSIF kind_value='remedy' THEN
-  PERFORM rpg.require(v->'consent'='true'::jsonb AND b->>'label'='impaired' AND b->'ordinary'='true'::jsonb,'actual compatible ordinary impairment required');
+  PERFORM rpg.require(v->'consent'='true'::jsonb,'actual voluntary remedy required');
   SELECT * INTO STRICT activation FROM tycoon.reward_activation WHERE fact_id=(v->>'activation_fact')::uuid AND operation_id=op AND revision=rev AND tick=t;
   SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=activation.delivery_id AND principal=p;
-  PERFORM rpg.require(d.entry_id IN('R5-1-A','R5-1-B') AND (d.entry_id='R5-1-B' OR b->>'symptom' IN('ordinary fatigue','ordinary illness')),'exact compatible healing scope required');
+  PERFORM rpg.require((d.entry_id IN('R5-1-A','R5-1-B') AND b->>'label'='impaired' AND b->'ordinary'='true'::jsonb AND (d.entry_id='R5-1-B' OR b->>'symptom' IN('ordinary fatigue','ordinary illness'))) OR (d.entry_id IN('R5-5-A','R5-5-B') AND b->>'label' IN('impaired','injured','critical') AND NOT(b->'ordinary'='true'::jsonb) AND v->>'label'='healthy'),'actual compatible ordinary or higher-order damage remedy required');
   ar:=activation.id;a:=tycoon.condition_new('healthy','',false);
  ELSIF kind_value='risk' THEN
   SELECT jsonb_build_object('before',ba.condition_before,'after',ba.condition_after,'failure',ba.assessment_snapshot->'failure_condition') INTO STRICT risk_result FROM tycoon.breakthrough_attempt ba WHERE ba.source_id=(v->>'conflict_id')::uuid AND ba.operation_id=op AND ba.revision=rev AND ba.tick=t AND ba.principal=p;
@@ -96,7 +96,7 @@ BEGIN
    PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.activity a WHERE a.operation_id=op AND a.from_tick<s.tick AND a.to_tick>rpg.uint(f.data->'from_tick')) AND NOT EXISTS(SELECT 1 FROM tycoon.cultivation_step c WHERE c.operation_id=op AND c.from_tick<s.tick AND c.to_tick>rpg.uint(f.data->'from_tick')),'no double-count active recovery time');
   END IF;
  END LOOP;
- PERFORM rpg.require((SELECT count(*) FROM tycoon.condition_step WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.condition_record') AND NOT EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.operation_id=op AND a.entry_id IN('R5-1-A','R5-1-B') AND NOT EXISTS(SELECT 1 FROM tycoon.condition_step cs WHERE cs.activation_id=a.id AND cs.operation_id=op AND cs.kind='remedy')),'condition and exact healing coverage');
+ PERFORM rpg.require((SELECT count(*) FROM tycoon.condition_step WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.condition_record') AND NOT EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.operation_id=op AND (a.entry_id IN('R5-1-A','R5-1-B') OR (a.entry_id IN('R5-5-A','R5-5-B') AND tycoon.condition_at(rev)->>'label' IN('injured','critical'))) AND NOT EXISTS(SELECT 1 FROM tycoon.condition_step cs WHERE cs.activation_id=a.id AND cs.operation_id=op AND cs.kind='remedy')),'condition and exact healing coverage');
  RETURN jsonb_build_object('status','ok','condition',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x)),'[]') FROM tycoon.condition_step x WHERE operation_id=op)));
 END $$;
 CREATE FUNCTION tycoon.read_condition(i uuid,rev bigint,epoch bigint,cfg text) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
