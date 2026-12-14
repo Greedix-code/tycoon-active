@@ -71,7 +71,7 @@ BEGIN
   PERFORM rpg.require(subject_ref=p AND issuer_ref IS NOT NULL AND issuer_ref<>p AND NOT tycoon.is_controlled(issuer_ref,p) AND EXISTS(SELECT 1 FROM rpg.entities x WHERE id=issuer_ref AND type IN ('tycoon.organization','tycoon.counterparty') AND NOT archived) AND v->'original'='true'::jsonb,'actual independent recognition required');
   PERFORM rpg.nonempty(v->>'standing_key');
   classification_value:=CASE v->>'classification' WHEN 'local' THEN 1 WHEN 'regional' THEN 2 WHEN 'national' THEN 3 WHEN 'multiversal' THEN 5 END;
-  key_value:=issuer_ref::text||':'||v->>'standing_key';
+  key_value:=issuer_ref::text||':'||(v->>'standing_key');
  ELSIF family_value='K' THEN
   PERFORM rpg.require(e.type='tycoon.invention' AND issuer_ref IS NULL AND v->>'standing_key'='' AND v->'original'='true'::jsonb,'actual distinct original creation required, not received blueprint');
   classification_value:=CASE v->>'classification' WHEN 'local_innovation' THEN 2 WHEN 'industry_or_realm' THEN 3 WHEN 'regional_novelty' THEN 4 WHEN 'civilization_principle' THEN 5 WHEN 'foundational_law' THEN 6 END;
