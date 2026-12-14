@@ -125,7 +125,7 @@ BEGIN
  -- Production period settlement is not yet integrated. Stop instead of crossing an unclosed month.
  PERFORM rpg.require(extract(day FROM date_value)<>1 OR EXISTS(SELECT 1 FROM tycoon.month_close WHERE month_start=(date_value-interval '1 month')::date),'month boundary requires period close');
  id:=tycoon.id_for(o.principal,'day:'||n); luck_value:=tycoon.luck(t,id);
- SELECT coalesce((SELECT days_since_issue FROM tycoon.day_receipt WHERE day_index=last_day),0)+1 INTO gap;
+ gap:=tycoon.mission_gap(last_day,t,(ctx->>'revision')::bigint);
  m:=tycoon.day_draw(ctx,id,'tycoon.mission',1000000000); mission:=gap>=7 OR (m->>'result')::bigint<300000000;
  ev:=tycoon.day_draw(ctx,id,'tycoon.system_event',1000000000);
  IF (ev->>'result')::bigint<tycoon.binary(10,100,luck_value) THEN
@@ -232,7 +232,7 @@ BEGIN
  FOR d IN SELECT * FROM tycoon.day_receipt WHERE operation_id=op ORDER BY day_index LOOP
   PERFORM rpg.require(d.id=tycoon.id_for(orig.principal,'day:'||d.day_index) AND d.tick=tycoon.day_tick(orig.anchor,d.day_index) AND d.local_date=tycoon.date_at(orig.anchor,d.day_index) AND (extract(day FROM d.local_date)<>1 OR EXISTS(SELECT 1 FROM tycoon.month_close WHERE month_start=(d.local_date-interval '1 month')::date)),'calendar receipt mismatch');
   l:=tycoon.luck(d.tick,d.id); PERFORM rpg.require(l=d.luck,'daily frozen Luck mismatch');
-  SELECT coalesce((SELECT days_since_issue FROM tycoon.day_receipt WHERE day_index=d.day_index-1),0)+1 INTO gap;
+  gap:=tycoon.mission_gap(d.day_index-1,d.tick,(ctx->>'revision')::bigint);
   a:=tycoon.read_draw(op,d.id,'tycoon.mission',1000000000,d.mission_draw); m:=gap>=7 OR a.result<300000000;
   PERFORM rpg.require(m=d.mission_issued AND d.days_since_issue=CASE WHEN m THEN 0 ELSE gap END,'mission cadence mismatch');
   PERFORM tycoon.check_credit(op,orig.principal,'daily',d.id,1,'standard',d.tick); expected_credits:=expected_credits+1;
@@ -262,10 +262,10 @@ BEGIN
   c:=tycoon.read_draw(op,g.credit_id,'tycoon.entry',bound,g.entry_draw_id); chosen:=elig->tycoon.pick(w,c.result);
   PERFORM rpg.require(g.entry_id=chosen->>'id' AND g.quantity=(chosen->>'quantity')::integer,'grant outcome mismatch');
  END LOOP;
- PERFORM rpg.require(expected_credits+tycoon.progress_credit_count(op)=(SELECT count(*) FROM tycoon.entitlement WHERE operation_id=op) AND expected_offers=(SELECT count(*) FROM tycoon.offers WHERE operation_id=op),'unaccounted System issuance');
+ PERFORM rpg.require(expected_credits+tycoon.progress_credit_count(op)+tycoon.mission_credit_count(op)=(SELECT count(*) FROM tycoon.entitlement WHERE operation_id=op) AND expected_offers=(SELECT count(*) FROM tycoon.offers WHERE operation_id=op),'unaccounted System issuance');
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.fortune_activation x JOIN tycoon.day_receipt y ON y.id=x.day_id WHERE x.operation_id=op AND (y.fortune<>'temporary' OR x.tick<y.tick OR x.expires_tick<>x.tick+10080)),'fortune activation mismatch');
  -- Prohibit raw draws on private System streams: only receipt-linked draws are lawful.
- PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.draws x WHERE x.operation_id=op AND x.stream LIKE 'tycoon.%' AND NOT EXISTS(SELECT 1 FROM tycoon.day_receipt y WHERE y.operation_id=op AND x.id IN (y.mission_draw,y.event_draw,y.kind_draw,y.quality_draw,y.attribute_draw,y.fortune_draw)) AND NOT EXISTS(SELECT 1 FROM tycoon.reward_grant y WHERE y.operation_id=op AND x.id IN (y.rarity_id,y.family_id,y.entry_draw_id))),'unlinked System draw');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.draws x WHERE x.operation_id=op AND x.stream LIKE 'tycoon.%' AND NOT EXISTS(SELECT 1 FROM tycoon.day_receipt y WHERE y.operation_id=op AND x.id IN (y.mission_draw,y.event_draw,y.kind_draw,y.quality_draw,y.attribute_draw,y.fortune_draw)) AND NOT EXISTS(SELECT 1 FROM tycoon.reward_grant y WHERE y.operation_id=op AND x.id IN (y.rarity_id,y.family_id,y.entry_draw_id)) AND NOT tycoon.mission_draw_link(op,x.id)),'unlinked System draw');
  RETURN jsonb_build_object('status','ok','origin',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x)),'[]') FROM tycoon.origin x WHERE operation_id=op)),'days',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.day_index),'[]') FROM tycoon.day_receipt x WHERE operation_id=op)),'credits',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.entitlement x WHERE operation_id=op)),'offers',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.offers x WHERE operation_id=op)),'grants',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.credit_id),'[]') FROM tycoon.reward_grant x WHERE operation_id=op)),'fortune',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.day_id),'[]') FROM tycoon.fortune_activation x WHERE operation_id=op)));
 END $$;
 -- Finance verifier retained byte-for-byte apart from function name. One registered verifier combines both.
