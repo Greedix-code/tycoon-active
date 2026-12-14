@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "testing-only exact-record GM and scalar player interfaces verified; derived reports, role and full projection acceptance open",
+  "status": "testing-only exact GM/player scalar retrieval and authority-filtered world planning verified; derived reports and full role/projection acceptance open",
   "bootstrap": [
     "INDEX.md",
     "infrastructure/status.json",
@@ -70,7 +70,8 @@
         "game/runtime-design.md",
         "game/acceptance.md",
         "design/phase-9c-evidence.md",
-        "design/phase-9d-evidence.md"
+        "design/phase-9d-evidence.md",
+        "design/phase-9e-evidence.md"
       ],
       "records": []
     }
@@ -85,6 +86,7 @@
     "gm": "tycoon.read_gm(i,rev,epoch,cfg,ids,through_tick,task_limit)",
     "player": "tycoon.read_player(i,rev,epoch,cfg,ids)",
     "cultivation_private": "tycoon.cultivation_projection(rev,t)",
-    "authority": "trusted invoker only; exact current installation/revision/epoch/config required for read_gm and read_player; no public grants"
+    "authority": "trusted invoker only; exact current installation/revision/epoch/config required for read_gm and read_player; no public grants",
+    "world_plan": "tycoon.world_advance(i,rev,epoch,cfg,through_tick,scopes,mandates)"
   }
 }

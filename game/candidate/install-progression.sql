@@ -146,15 +146,7 @@ BEGIN
   INSERT INTO tycoon.mastery_achievement(id,skill_id,rank,activity_id,operation_id,revision,ap,activation_id) VALUES(id,skill,rank_value,CASE WHEN activation_ref IS NULL THEN source ELSE NULL END,op,rev,(terms->>'ap')::numeric,activation_ref);
   FOR n IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.issue(ctx,p,'mastery_achievement',id,n,terms->>'class'); END LOOP;
  END LOOP;
- SELECT coalesce(sum(ap),0) INTO total FROM tycoon.mastery_achievement;
- SELECT coalesce(max(stage),1)+1 INTO stage_value FROM tycoon.evolution_grant;
- LOOP
-  terms:=tycoon.evolution_terms(stage_value); EXIT WHEN total<(terms->>'threshold')::numeric;
-  id:=tycoon.id_for(p,'evolution:'||stage_value);
-  INSERT INTO tycoon.evolution_grant VALUES(stage_value,id,(terms->>'threshold')::numeric,terms->>'package',(terms->>'frontier')::integer,op,rev);
-  FOR n IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.issue(ctx,p,'evolution',id,n,terms->>'class'); END LOOP;
-  stage_value:=stage_value+1;
- END LOOP;
+ PERFORM tycoon.settle_evolution(ctx,p);
 END $$;
 CREATE FUNCTION tycoon.progress(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE e rpg.events%ROWTYPE; p uuid; v jsonb; kind_value text; start_value bigint; end_value bigint; engaged_value bigint; targets text[]; target_value text; compat uuid; proof rpg.records%ROWTYPE; n numeric; before_n numeric; before_w numeric; after_w numeric; gain numeric; rev bigint:=(ctx->>'revision')::bigint; op uuid:=(ctx->>'request_id')::uuid;
@@ -231,8 +223,7 @@ BEGIN
    expected_achievements:=expected_achievements+1;
   END LOOP;
  END LOOP;
- SELECT coalesce(sum(ap),0) INTO prior_ap FROM tycoon.mastery_achievement WHERE revision<rev;
- SELECT coalesce(sum(ap),0) INTO after_ap FROM tycoon.mastery_achievement WHERE revision<=rev;
+ prior_ap:=tycoon.ap_total(rev-1); after_ap:=tycoon.ap_total(rev);
  SELECT coalesce(max(stage),1)+1 INTO stage_value FROM tycoon.evolution_grant WHERE revision<rev;
  LOOP
   terms:=tycoon.evolution_terms(stage_value); EXIT WHEN after_ap<(terms->>'threshold')::numeric;
@@ -240,7 +231,9 @@ BEGIN
   SELECT * INTO STRICT ev FROM tycoon.evolution_grant WHERE stage=stage_value;
   PERFORM rpg.require(ev.id=tycoon.id_for(p,'evolution:'||stage_value) AND ev.threshold=(terms->>'threshold')::numeric AND ev.package_code=terms->>'package' AND ev.frontier=(terms->>'frontier')::integer AND ev.operation_id=op AND ev.revision=rev,'evolution package mismatch');
   SELECT to_tick INTO reward_tick FROM tycoon.activity WHERE operation_id=op;
-  IF NOT FOUND THEN SELECT tick INTO STRICT reward_tick FROM tycoon.reward_activation WHERE operation_id=op; END IF;
+  IF NOT FOUND THEN SELECT tick INTO reward_tick FROM tycoon.reward_activation WHERE operation_id=op; END IF;
+  IF reward_tick IS NULL THEN SELECT min(tick) INTO reward_tick FROM tycoon.milestone_achievement WHERE operation_id=op; END IF;
+  PERFORM rpg.require(reward_tick IS NOT NULL AND NOT EXISTS(SELECT 1 FROM tycoon.milestone_achievement mm WHERE mm.operation_id=op AND mm.tick<>reward_tick),'evolution settlement tick mismatch');
   FOR ordinal_value IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.check_credit(op,p,'evolution',ev.id,ordinal_value,terms->>'class',reward_tick); expected_credits:=expected_credits+1; END LOOP;
   expected_evolutions:=expected_evolutions+1; stage_value:=stage_value+1;
  END LOOP;

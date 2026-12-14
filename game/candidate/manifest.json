@@ -714,6 +714,200 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.mission_trigger_fact",
+      "schema_version": 1,
+      "fields": {
+        "trigger_key": "string",
+        "qualifiers": "array",
+        "basis": "string"
+      },
+      "required": [
+        "trigger_key",
+        "qualifiers",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.mission_candidates_fact",
+      "schema_version": 1,
+      "fields": {
+        "offer_id": "string",
+        "candidates": "array",
+        "basis": "string"
+      },
+      "required": [
+        "offer_id",
+        "candidates",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.mission_result_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "objective_key": "string",
+        "criterion": "string",
+        "actual_outcome": "string",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "objective_key",
+        "criterion",
+        "actual_outcome",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.mission_resolution_fact",
+      "schema_version": 1,
+      "fields": {
+        "offer_id": "string",
+        "outcome": "string",
+        "result_id": "string",
+        "basis": "string"
+      },
+      "required": [
+        "offer_id",
+        "outcome",
+        "result_id",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "entity",
+      "name": "tycoon.world_site",
+      "schema_version": 1,
+      "fields": {},
+      "required": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "entity",
+      "name": "tycoon.invention",
+      "schema_version": 1,
+      "fields": {},
+      "required": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.milestone_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "family": "string",
+        "subject_id": "string",
+        "issuer_id": "string",
+        "standing_key": "string",
+        "classification": "string",
+        "basis": "string",
+        "original": "boolean"
+      },
+      "required": [
+        "principal",
+        "family",
+        "subject_id",
+        "issuer_id",
+        "standing_key",
+        "classification",
+        "basis",
+        "original"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.world_plan_fact",
+      "schema_version": 1,
+      "fields": {
+        "task_id": "string",
+        "thread_id": "string",
+        "actor_id": "string",
+        "prior_plan": "string",
+        "kind": "string",
+        "layer": "string",
+        "trigger": "string",
+        "visibility": "string",
+        "mandate_id": "string",
+        "due_tick": "string",
+        "objective": "string",
+        "outcome": "string",
+        "next_step": "string",
+        "basis": "string"
+      },
+      "required": [
+        "task_id",
+        "thread_id",
+        "actor_id",
+        "prior_plan",
+        "kind",
+        "layer",
+        "trigger",
+        "visibility",
+        "mandate_id",
+        "due_tick",
+        "objective",
+        "outcome",
+        "next_step",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.world_resolution_fact",
+      "schema_version": 1,
+      "fields": {
+        "plan_id": "string",
+        "kind": "string",
+        "decision": "string",
+        "outcome": "string",
+        "next_step": "string",
+        "basis": "string"
+      },
+      "required": [
+        "plan_id",
+        "kind",
+        "decision",
+        "outcome",
+        "next_step",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.world_fortune_fact",
+      "schema_version": 1,
+      "fields": {
+        "opportunity_key": "string",
+        "basis": "string"
+      },
+      "required": [
+        "opportunity_key",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
