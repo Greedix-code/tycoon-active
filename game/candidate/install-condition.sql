@@ -46,7 +46,7 @@ BEGIN
  ELSIF kind_value='rest' THEN
   PERFORM rpg.require(b->>'label' IN('impaired','injured','critical') AND v->'consent'='true'::jsonb AND ft<t AND v->>'label'=b->>'label' AND v->>'symptom'=b->>'symptom' AND v->'ordinary'=b->'ordinary','actual voluntary recovery interval and current symptoms required');
   IF b->>'label'='critical' OR b->>'label'='injured' OR b->'ordinary'<>'true'::jsonb THEN
-   SELECT * INTO STRICT treatment FROM rpg.records WHERE id=(v->>'treatment_id')::uuid AND type='tycoon.treatment' AND entity_id=p AND NOT archived AND revision<rev;
+   SELECT * INTO STRICT treatment FROM rpg.records WHERE id=nullif(v->>'treatment_id','')::uuid AND type='tycoon.treatment' AND entity_id=p AND NOT archived AND revision<rev;
    PERFORM rpg.require(treatment.data->>'condition_id'=coalesce(prior::text,'') AND treatment.data->>'symptom'=b->>'symptom' AND treatment.data->'adequate'='true'::jsonb,'actual adequate specific treatment required');
    PERFORM rpg.nonempty(treatment.data->>'basis');
   ELSE PERFORM rpg.require(v->>'treatment_id'='','ordinary rest does not require treatment');END IF;
