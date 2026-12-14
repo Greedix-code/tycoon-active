@@ -149,14 +149,14 @@ BEGIN
  RETURN jsonb_build_object('day_id',id,'day_index',n::text,'mission_pending',mission,'event_pending',kind IS NOT NULL);
 END $$;
 CREATE FUNCTION tycoon.activate_fortune(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE id uuid; t bigint:=rpg.uint(ctx->'tick');
+DECLARE source_day uuid; t bigint:=rpg.uint(ctx->'tick');
 BEGIN
  PERFORM tycoon.guard(ctx,'tycoon.activate_fortune');
  PERFORM rpg.keys(d,ARRAY['day_id'],ARRAY['day_id']);
- id:=(d->>'day_id')::uuid;
- PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.day_receipt WHERE day_receipt.id=id AND fortune='temporary' AND tick<=t),'no available fortune entitlement');
- INSERT INTO tycoon.fortune_activation VALUES(id,t,t+10080,(ctx->>'request_id')::uuid);
- RETURN jsonb_build_object('day_id',id,'expiry_tick',(t+10080)::text);
+ source_day:=(d->>'day_id')::uuid;
+ PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.day_receipt WHERE day_receipt.id=source_day AND fortune='temporary' AND tick<=t),'no available fortune entitlement');
+ INSERT INTO tycoon.fortune_activation VALUES(source_day,t,t+10080,(ctx->>'request_id')::uuid);
+ RETURN jsonb_build_object('day_id',source_day,'expiry_tick',(t+10080)::text);
 END $$;
 CREATE FUNCTION tycoon.owned_before(p uuid,idx bigint) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT coalesce(jsonb_agg(DISTINCT g.entry_id ORDER BY g.entry_id),'[]'::jsonb)

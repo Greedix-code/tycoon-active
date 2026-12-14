@@ -21,8 +21,8 @@ unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEF
 "$PGBIN/initdb" -D "$tmp/data" -A trust --no-locale -E UTF8 >/dev/null
 "$PGBIN/pg_ctl" -D "$tmp/data" -l "$tmp/server.log" -o "-h '' -k '$tmp' -p 55432" -w start >/dev/null
 psql=("$PGBIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$tmp" -p 55432 -U "$(id -un)" -d postgres)
-"${psql[@]}" -1 -f "$engine/core/001_schema.sql" -f "$engine/core/002_helpers.sql" -f "$engine/core/003_turn.sql" -f "$engine/core/004_read.sql" -f "$engine/modules/ledger/install.sql" -f game/candidate/install.sql >/dev/null
-"${psql[@]}" -1 -v "manifest=$(cat game/candidate/manifest.json)" -f game/candidate/finance-smoke.sql >/dev/null
+"${psql[@]}" -1 -f "$engine/core/001_schema.sql" -f "$engine/core/002_helpers.sql" -f "$engine/core/003_turn.sql" -f "$engine/core/004_read.sql" -f "$engine/modules/ledger/install.sql" -f game/candidate/install.sql -v "catalog=$(cat gm/system/reward-pool-v1.json)" -f game/candidate/install-system.sql >/dev/null
+"${psql[@]}" -1 -v "manifest=$(cat game/candidate/manifest.json)" -f game/candidate/finance-smoke.sql -f game/candidate/system-smoke.sql >/dev/null
 "${psql[@]}" <<'SQL' >/dev/null
 DO $$
 DECLARE i rpg.installation%ROWTYPE; o rpg.operations%ROWTYPE;
@@ -33,4 +33,4 @@ BEGIN
  RAISE NOTICE 'fresh candidate receipt verified after commit';
 END $$;
 SQL
-echo "Candidate finance suite passed."
+echo "Candidate finance and System suite passed."
