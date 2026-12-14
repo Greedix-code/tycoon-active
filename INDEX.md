@@ -1,24 +1,18 @@
 # Campaign index
+Resolve main to an exact commit. Design only; no live installation. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes.
 
-Resolve main to an exact commit before reading. Design only; no live installation. Mandatory bootstrap: this INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md and handoff/current.md. Then follow applicable topic routes below; do not load every linked document by default.
-
-| Topic | Location |
+| Topic | Authoritative design route |
 |---|---|
-| Lifecycle and deployment gate | infrastructure/status.json |
-| Upstream release pin | infrastructure/engine-lock.json |
-| Unbound deployment template | infrastructure/binding.example.json |
-| Design charter and roadmap | design/README.md |
-| Decision ledger | design/decisions.md |
-| System mechanics design (approved rules and outstanding work) | design/system-specification.md |
-| Skills and Knowledge design review | design/skills-and-knowledge.md |
-| Character attribute design review | design/character-attributes.md |
-| Cultivation design review | design/cultivation.md |
-| Living World and Narrative design review | design/living-world.md |
-| Economy and commerce design review | design/economy.md |
-| Combat and remaining gameplay design review | design/gameplay.md |
-| GM operating policy | gm/README.md |
-| Retrieval and continuity policy (F-063) | gm/retrieval.md |
-| Project bootstrap replacement | gm/project-instructions.md |
-| Latest design handoff | handoff/current.md |
+| Lifecycle / engine pin | infrastructure/status.json; infrastructure/engine-lock.json |
+| Working consolidated canon | canon/INDEX.md |
+| Private narrative and world standards | gm/narrative/INDEX.md |
+| Private System catalog and cadence | gm/system/README.md |
+| Detailed progression / economy | canon/progression-model.md; canon/economy-model.md |
+| Software design / schema plan | game/runtime-design.md; game/pack-schema-design.json |
+| Acceptance and evidence | game/acceptance.md; design/phase-9-evidence.md |
+| Retrieval / continuity | gm/retrieval.md |
+| Foundational audit | design/reliability-review.md |
+| Owner approvals and historical design evidence | design/decisions.md; design/README.md; original reviewed sections (pinned baseline in canon index) |
+| Unbound deployment template / Project instructions | infrastructure/binding.example.json; gm/project-instructions.md |
 
-Future approved canon belongs under canon/, game runtime configuration under game/, and campaign-specific modules under modules/ only if needed. Private narrative material belongs under gm/narrative/. No approved game manifest, fictional state, or executable deployment workflow exists yet. Do not treat proposed design as approved canon.
+Canon compilation is the working design authority; original owner approvals prevail on conflict. Delegated numerical/content choices are candidate implementation design, not final deployment acceptance. No approved manifest, live binding or gameplay authorization. Do not load all private content or historical sources by default.
