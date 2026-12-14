@@ -1,0 +1,23 @@
+name: Phase 9B isolated source validation
+on:
+  push:
+    branches: ['validation/phase-9b']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Reference tests (no live data)
+        run: node game/runtime/run-reference.mjs
+      - name: Disposable PostgreSQL 16 socket-only source fixture
+        env:
+          PGBIN: /usr/lib/postgresql/16/bin
+        run: |
+          test -x "$PGBIN/postgres"
+          bash game/runtime/run-sql-smoke.sh game/validation/pinned-engine
