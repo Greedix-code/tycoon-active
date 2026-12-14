@@ -21,6 +21,8 @@ BEGIN
   details:=jsonb_build_object('consent',true,'assessment_id',assessment);
   q:=pg_temp.time_req(pg_temp.cult_effects(fid,p,'risk_breakthrough',(b->>'method_id')::uuid,t,t,0,details)||pg_temp.health_effect(hid,p,'risk',prior,'injured','synthetic repairable breakthrough injury',false,t,t,'','',fid::text),sc,t);
   IF attempts=0 THEN
+   PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('record.patch',jsonb_build_object('id',assessment,'expected_revision',(SELECT revision::text FROM rpg.records WHERE id=assessment),'set','{"insight":"1"}'::jsonb),t)),ARRAY['record.patch'],t));checks:=checks+1;
+   PERFORM rpg.require((report->>'success_work_consumed_n')::numeric=CASE WHEN b->>'stage'='10' THEN 0 ELSE (b->>'work_n')::numeric END AND report->>'work_denominator'='12000' AND report->'failure_preserves_cultivation'='true'::jsonb,'actual disclosed work consequence');checks:=checks+1;
    PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.cult_effects(fid,p,'risk_breakthrough',(b->>'method_id')::uuid,t,t,0,details)||pg_temp.health_effect(hid,p,'risk',prior,'injured','synthetic repairable breakthrough injury',false,t,t,'','',fid::text),bare||ARRAY['tycoon.condition_record','tycoon.major_breakthrough'],t));checks:=checks+1;
    PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.cult_effects(fid,p,'risk_breakthrough',(b->>'method_id')::uuid,t,t,0,details||'{"consent":false}')||pg_temp.health_effect(hid,p,'risk',prior,'injured','synthetic repairable breakthrough injury',false,t,t,'','',fid::text),sc,t));checks:=checks+1;
    PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.cult_effects(fid,p,'risk_breakthrough',(b->>'method_id')::uuid,t,t,0,details),sc,t));checks:=checks+1;
