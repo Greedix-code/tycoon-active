@@ -44,11 +44,12 @@ CREATE FUNCTION tycoon.portfolio_value(v jsonb,p uuid,rev bigint) RETURNS jsonb 
 DECLARE item jsonb;k text;rates jsonb:='{}';org uuid;asset_ref uuid;actual_title tycoon.title_step%ROWTYPE;seen_org uuid[]:='{}';seen_asset uuid[]:='{}';
  personal_cash numeric;personal_assets numeric:=0;personal_debt numeric;system_debt numeric:=0;company_cash numeric;company_value numeric;share numeric;
  controlled_share numeric:=0;minority_share numeric:=0;controlled_value numeric:=0;controlled_cash numeric:=0;net_value numeric;
- expected_orgs bigint;expected_assets bigint;other_assets numeric;companies_count bigint;tr record;
+ expected_orgs bigint;expected_assets bigint;other_assets numeric;companies_count bigint;tr record;node record;standalone jsonb:='{}';values_map jsonb:='{}';child_value numeric;group_base numeric;root_value numeric;
 BEGIN
  PERFORM rpg.keys(v,ARRAY['principal','scope','basis','rates','companies','assets','other_assets','personal_liabilities'],ARRAY['principal','scope','basis','rates','companies','assets','other_assets','personal_liabilities']);
- PERFORM rpg.require(v->>'principal'=p::text AND v->>'scope'='reconciled_direct_no_internal_holdings' AND jsonb_typeof(v->'rates')='array' AND jsonb_typeof(v->'companies')='array' AND jsonb_typeof(v->'assets')='array','complete reviewed direct ownership scope required');
+ PERFORM rpg.require(v->>'principal'=p::text AND v->>'scope' IN('reconciled_direct_no_internal_holdings','reconciled_ownership_forest') AND jsonb_typeof(v->'rates')='array' AND jsonb_typeof(v->'companies')='array' AND jsonb_typeof(v->'assets')='array','complete reviewed direct ownership scope required');
  PERFORM rpg.nonempty(v->>'basis');
+ PERFORM rpg.require(v->>'scope'='reconciled_ownership_forest' OR NOT EXISTS(SELECT 1 FROM tycoon.ownership_forest(p,rev) z WHERE z.depth>0),'nested holdings require reconciled forest valuation');
  FOR item IN SELECT value FROM jsonb_array_elements(v->'rates') LOOP
   PERFORM rpg.keys(item,ARRAY['currency','numerator','denominator','quote_key','basis'],ARRAY['currency','numerator','denominator','quote_key','basis']);
   k:=item->>'currency';PERFORM rpg.nonempty(item->>'quote_key');PERFORM rpg.nonempty(item->>'basis');
@@ -76,13 +77,26 @@ BEGIN
   seen_org:=array_append(seen_org,org);
   company_cash:=tycoon.owner_cash_cr(org,rev,rates);
   -- Independent productive assets exclude liquid balances and internal/equity claims; multiple applies only to sustainable operating earnings.
-  company_value:=greatest(0,company_cash+tycoon.decimal(item->'productive_assets_cr')+12*tycoon.signed_decimal(item->'monthly_profit_cr')*tycoon.decimal(item->'multiple')-tycoon.decimal(item->'external_liabilities_cr'));
-  IF tycoon.control_at(org,p,rev) THEN
-   controlled_value:=controlled_value+company_value;controlled_cash:=controlled_cash+company_cash;controlled_share:=controlled_share+share*company_value;
-  ELSE minority_share:=minority_share+share*company_value;END IF;
+  company_value:=company_cash+tycoon.decimal(item->'productive_assets_cr')+12*tycoon.signed_decimal(item->'monthly_profit_cr')*tycoon.decimal(item->'multiple')-tycoon.decimal(item->'external_liabilities_cr');
+  standalone:=standalone||jsonb_build_object(org::text,company_value::text);
+  IF tycoon.control_at(org,p,rev) THEN controlled_cash:=controlled_cash+company_cash;END IF;
  END LOOP;
- SELECT count(*) INTO expected_orgs FROM rpg.entities e WHERE e.type='tycoon.organization' AND tycoon.fraction_at(e.id,p,rev)>0;
+ SELECT count(*) INTO expected_orgs FROM tycoon.ownership_forest(p,rev);
  PERFORM rpg.require(expected_orgs=cardinality(seen_org),'unreconciled actual equity valuations');
+ -- Compute bottom-up equity values (parent claims included once); group gross excludes controlled internal shares.
+ FOR node IN SELECT * FROM tycoon.ownership_forest(p,rev) z ORDER BY z.depth DESC,z.org LOOP
+  SELECT coalesce(sum(x.edge_fraction*(values_map->>x.org::text)::numeric),0) INTO child_value FROM tycoon.ownership_forest(p,rev) x WHERE x.parent=node.org;
+  root_value:=greatest(0,(standalone->>node.org::text)::numeric+child_value);
+  values_map:=values_map||jsonb_build_object(node.org::text,root_value::text);
+  IF node.depth=0 THEN
+   IF node.controlled THEN controlled_share:=controlled_share+node.share*root_value;
+   ELSE minority_share:=minority_share+node.share*root_value;END IF;
+  END IF;
+  IF node.controlled THEN
+   SELECT coalesce(sum(x.edge_fraction*(values_map->>x.org::text)::numeric),0) INTO child_value FROM tycoon.ownership_forest(p,rev) x WHERE x.parent=node.org AND NOT x.controlled;
+   controlled_value:=controlled_value+greatest(0,(standalone->>node.org::text)::numeric+child_value);
+  END IF;
+ END LOOP;
  net_value:=round(personal_cash+personal_assets+other_assets+controlled_share+minority_share-personal_debt-system_debt,2);
  companies_count:=tycoon.operating_count(p,rev);
  RETURN jsonb_build_object('currency','CR','personal_cash_equivalent',round(personal_cash,2)::text,'personal_assets',round(personal_assets+other_assets,2)::text,

@@ -88,7 +88,7 @@ BEGIN
  PERFORM rpg.keys(r.data,ARRAY['principal','organization','ownership_fraction','control_basis'],ARRAY['principal','organization','ownership_fraction','control_basis']);
  owner:=(r.data->>'organization')::uuid; frac:=tycoon.decimal(r.data->'ownership_fraction');
  PERFORM rpg.require(r.entity_id=p AND (r.data->>'principal')::uuid=p AND owner<>p AND frac>0 AND frac<=1 AND ((frac>0.5 AND r.data->>'control_basis'='majority') OR r.data->>'control_basis'='verified_governance') AND EXISTS(SELECT 1 FROM rpg.entities WHERE id=owner AND type='tycoon.organization' AND NOT archived) AND NOT EXISTS(SELECT 1 FROM tycoon.treasury t JOIN rpg_ledger.accounts a ON a.id=t.issuer WHERE a.owner_id=owner),'invalid control evidence');
- PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.equity_step WHERE organization=owner) AND NOT EXISTS(SELECT 1 FROM tycoon.control_change WHERE organization=owner),'existing ownership history requires explicit amendment');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.equity_step WHERE organization=owner) AND NOT EXISTS(SELECT 1 FROM tycoon.control_change WHERE organization=owner) AND NOT EXISTS(SELECT 1 FROM tycoon.subsidiary_edges(9223372036854775807) x WHERE x.child=owner),'existing ownership history requires explicit amendment');
  INSERT INTO tycoon.control VALUES(owner,r.id,(ctx->>'request_id')::uuid,frac,to_jsonb(r));
  RETURN jsonb_build_object('owner_id',owner,'evidence_id',r.id);
 END $$;
@@ -229,7 +229,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM tycoon.authority) THEN
   PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg_ledger.transfers t JOIN rpg_ledger.accounts a ON a.id=t.debit JOIN rpg_ledger.accounts b ON b.id=t.credit CROSS JOIN tycoon.authority p
    WHERE t.operation_id=op AND (tycoon.is_controlled(a.owner_id,p.principal) OR tycoon.is_controlled(b.owner_id,p.principal) OR EXISTS(SELECT 1 FROM tycoon.treasury x WHERE x.issuer IN (t.debit,t.credit)))
-   AND NOT EXISTS(SELECT 1 FROM tycoon.finance f2 WHERE f2.operation_id=op AND t.id IN (f2.external_id,f2.system_id)) AND NOT tycoon.period_transfer_link(op,t.id) AND NOT tycoon.economic_transfer_link(op,t.id) AND NOT tycoon.title_transfer_link(op,t.id) AND NOT tycoon.equity_transfer_link(op,t.id) AND NOT tycoon.genesis_transfer_link(op,t.id)),'unverified controlled ledger transfer');
+   AND NOT EXISTS(SELECT 1 FROM tycoon.finance f2 WHERE f2.operation_id=op AND t.id IN (f2.external_id,f2.system_id)) AND NOT tycoon.period_transfer_link(op,t.id) AND NOT tycoon.economic_transfer_link(op,t.id) AND NOT tycoon.title_transfer_link(op,t.id) AND NOT tycoon.equity_transfer_link(op,t.id) AND NOT tycoon.genesis_transfer_link(op,t.id) AND NOT tycoon.subsidiary_transfer_link(op,t.id)),'unverified controlled ledger transfer');
  END IF;
  RETURN jsonb_build_object('status','ok','authority_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY principal),'[]') FROM tycoon.authority a WHERE operation_id=op)),'treasury_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY currency),'[]') FROM tycoon.treasury t WHERE operation_id=op)),'control_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY owner_id),'[]') FROM tycoon.control c WHERE operation_id=op)),'finance_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(z) ORDER BY z.seq),'[]') FROM tycoon.finance z WHERE z.operation_id=op)));
 END $$;

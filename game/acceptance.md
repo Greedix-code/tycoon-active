@@ -24,3 +24,5 @@ Phase 9M evidence: design/phase-9m-evidence.md. Actual condition recovery, ordin
 Phase 9N evidence: design/phase-9n-evidence.md. Disclosed conventional premature breakthrough with genuine risk draw, explicit authority, atomic condition/cultivation consequences and recovery verified. Partial-preparation/high-law risk and remaining reward/accounting acceptance open.
 
 Phase 9O evidence: design/phase-9o-evidence.md. Two genuine accrued settlements, actual pre-month-end control transition, frozen monthly line import, no duplicate revenue/expense/rebate verified. Dedicated mid-month equity sale, later refund/debt edges, nested/noncontrolled, barter, wealth review and actual scale acceptance remain.
+
+Phase 9P: design/phase-9p-evidence.md. Funded nested corporate equity, ownership forest and bottom-up consolidation verified; remaining independent operations and graph/accounting edges in T-21. Baseline scale evidence reused.

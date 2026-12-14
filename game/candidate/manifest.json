@@ -1631,6 +1631,39 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.subsidiary_fact",
+      "schema_version": 1,
+      "fields": {
+        "kind": "string",
+        "fraction": "string",
+        "debit": "string",
+        "credit": "string",
+        "amount": "string",
+        "payment_id": "string",
+        "actor": "string",
+        "mandate": "string",
+        "basis": "string",
+        "parent": "string",
+        "child": "string"
+      },
+      "required": [
+        "kind",
+        "fraction",
+        "debit",
+        "credit",
+        "amount",
+        "payment_id",
+        "actor",
+        "mandate",
+        "basis",
+        "parent",
+        "child"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
