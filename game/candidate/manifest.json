@@ -714,6 +714,80 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.mission_trigger_fact",
+      "schema_version": 1,
+      "fields": {
+        "trigger_key": "string",
+        "qualifiers": "array",
+        "basis": "string"
+      },
+      "required": [
+        "trigger_key",
+        "qualifiers",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.mission_candidates_fact",
+      "schema_version": 1,
+      "fields": {
+        "offer_id": "string",
+        "candidates": "array",
+        "basis": "string"
+      },
+      "required": [
+        "offer_id",
+        "candidates",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.mission_result_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "objective_key": "string",
+        "criterion": "string",
+        "actual_outcome": "string",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "objective_key",
+        "criterion",
+        "actual_outcome",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.mission_resolution_fact",
+      "schema_version": 1,
+      "fields": {
+        "offer_id": "string",
+        "outcome": "string",
+        "result_id": "string",
+        "basis": "string"
+      },
+      "required": [
+        "offer_id",
+        "outcome",
+        "result_id",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
