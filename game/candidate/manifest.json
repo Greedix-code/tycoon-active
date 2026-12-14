@@ -1014,6 +1014,37 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.equity_fact",
+      "schema_version": 1,
+      "fields": {
+        "organization": "string",
+        "kind": "string",
+        "fraction": "string",
+        "debit": "string",
+        "credit": "string",
+        "amount": "string",
+        "payment_id": "string",
+        "actor": "string",
+        "mandate": "string",
+        "basis": "string"
+      },
+      "required": [
+        "organization",
+        "kind",
+        "fraction",
+        "debit",
+        "credit",
+        "amount",
+        "payment_id",
+        "actor",
+        "mandate",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {

@@ -75,7 +75,7 @@ $$;
 CREATE FUNCTION tycoon.title_visible(title_ref uuid,asset_text text,rev bigint) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT EXISTS(SELECT 1 FROM tycoon.title_step s JOIN tycoon.authority a ON tycoon.control_at(s.to_owner,a.principal,rev)
  WHERE s.title_id=title_ref AND s.asset_id::text=asset_text AND s.revision<=rev AND NOT EXISTS(SELECT 1 FROM tycoon.title_step z WHERE z.asset_id=s.asset_id AND z.revision<=rev AND z.revision>s.revision))
- OR EXISTS(SELECT 1 FROM rpg.entities e WHERE e.id::text=asset_text AND e.type='tycoon.organization')
+ OR EXISTS(SELECT 1 FROM tycoon.equity_step es JOIN tycoon.reward_delivery d ON d.id=es.reward_delivery_id JOIN tycoon.authority a ON a.principal=es.principal WHERE d.actual_record=title_ref AND es.organization::text=asset_text AND es.revision<=rev AND NOT EXISTS(SELECT 1 FROM tycoon.equity_step newer WHERE newer.organization=es.organization AND newer.revision>es.revision AND newer.revision<=rev))
 $$;
 CREATE FUNCTION tycoon.title_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE op uuid:=(args->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;p uuid;req jsonb;s tycoon.title_step%ROWTYPE;f rpg.events%ROWTYPE;d tycoon.reward_delivery%ROWTYPE;payment tycoon.finance%ROWTYPE;tr rpg_ledger.transfers%ROWTYPE;v jsonb;expected jsonb;rr rpg.records%ROWTYPE;
