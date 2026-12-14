@@ -222,7 +222,7 @@ BEGIN
   a:=tycoon.read_draw(op,d.id,'tycoon.mission',1000000000,d.mission_draw); m:=gap>=7 OR a.result<300000000;
   PERFORM rpg.require(m=d.mission_issued AND d.days_since_issue=CASE WHEN m THEN 0 ELSE gap END,'mission cadence mismatch');
   PERFORM tycoon.check_credit(op,orig.principal,'daily',d.id,1,'standard',d.tick); expected_credits:=expected_credits+1;
-  IF m THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers WHERE day_id=d.id AND kind='mission' AND operation_id=op),'missing mission offer'); expected_offers:=expected_offers+1; END IF;
+  IF m THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers z WHERE z.day_id=d.id AND z.kind='mission' AND z.operation_id=op),'missing mission offer'); expected_offers:=expected_offers+1; END IF;
   a:=tycoon.read_draw(op,d.id,'tycoon.system_event',1000000000,d.event_draw); kind:=NULL; quality:=false; f:=NULL; ai:=NULL;
   IF a.result<tycoon.binary(10,100,l) THEN
    b:=tycoon.read_draw(op,d.id,'tycoon.event_kind',100,d.kind_draw); kind:=tycoon.pick(ARRAY[30,25,20,15,10]::bigint[],b.result)+1;
@@ -230,7 +230,7 @@ BEGIN
    IF kind=1 OR kind=2 THEN PERFORM tycoon.check_credit(op,orig.principal,'event',d.id,1,CASE WHEN kind=1 THEN 'standard' ELSE 'premium' END,d.tick); expected_credits:=expected_credits+1; END IF;
    IF kind=2 THEN
     a:=tycoon.read_draw(op,d.id,'tycoon.fortune_variant',1000000000,d.fortune_draw); f:=tycoon.fortune_variant(l,a.result);
-    IF f='temporary' THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers WHERE day_id=d.id AND kind='temporary_fortune' AND operation_id=op),'missing temporary fortune'); expected_offers:=expected_offers+1; END IF;
+    IF f='temporary' THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers z WHERE z.day_id=d.id AND z.kind='temporary_fortune' AND z.operation_id=op),'missing temporary fortune'); expected_offers:=expected_offers+1; END IF;
    END IF;
    IF kind=4 THEN a:=tycoon.read_draw(op,d.id,'tycoon.event_attribute',8,d.attribute_draw); ai:=a.result::integer; END IF;
    IF kind IN (3,4,5) THEN PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.offers z WHERE z.day_id=d.id AND z.kind=CASE kind WHEN 3 THEN 'discovery' WHEN 4 THEN 'resonance' ELSE 'service' END AND z.operation_id=op),'missing event entitlement'); expected_offers:=expected_offers+1; END IF;
