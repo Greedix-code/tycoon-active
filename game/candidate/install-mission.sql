@@ -120,6 +120,10 @@ BEGIN
  END IF;
  RETURN jsonb_build_object('status',f.data->>'outcome','offer_id',m.offer_id);
 END $$;
+CREATE FUNCTION tycoon.mission_gap(last_day bigint,t bigint,rev bigint) RETURNS integer LANGUAGE sql STABLE SET search_path=pg_catalog AS $
+ SELECT CASE WHEN EXISTS(SELECT 1 FROM tycoon.mission_check m WHERE m.issued AND m.revision<rev AND m.tick>=coalesce((SELECT d.tick FROM tycoon.day_receipt d WHERE d.day_index=last_day),0) AND m.tick<t)
+ THEN 1 ELSE coalesce((SELECT d.days_since_issue FROM tycoon.day_receipt d WHERE d.day_index=last_day),0)+1 END
+$;
 CREATE FUNCTION tycoon.mission_credit_count(op uuid) RETURNS integer LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT count(*)::integer FROM tycoon.entitlement WHERE operation_id=op AND source_kind='mission'
 $$;
@@ -131,6 +135,7 @@ DECLARE op uuid:=(args->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::big
 BEGIN
  SELECT principal INTO p FROM tycoon.origin;
  SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
+ PERFORM rpg.require(NOT(EXISTS(SELECT 1 FROM tycoon.mission_check WHERE operation_id=op) AND EXISTS(SELECT 1 FROM tycoon.day_receipt WHERE operation_id=op)),'separate daily boundary and event mission checks');
  FOR c IN SELECT * FROM tycoon.mission_check WHERE operation_id=op LOOP
   SELECT * INTO STRICT f FROM rpg.events WHERE id=c.source_id AND type='tycoon.mission_trigger_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=c.tick;
   r:=tycoon.read_draw(op,c.source_id,'tycoon.mission',1000000000,c.draw_id);
