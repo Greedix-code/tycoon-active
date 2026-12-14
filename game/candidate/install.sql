@@ -159,16 +159,16 @@ BEGIN
  SELECT * INTO STRICT tr FROM tycoon.treasury WHERE currency=a.denomination;
  amount:=tycoon.decimal(v->'amount'); segment:=nullif(v->>'segment_id','')::uuid;
  PERFORM rpg.nonempty(v->>'actual_basis');
- PERFORM rpg.require(r.entity_id=a.owner_id AND a.nonnegative AND a.denomination=b.denomination AND a.id<>b.id AND a.id<>tr.issuer AND b.id<>tr.issuer AND tycoon.is_controlled(a.owner_id,p) AND amount>0 AND tycoon.available(a.id,segment)>=amount AND classification IN ('external','internal','circular'),'invalid actual or unfunded payment');
+ PERFORM rpg.require(r.entity_id=a.owner_id AND a.nonnegative AND a.denomination=b.denomination AND a.id<>b.id AND a.id<>tr.issuer AND b.id<>tr.issuer AND (tycoon.is_controlled(a.owner_id,p) OR (segment IS NOT NULL AND EXISTS(SELECT 1 FROM tycoon.operating_segment s WHERE s.id=segment AND NOT s.rebate_eligible))) AND amount>0 AND tycoon.available(a.id,segment)>=amount AND classification IN ('external','internal','circular'),'invalid actual or unfunded payment');
  PERFORM tycoon.validate_operating_payment(ctx,segment,a.id,b.id,classification);
  source_id:=tycoon.commercial_source(ctx,v,'payment',a.id,b.id,amount);
- auth:=tycoon.mandate_snapshot(ctx,p,actor,a.id,'tycoon.payment',mid);
- eligible:=classification='external' AND NOT tycoon.is_controlled(b.owner_id,p) AND a.owner_id<>b.owner_id;
+ IF NOT tycoon.is_controlled(a.owner_id,p) THEN PERFORM tycoon.guard(ctx,'tycoon.independent_operations');auth:=tycoon.independent_management(p,actor,a.id,mid,(ctx->>'revision')::bigint,'tycoon.payment');ELSE auth:=tycoon.mandate_snapshot(ctx,p,actor,a.id,'tycoon.payment',mid);END IF;
+ eligible:=tycoon.is_controlled(a.owner_id,p) AND classification='external' AND NOT tycoon.is_controlled(b.owner_id,p) AND a.owner_id<>b.owner_id;
  rate:=CASE WHEN eligible THEN 2 ELSE 0 END; gross:=amount*rate; debt0:=tycoon.debt(a.denomination); net:=greatest(0,gross-debt0); debt1:=greatest(0,debt0-gross);
  eid:=tycoon.transfer(ctx,r.id,'external',a.id,b.id,amount);
  IF net>0 THEN sid:=tycoon.transfer(ctx,r.id,'system',tr.issuer,tr.beneficiary,net); END IF;
  INSERT INTO tycoon.finance(id,operation_id,revision,source_id,kind,original_id,debit,credit,currency,amount,eligible,rate,gross_rebate,net_system,debt_before,debt_after,principal,actor,mandate_id,evidence,authority_snapshot,external_id,system_id)
- VALUES(r.id,(ctx->>'request_id')::uuid,(ctx->>'revision')::bigint,source_id,'payment',NULL,a.id,b.id,a.denomination,amount,eligible,rate,gross,net,debt0,debt1,p,actor,mid,jsonb_build_object('record',to_jsonb(r),'payer_controlled',true,'recipient_controlled',tycoon.is_controlled(b.owner_id,p),'payer_owner',a.owner_id,'recipient_owner',b.owner_id),auth,eid,sid) RETURNING * INTO f;
+ VALUES(r.id,(ctx->>'request_id')::uuid,(ctx->>'revision')::bigint,source_id,'payment',NULL,a.id,b.id,a.denomination,amount,eligible,rate,gross,net,debt0,debt1,p,actor,mid,jsonb_build_object('record',to_jsonb(r),'payer_controlled',tycoon.is_controlled(a.owner_id,p),'recipient_controlled',tycoon.is_controlled(b.owner_id,p),'payer_owner',a.owner_id,'recipient_owner',b.owner_id),auth,eid,sid) RETURNING * INTO f;
  IF segment IS NOT NULL THEN INSERT INTO tycoon.operating_payment VALUES(f.id,segment,(ctx->>'request_id')::uuid); END IF;
  RETURN jsonb_build_object('id',f.id,'amount',amount::text,'rebate',gross::text,'rebate_cash',net::text,'rebate_obligation',debt1::text,'currency',a.denomination);
 END $$;
@@ -187,9 +187,9 @@ BEGIN
  PERFORM rpg.nonempty(v->>'actual_basis');
  PERFORM rpg.require(orig.principal=p AND r.entity_id=(SELECT owner_id FROM rpg_ledger.accounts WHERE id=orig.debit) AND amount>0 AND reversed+amount<=orig.amount,'invalid cumulative refund');
  source_id:=tycoon.commercial_source(ctx,v,'refund',orig.credit,orig.debit,amount);
- auth:=tycoon.mandate_snapshot(ctx,p,actor,orig.debit,'tycoon.refund',mid);
+ IF NOT tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=orig.debit),p) AND orig.evidence->'payer_controlled'='false'::jsonb THEN PERFORM tycoon.guard(ctx,'tycoon.independent_operations');auth:=tycoon.independent_management(p,actor,orig.debit,mid,(ctx->>'revision')::bigint,'tycoon.refund');ELSE auth:=tycoon.mandate_snapshot(ctx,p,actor,orig.debit,'tycoon.refund',mid);END IF;
  gross:=amount*orig.rate; debt0:=tycoon.debt(orig.currency);
- PERFORM rpg.require(NOT tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=orig.credit),p) OR tycoon.available(orig.credit)>=amount,'refund would consume reserved funds');
+ PERFORM rpg.require(tycoon.available(orig.credit)>=amount,'refund would consume reserved funds');
  eid:=tycoon.transfer(ctx,r.id,'external',orig.credit,orig.debit,amount);
  paid:=least(gross,greatest(0,tycoon.available(tr.beneficiary))); debt1:=debt0+gross-paid;
  IF paid>0 THEN sid:=tycoon.transfer(ctx,r.id,'system',tr.beneficiary,tr.issuer,paid); END IF;
@@ -211,8 +211,8 @@ BEGIN
   PERFORM rpg.require(fact.type='tycoon.commercial_fact' AND fact.visibility='private' AND fact.tick<=ext.tick AND fact.revision<=f.revision AND fact.data->>'kind'=f.kind AND (fact.data->>'debit')::uuid=f.debit AND (fact.data->>'credit')::uuid=f.credit AND tycoon.decimal(fact.data->'amount')=f.amount AND fact.data->>'classification'=CASE WHEN f.kind='payment' THEN basis->>'classification' ELSE 'refund' END AND basis->>'actual_basis'=f.source_id::text,'commercial fact mismatch');
   PERFORM rpg.require(tycoon.decimal(basis->'amount')=f.amount AND basis->>'actor'=f.actor::text,'frozen evidence mismatch');
   IF f.kind='payment' THEN
-   PERFORM rpg.require(f.evidence->>'payer_owner'=(SELECT owner_id::text FROM rpg_ledger.accounts WHERE id=f.debit) AND f.evidence->>'recipient_owner'=(SELECT owner_id::text FROM rpg_ledger.accounts WHERE id=f.credit) AND tycoon.control_at((f.evidence->>'payer_owner')::uuid,f.principal,f.revision) AND (f.evidence->>'recipient_controlled')::boolean=tycoon.control_at((f.evidence->>'recipient_owner')::uuid,f.principal,f.revision),'historical control evidence mismatch');
-   expected:=basis->>'classification'='external' AND f.evidence->'recipient_controlled'='false'::jsonb AND f.evidence->>'payer_owner'<>f.evidence->>'recipient_owner';
+   PERFORM rpg.require(f.evidence->>'payer_owner'=(SELECT owner_id::text FROM rpg_ledger.accounts WHERE id=f.debit) AND f.evidence->>'recipient_owner'=(SELECT owner_id::text FROM rpg_ledger.accounts WHERE id=f.credit) AND (f.evidence->>'payer_controlled')::boolean=tycoon.control_at((f.evidence->>'payer_owner')::uuid,f.principal,f.revision) AND (f.evidence->'payer_controlled'='true'::jsonb OR (EXISTS(SELECT 1 FROM tycoon.operating_payment z JOIN tycoon.operating_segment sg ON sg.id=z.segment_id WHERE z.payment_id=f.id AND NOT sg.rebate_eligible) AND f.authority_snapshot=tycoon.independent_management(f.principal,f.actor,f.debit,f.mandate_id,f.revision,'tycoon.payment'))) AND (f.evidence->>'recipient_controlled')::boolean=tycoon.control_at((f.evidence->>'recipient_owner')::uuid,f.principal,f.revision),'historical control evidence mismatch');
+   expected:=f.evidence->'payer_controlled'='true'::jsonb AND basis->>'classification'='external' AND f.evidence->'recipient_controlled'='false'::jsonb AND f.evidence->>'payer_owner'<>f.evidence->>'recipient_owner';
    PERFORM rpg.require(f.eligible=expected AND f.rate=CASE WHEN expected THEN 2 ELSE 0 END AND f.net_system=greatest(0,f.gross_rebate-f.debt_before) AND f.debt_after=greatest(0,f.debt_before-f.gross_rebate),'payment calculation mismatch');
   ELSE
    SELECT * INTO STRICT o FROM tycoon.finance WHERE id=f.original_id AND kind='payment';
@@ -228,7 +228,7 @@ BEGIN
  -- The dedicated genesis/funding/period adapters will need their own verified receipt links.
  IF EXISTS(SELECT 1 FROM tycoon.authority) THEN
   PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg_ledger.transfers t JOIN rpg_ledger.accounts a ON a.id=t.debit JOIN rpg_ledger.accounts b ON b.id=t.credit CROSS JOIN tycoon.authority p
-   WHERE t.operation_id=op AND (tycoon.is_controlled(a.owner_id,p.principal) OR tycoon.is_controlled(b.owner_id,p.principal) OR EXISTS(SELECT 1 FROM tycoon.treasury x WHERE x.issuer IN (t.debit,t.credit)))
+   WHERE t.operation_id=op AND (tycoon.is_controlled(a.owner_id,p.principal) OR tycoon.is_controlled(b.owner_id,p.principal) OR EXISTS(SELECT 1 FROM tycoon.treasury x WHERE x.issuer IN (t.debit,t.credit)) OR EXISTS(SELECT 1 FROM tycoon.operating_segment sg JOIN rpg.operations ro ON ro.id=sg.operation_id WHERE sg.company=t.debit AND NOT sg.rebate_eligible AND coalesce(ro.committed_revision,(ro.request->>'expected_revision')::bigint+1)<=t.revision AND NOT EXISTS(SELECT 1 FROM tycoon.month_close mc WHERE mc.month_start=sg.month_start AND mc.revision<t.revision) AND NOT EXISTS(SELECT 1 FROM tycoon.segment_close ec WHERE ec.segment_id=sg.id AND ec.revision<t.revision)))
    AND NOT EXISTS(SELECT 1 FROM tycoon.finance f2 WHERE f2.operation_id=op AND t.id IN (f2.external_id,f2.system_id)) AND NOT tycoon.period_transfer_link(op,t.id) AND NOT tycoon.economic_transfer_link(op,t.id) AND NOT tycoon.title_transfer_link(op,t.id) AND NOT tycoon.equity_transfer_link(op,t.id) AND NOT tycoon.genesis_transfer_link(op,t.id) AND NOT tycoon.subsidiary_transfer_link(op,t.id)),'unverified controlled ledger transfer');
  END IF;
  RETURN jsonb_build_object('status','ok','authority_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY principal),'[]') FROM tycoon.authority a WHERE operation_id=op)),'treasury_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY currency),'[]') FROM tycoon.treasury t WHERE operation_id=op)),'control_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY owner_id),'[]') FROM tycoon.control c WHERE operation_id=op)),'finance_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(z) ORDER BY z.seq),'[]') FROM tycoon.finance z WHERE z.operation_id=op)));

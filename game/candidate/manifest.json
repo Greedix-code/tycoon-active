@@ -1664,6 +1664,26 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.independent_management",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "organization": "string",
+        "account": "string",
+        "actions": "array",
+        "basis": "string"
+      },
+      "required": [
+        "organization",
+        "account",
+        "actions",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
