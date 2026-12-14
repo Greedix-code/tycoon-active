@@ -57,6 +57,49 @@ CREATE TABLE tycoon.month_rebate(
  gross numeric NOT NULL CHECK(gross>=0),net numeric NOT NULL CHECK(net>=0),debt_before numeric NOT NULL CHECK(debt_before>=0),debt_after numeric NOT NULL CHECK(debt_after>=0),
  transfer_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),PRIMARY KEY(month_start,currency),CHECK((net=0)=(transfer_id IS NULL))
 );
+
+-- Prospective, append-only split at a fictional day boundary. Original terms retained for verification.
+CREATE TABLE tycoon.segment_amendment(
+ id uuid PRIMARY KEY REFERENCES rpg.events(id),segment_id uuid NOT NULL REFERENCES tycoon.operating_segment(id),
+ operation_id uuid NOT NULL UNIQUE REFERENCES rpg.operations(id),revision bigint NOT NULL,tick bigint NOT NULL,
+ end_date date NOT NULL,quote jsonb NOT NULL,planned_minor numeric NOT NULL CHECK(planned_minor>=0),revenue_minor numeric NOT NULL CHECK(revenue_minor>=0),
+ authority_snapshot jsonb NOT NULL,evidence jsonb NOT NULL,UNIQUE(segment_id,revision)
+);
+CREATE INDEX segment_amendment_history ON tycoon.segment_amendment(segment_id,revision DESC);
+CREATE FUNCTION tycoon.segment_at(sid uuid,rev bigint) RETURNS tycoon.operating_segment LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE s tycoon.operating_segment%ROWTYPE;a tycoon.segment_amendment%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT s FROM tycoon.operating_segment WHERE id=sid;
+ SELECT * INTO a FROM tycoon.segment_amendment WHERE segment_id=sid AND revision<=rev ORDER BY revision DESC LIMIT 1;
+ IF FOUND THEN s.end_date:=a.end_date;s.quote:=a.quote;s.planned_minor:=a.planned_minor;s.revenue_minor:=a.revenue_minor;END IF;
+ RETURN s;
+END $$;
+CREATE FUNCTION tycoon.amend_terms(sid uuid,v jsonb,rev bigint,t bigint) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE s tycoon.operating_segment%ROWTYPE;o tycoon.origin%ROWTYPE;boundary date;end_value date;q jsonb;terms jsonb;
+BEGIN
+ PERFORM rpg.keys(v,ARRAY['segment_id','end_date','actor','mandate','basis'],ARRAY['segment_id','end_date','actor','mandate','basis']);
+ PERFORM rpg.nonempty(v->>'basis');PERFORM rpg.require(v->>'segment_id'=sid::text,'amendment source mismatch');
+ s:=tycoon.segment_at(sid,rev-1);SELECT * INTO STRICT o FROM tycoon.origin;
+ boundary:=tycoon.date_at(o.anchor,tycoon.day_index(o.anchor,t));end_value:=(v->>'end_date')::date;
+ PERFORM rpg.require(v->>'end_date'=end_value::text AND t=tycoon.day_tick(o.anchor,tycoon.day_index(o.anchor,t)) AND end_value=greatest(boundary,s.start_date) AND end_value<s.end_date AND end_value>=s.start_date,'only prospective day-boundary shortening or cancellation permitted');
+ -- Fixed committed costs remain due, and already paid expenses never disappear.
+ q:=jsonb_set(s.quote,'{days}',to_jsonb((end_value-s.start_date)::text));terms:=tycoon.segment_quote(q,0);
+ RETURN jsonb_build_object('end_date',end_value::text,'quote',q,'planned_minor',terms->>'expense','revenue_minor',terms->>'revenue');
+END $$;
+CREATE FUNCTION tycoon.amend_segment(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE f rpg.events%ROWTYPE;s tycoon.operating_segment%ROWTYPE;o tycoon.origin%ROWTYPE;v jsonb;terms jsonb;auth jsonb;actor uuid;mid uuid;
+ op uuid:=(ctx->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;t bigint:=rpg.uint(ctx->'tick');
+BEGIN
+ PERFORM tycoon.guard(ctx,'tycoon.amend_segment');PERFORM rpg.keys(d,ARRAY['fact_id'],ARRAY['fact_id']);
+ SELECT * INTO STRICT f FROM rpg.events WHERE id=(d->>'fact_id')::uuid AND type='tycoon.segment_amendment_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=t;
+ v:=f.data;s:=tycoon.segment_at((v->>'segment_id')::uuid,rev-1);SELECT * INTO STRICT o FROM tycoon.origin;
+ PERFORM rpg.require((SELECT tick FROM rpg.installation)=t AND NOT EXISTS(SELECT 1 FROM tycoon.month_close WHERE month_start=s.month_start) AND tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.company),o.principal),'actual open controlled segment required');
+ actor:=(v->>'actor')::uuid;mid:=nullif(v->>'mandate','')::uuid;
+ auth:=tycoon.mandate_snapshot(ctx,o.principal,actor,s.company,'tycoon.amend_segment',mid);
+ terms:=tycoon.amend_terms(s.id,v,rev,t);
+ INSERT INTO tycoon.segment_amendment VALUES(f.id,s.id,op,rev,t,(terms->>'end_date')::date,terms->'quote',(terms->>'planned_minor')::numeric,(terms->>'revenue_minor')::numeric,auth,v);
+ RETURN jsonb_build_object('status','amended','segment_id',s.id,'end_date',terms->>'end_date','reserved',tycoon.reserved_balance(s.company)::text);
+END $$;
 CREATE FUNCTION tycoon.paid_minor(sid uuid,before_revision bigint DEFAULT NULL) RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT trunc(coalesce(sum((f.amount-coalesce((SELECT sum(r.amount) FROM tycoon.finance r WHERE r.original_id=f.id AND (before_revision IS NULL OR r.revision<before_revision)),0))*power(10::numeric,s.decimals)),0))
  FROM tycoon.operating_payment a JOIN tycoon.finance f ON f.id=a.payment_id JOIN tycoon.operating_segment s ON s.id=a.segment_id
@@ -64,7 +107,7 @@ CREATE FUNCTION tycoon.paid_minor(sid uuid,before_revision bigint DEFAULT NULL) 
 $$;
 CREATE FUNCTION tycoon.reserved_balance(account uuid,exclude_segment uuid DEFAULT NULL) RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT coalesce(sum(greatest(0,s.planned_minor-tycoon.paid_minor(s.id))/power(10::numeric,s.decimals)),0)
- FROM tycoon.operating_segment s WHERE s.company=account AND s.id IS DISTINCT FROM exclude_segment AND NOT EXISTS(SELECT 1 FROM tycoon.month_close c WHERE c.month_start=s.month_start)
+ FROM tycoon.operating_segment orig CROSS JOIN LATERAL tycoon.segment_at(orig.id,9223372036854775807) s WHERE orig.company=account AND orig.id IS DISTINCT FROM exclude_segment AND NOT EXISTS(SELECT 1 FROM tycoon.month_close c WHERE c.month_start=s.month_start)
 $$;
 CREATE FUNCTION tycoon.available(account uuid,segment uuid DEFAULT NULL) RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT tycoon.balance(account)-tycoon.reserved_balance(account,segment)
@@ -73,7 +116,7 @@ CREATE FUNCTION tycoon.validate_operating_payment(ctx jsonb,segment uuid,a uuid,
 DECLARE s tycoon.operating_segment%ROWTYPE; o tycoon.origin%ROWTYPE; local_date date;
 BEGIN
  IF segment IS NULL THEN RETURN; END IF;
- SELECT * INTO STRICT s FROM tycoon.operating_segment WHERE id=segment;
+ s:=tycoon.segment_at(segment,(ctx->>'revision')::bigint);
  SELECT * INTO STRICT o FROM tycoon.origin;
  local_date:=tycoon.date_at(o.anchor,tycoon.day_index(o.anchor,rpg.uint(ctx->'tick')));
  PERFORM rpg.require(s.company=a AND s.vendor=b AND classification='external' AND s.start_date<=local_date AND local_date<s.end_date AND NOT EXISTS(SELECT 1 FROM tycoon.month_close c WHERE c.month_start=s.month_start),'payment outside operating segment');
@@ -94,7 +137,7 @@ BEGIN
  SELECT (config#>'{modules,ledger,config,denominations}'->>a.denomination)::integer INTO STRICT dp FROM rpg.installation;
  start_day:=(v->>'start_date')::date; end_day:=(v->>'end_date')::date; month_day:=date_trunc('month',start_day)::date; next_month:=(month_day+interval '1 month')::date;
  local_day:=tycoon.date_at(o.anchor,tycoon.day_index(o.anchor,rpg.uint(ctx->'tick')));
- PERFORM rpg.require(v->>'start_date'=start_day::text AND v->>'end_date'=end_day::text AND start_day>=local_day AND end_day>start_day AND end_day<=next_month AND r.entity_id=a.owner_id AND a.owner_id<>o.principal AND tycoon.is_controlled(a.owner_id,o.principal) AND a.nonnegative AND a.denomination=b.denomination AND a.denomination=c.denomination AND NOT tycoon.is_controlled(b.owner_id,o.principal) AND NOT tycoon.is_controlled(c.owner_id,o.principal) AND b.id<>c.id AND b.id<>tr.issuer AND c.id<>tr.issuer AND NOT EXISTS(SELECT 1 FROM tycoon.operating_segment s WHERE s.company=a.id AND s.start_date<end_day AND start_day<s.end_date),'invalid or overlapping operating segment');
+ PERFORM rpg.require(v->>'start_date'=start_day::text AND v->>'end_date'=end_day::text AND start_day>=local_day AND end_day>start_day AND end_day<=next_month AND r.entity_id=a.owner_id AND a.owner_id<>o.principal AND tycoon.is_controlled(a.owner_id,o.principal) AND a.nonnegative AND a.denomination=b.denomination AND a.denomination=c.denomination AND NOT tycoon.is_controlled(b.owner_id,o.principal) AND NOT tycoon.is_controlled(c.owner_id,o.principal) AND b.id<>c.id AND b.id<>tr.issuer AND c.id<>tr.issuer AND NOT EXISTS(SELECT 1 FROM tycoon.operating_segment orig CROSS JOIN LATERAL tycoon.segment_at(orig.id,(ctx->>'revision')::bigint) s WHERE orig.company=a.id AND s.start_date<end_day AND start_day<s.end_date AND s.start_date<s.end_date),'invalid or overlapping operating segment');
  quote:=v->'quote'; q:=tycoon.segment_quote(quote,0);
  PERFORM rpg.require(tycoon.minor(quote->'days')=end_day-start_day AND tycoon.minor(quote->'month_days')=next_month-month_day,'operating period day basis mismatch');
  planned:=(q->>'expense')::numeric; revenue:=(q->>'revenue')::numeric;
@@ -130,7 +173,7 @@ BEGIN
  month_id:=tycoon.id_for(o.principal,'month:'||month_value);
  SELECT count(*) INTO n FROM tycoon.operating_segment WHERE month_start=month_value;
  INSERT INTO tycoon.month_close VALUES(month_value,month_id,t,op,rev,n);
- FOR s IN SELECT * FROM tycoon.operating_segment WHERE month_start=month_value ORDER BY start_date,id LOOP
+ FOR s IN SELECT effective.* FROM tycoon.operating_segment orig CROSS JOIN LATERAL tycoon.segment_at(orig.id,rev) effective WHERE orig.month_start=month_value ORDER BY effective.start_date,effective.id LOOP
   PERFORM rpg.require(tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.company),o.principal) AND NOT tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.customer),o.principal) AND NOT tycoon.is_controlled((SELECT owner_id FROM rpg_ledger.accounts WHERE id=s.vendor),o.principal),'operating control changed; resolve actual period');
   auth:=tycoon.mandate_snapshot(ctx,o.principal,s.actor,s.company,'tycoon.period',s.mandate_id);
   paid:=tycoon.paid_minor(s.id,rev); q:=tycoon.segment_quote(s.quote,paid); due:=(q->>'due')::numeric; revenue_id:=NULL; expense_id:=NULL;
@@ -154,8 +197,15 @@ CREATE FUNCTION tycoon.period_transfer_link(op uuid,tid uuid) RETURNS boolean LA
  OR EXISTS(SELECT 1 FROM tycoon.month_close c JOIN tycoon.month_rebate r USING(month_start) WHERE c.operation_id=op AND tid=r.transfer_id)
 $$;
 CREATE FUNCTION tycoon.period_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE op uuid:=(args->>'request_id')::uuid; c tycoon.month_close%ROWTYPE; l tycoon.month_line%ROWTYPE; s tycoon.operating_segment%ROWTYPE; q jsonb; r tycoon.month_rebate%ROWTYPE; tr tycoon.treasury%ROWTYPE; expected numeric; t rpg_ledger.transfers%ROWTYPE;
+DECLARE op uuid:=(args->>'request_id')::uuid; c tycoon.month_close%ROWTYPE; l tycoon.month_line%ROWTYPE; s tycoon.operating_segment%ROWTYPE; q jsonb; r tycoon.month_rebate%ROWTYPE; tr tycoon.treasury%ROWTYPE; expected numeric; t rpg_ledger.transfers%ROWTYPE; am tycoon.segment_amendment%ROWTYPE; fact rpg.events%ROWTYPE; req jsonb;
 BEGIN
+ SELECT request INTO STRICT req FROM rpg.operations WHERE id=op;
+ FOR am IN SELECT * FROM tycoon.segment_amendment WHERE operation_id=op LOOP
+  SELECT * INTO STRICT fact FROM rpg.events WHERE id=am.id AND type='tycoon.segment_amendment_fact' AND visibility='private' AND operation_id=op AND revision=am.revision AND tick=am.tick;
+  q:=tycoon.amend_terms(am.segment_id,fact.data,am.revision,am.tick);
+  PERFORM rpg.require(am.revision=(ctx->>'revision')::bigint AND am.evidence=fact.data AND am.end_date::text=q->>'end_date' AND am.quote=q->'quote' AND am.planned_minor=(q->>'planned_minor')::numeric AND am.revenue_minor=(q->>'revenue_minor')::numeric AND am.authority_snapshot->>'actor'=fact.data->>'actor','prospective amendment evidence mismatch');
+ END LOOP;
+ PERFORM rpg.require((SELECT count(*) FROM tycoon.segment_amendment WHERE operation_id=op)=(SELECT count(*) FROM jsonb_array_elements(req->'effects') e WHERE e->>'action'='tycoon.amend_segment'),'amendment coverage mismatch');
  FOR s IN SELECT * FROM tycoon.operating_segment WHERE operation_id=op LOOP
   q:=tycoon.segment_quote(s.quote,0);
   PERFORM rpg.require(s.planned_minor=(q->>'expense')::numeric AND s.revenue_minor=(q->>'revenue')::numeric AND s.end_date-s.start_date=tycoon.minor(s.quote->'days'),'registered segment mismatch');
@@ -165,7 +215,7 @@ BEGIN
  FOR c IN SELECT * FROM tycoon.month_close WHERE operation_id=op LOOP
   PERFORM rpg.require(c.segment_count=(SELECT count(*) FROM tycoon.operating_segment WHERE month_start=c.month_start) AND c.segment_count=(SELECT count(*) FROM tycoon.month_line WHERE month_start=c.month_start),'month coverage mismatch');
   FOR l IN SELECT * FROM tycoon.month_line WHERE month_start=c.month_start LOOP
-   SELECT * INTO STRICT s FROM tycoon.operating_segment WHERE id=l.segment_id AND month_start=c.month_start;
+   s:=tycoon.segment_at(l.segment_id,c.revision); PERFORM rpg.require(s.month_start=c.month_start,'month segment mismatch');
    q:=tycoon.segment_quote(s.quote,tycoon.paid_minor(s.id,c.revision));
    PERFORM rpg.require(l.revenue_minor=(q->>'revenue')::numeric AND l.paid_minor=tycoon.paid_minor(s.id,c.revision) AND l.due_minor=(q->>'due')::numeric AND l.gross_rebate_minor=2*l.due_minor,'month quote mismatch');
    IF l.revenue_minor>0 THEN
@@ -188,18 +238,18 @@ BEGIN
    ELSE PERFORM rpg.require(r.transfer_id IS NULL,'unexpected period rebate'); END IF;
   END LOOP;
  END LOOP;
- RETURN jsonb_build_object('status','ok','segments',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.operating_segment x WHERE operation_id=op)),'links',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.payment_id),'[]') FROM tycoon.operating_payment x WHERE operation_id=op)),'close',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x)),'[]') FROM tycoon.month_close x WHERE operation_id=op)),'lines',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.segment_id),'[]') FROM tycoon.month_line x JOIN tycoon.month_close y USING(month_start) WHERE y.operation_id=op)),'rebates',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.currency),'[]') FROM tycoon.month_rebate x JOIN tycoon.month_close y USING(month_start) WHERE y.operation_id=op)));
+ RETURN jsonb_build_object('status','ok','amendments',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.segment_amendment x WHERE operation_id=op)),'segments',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.operating_segment x WHERE operation_id=op)),'links',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.payment_id),'[]') FROM tycoon.operating_payment x WHERE operation_id=op)),'close',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x)),'[]') FROM tycoon.month_close x WHERE operation_id=op)),'lines',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.segment_id),'[]') FROM tycoon.month_line x JOIN tycoon.month_close y USING(month_start) WHERE y.operation_id=op)),'rebates',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.currency),'[]') FROM tycoon.month_rebate x JOIN tycoon.month_close y USING(month_start) WHERE y.operation_id=op)));
 END $$;
 DO $$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY ARRAY['operating_segment','operating_payment','month_close','month_line','month_rebate'] LOOP
+ FOREACH t IN ARRAY ARRAY['operating_segment','operating_payment','month_close','month_line','month_rebate','segment_amendment'] LOOP
   EXECUTE format('ALTER TABLE tycoon.%I ENABLE ROW LEVEL SECURITY',t);
   EXECUTE format('CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.%I FOR EACH STATEMENT EXECUTE FUNCTION rpg.reject_mutation()',t);
  END LOOP;
 END $$;
 INSERT INTO rpg.handlers VALUES
  ('tycoon.register_segment','tycoon','tycoon.register_segment(jsonb,jsonb)'),
- ('tycoon.period','tycoon','tycoon.period(jsonb,jsonb)');
+ ('tycoon.period','tycoon','tycoon.period(jsonb,jsonb)'),('tycoon.amend_segment','tycoon','tycoon.amend_segment(jsonb,jsonb)');
 REVOKE ALL ON ALL TABLES IN SCHEMA tycoon FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tycoon FROM PUBLIC;

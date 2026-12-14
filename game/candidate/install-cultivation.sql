@@ -233,14 +233,14 @@ BEGIN
  SELECT tycoon.decimal(attributes->attr) INTO STRICT b FROM tycoon.progress_origin;
  w:=tycoon.work_fixed('training',tycoon.prior_numerator('training',attr,rev,through_tick));
  c:=tycoon.cultivation_at(rev,through_tick);
- RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick)*tycoon.cultivation_factor((c->>'realm')::integer,(c->>'stage')::integer,attr);
+ RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick)+tycoon.resonance_bonus(attr,rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick)*tycoon.cultivation_factor((c->>'realm')::integer,(c->>'stage')::integer,attr);
 END $$;
 CREATE OR REPLACE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;a jsonb;w jsonb;e jsonb;h jsonb;k jsonb;v jsonb;
+DECLARE f jsonb;s jsonb;p jsonb;x jsonb;y jsonb;z jsonb;m jsonb;a jsonb;w jsonb;e jsonb;h jsonb;k jsonb;v jsonb;ev jsonb;
 BEGIN
- f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args); z:=tycoon.cultivation_verify(ctx,args); m:=tycoon.mission_verify(ctx,args); a:=tycoon.milestone_verify(ctx,args); w:=tycoon.world_verify(ctx,args); e:=tycoon.economic_verify(ctx,args); h:=tycoon.title_verify(ctx,args); k:=tycoon.equity_verify(ctx,args); v:=tycoon.portfolio_verify(ctx,args);
- PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok' AND z->>'status'='ok' AND m->>'status'='ok' AND a->>'status'='ok' AND w->>'status'='ok' AND e->>'status'='ok' AND h->>'status'='ok' AND k->>'status'='ok' AND v->>'status'='ok','candidate module verification');
- RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y,'cultivation',z,'mission',m,'milestones',a,'world',w,'economic',e,'title',h,'equity',k,'portfolio',v);
+ f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args); z:=tycoon.cultivation_verify(ctx,args); m:=tycoon.mission_verify(ctx,args); a:=tycoon.milestone_verify(ctx,args); w:=tycoon.world_verify(ctx,args); e:=tycoon.economic_verify(ctx,args); h:=tycoon.title_verify(ctx,args); k:=tycoon.equity_verify(ctx,args); v:=tycoon.portfolio_verify(ctx,args); ev:=tycoon.event_verify(ctx,args);
+ PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok' AND z->>'status'='ok' AND m->>'status'='ok' AND a->>'status'='ok' AND w->>'status'='ok' AND e->>'status'='ok' AND h->>'status'='ok' AND k->>'status'='ok' AND v->>'status'='ok' AND ev->>'status'='ok','candidate module verification');
+ RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y,'cultivation',z,'mission',m,'milestones',a,'world',w,'economic',e,'title',h,'equity',k,'portfolio',v,'events',ev);
 END $$;
 DO $$
 DECLARE t text;
