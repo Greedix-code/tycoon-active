@@ -489,7 +489,9 @@
     "tycoon": {
       "version": "0.2.0-candidate",
       "config": {
-        "mode": "candidate-testing-only"
+        "mode": "candidate-testing-only",
+        "anchor": "2146-05-09T16:40:00",
+        "pool_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_CATALOG"
       }
     }
   },
