@@ -29,7 +29,7 @@ CREATE FUNCTION tycoon.fraction_at(owner uuid,p uuid,rev bigint) RETURNS numeric
 $$;
 CREATE FUNCTION tycoon.equity_open_guard(org uuid) RETURNS void LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 BEGIN
- PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.operating_segment s JOIN rpg_ledger.accounts a ON a.id=s.company JOIN rpg_ledger.accounts b ON b.id=s.customer JOIN rpg_ledger.accounts c ON c.id=s.vendor WHERE org IN(a.owner_id,b.owner_id,c.owner_id) AND NOT EXISTS(SELECT 1 FROM tycoon.month_close m WHERE m.month_start=s.month_start)),'equity change requires prior affected operating obligations resolved');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.operating_segment s JOIN rpg_ledger.accounts a ON a.id=s.company JOIN rpg_ledger.accounts b ON b.id=s.customer JOIN rpg_ledger.accounts c ON c.id=s.vendor WHERE org IN(a.owner_id,b.owner_id,c.owner_id) AND NOT EXISTS(SELECT 1 FROM tycoon.month_close m WHERE m.month_start=s.month_start) AND NOT EXISTS(SELECT 1 FROM tycoon.segment_close ec WHERE ec.segment_id=s.id)),'equity change requires prior affected operating obligations resolved');
 END $$;
 CREATE FUNCTION tycoon.equity_terms(v jsonb,p uuid,rev bigint) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE org uuid;old_frac numeric;new_frac numeric;a rpg_ledger.accounts%ROWTYPE;b rpg_ledger.accounts%ROWTYPE;kind_value text:=v->>'kind';amount numeric;

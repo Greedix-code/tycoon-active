@@ -31,7 +31,7 @@ BEGIN
  SELECT * INTO STRICT f FROM rpg.events WHERE id=(d->>'fact_id')::uuid AND type='tycoon.control_change_fact' AND visibility='private' AND operation_id=op AND revision=rev AND tick=t;
  org:=(f.data->>'organization')::uuid;PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.equity_step WHERE organization=org),'settled equity requires explicit equity exchange, not governance shortcut');prior_value:=tycoon.control_at(org,p,rev-1);new_value:=tycoon.control_terms(f.data,p);
  -- Do not rewrite or discard committed operating obligations; resolve affected periods first.
- PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.operating_segment s JOIN rpg_ledger.accounts a ON a.id=s.company JOIN rpg_ledger.accounts b ON b.id=s.customer JOIN rpg_ledger.accounts c ON c.id=s.vendor WHERE org IN (a.owner_id,b.owner_id,c.owner_id) AND NOT EXISTS(SELECT 1 FROM tycoon.month_close m WHERE m.month_start=s.month_start)),'control change requires settlement of affected open operating segments');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.operating_segment s JOIN rpg_ledger.accounts a ON a.id=s.company JOIN rpg_ledger.accounts b ON b.id=s.customer JOIN rpg_ledger.accounts c ON c.id=s.vendor WHERE org IN (a.owner_id,b.owner_id,c.owner_id) AND NOT EXISTS(SELECT 1 FROM tycoon.month_close m WHERE m.month_start=s.month_start) AND NOT EXISTS(SELECT 1 FROM tycoon.segment_close ec WHERE ec.segment_id=s.id)),'control change requires settlement of affected open operating segments');
  INSERT INTO tycoon.control_change VALUES(f.id,org,p,op,rev,t,prior_value,new_value,tycoon.decimal(f.data->'ownership_fraction'),f.data);
  RETURN jsonb_build_object('status','recorded','organization',org,'controlled',new_value);
 END $$;
