@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "production configuration approved; not deployed; game/test-process.md owns current evidence coverage and retest planning; historical phase reports on demand",
+  "status": "independent design-zero installation verified; external backup/live acceptance pending; game/test-process.md owns evidence coverage and retest planning",
   "bootstrap": [
     "INDEX.md",
     "infrastructure/status.json",

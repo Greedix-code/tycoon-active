@@ -1,5 +1,5 @@
 # Campaign index
-Resolve main to an exact commit. Approved production configuration; independent deployment authorized; no live installation. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes. Before planning any implementation/validation work, read game/test-process.md (current coverage, evidence and retest criteria).
+Resolve main to an exact commit. Approved production configuration; independent installation verified at design zero; live acceptance pending. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes. Before planning any implementation/validation work, read game/test-process.md (current coverage, evidence and retest criteria).
 
 | Topic | Authoritative design route |
 |---|---|
@@ -14,6 +14,6 @@ Resolve main to an exact commit. Approved production configuration; independent 
 | Retrieval / continuity | gm/retrieval.md; game/runtime/retrieval-index.json |
 | Foundational audit | design/reliability-review.md |
 | Owner approvals and historical design evidence | design/decisions.md; design/README.md; original reviewed sections (pinned baseline in canon index) |
-| Unbound deployment template / Project instructions | infrastructure/binding.example.json; gm/project-instructions.md |
+| Verified installation binding / Project instructions | infrastructure/binding.json; infrastructure/binding.example.json; gm/project-instructions.md |
 
-Canon compilation is the working design authority; original owner approvals prevail on conflict. The owner approved the exact production manifest and canon on 2026-12-14, subject to the accepted streamlined scope recorded in game/test-process.md. Independent deployment authorized on 2026-12-14; no live binding, activation or gameplay authorization. Do not load all private content or historical sources by default.
+Canon compilation is the working design authority; original owner approvals prevail on conflict. The owner approved the exact production manifest and canon on 2026-12-14, subject to the accepted streamlined scope recorded in game/test-process.md. Independent deployment authorized on 2026-12-14; verified installation binding at infrastructure/binding.json. External backup and live acceptance pending; no activation or gameplay authorization. Do not load all private content or historical sources by default.

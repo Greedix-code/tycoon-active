@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "release_id": "0.1.0-rc.1",
+  "runtime_version": "0.1.0-dev",
+  "interface_version": 1,
+  "core_source_commit": "738da5e53138b638e467796c994eb640a09d2a3e",
+  "core_archive_sha256": "5f2d432f471285ef6187f1da279be83d469ba851a6fdb424ef08df68c04c2f6e",
+  "game_repository": "Greedix-code/tycoon-game-II",
+  "canon_ref": "a67df7166622dd4443932eb642dddd3f90ba5903",
+  "provider": "supabase",
+  "database_project_id": "exfhctmfpdmgegauczga",
+  "installation_id": "3d667574-50c2-4d1e-af82-40e3921f7df8",
+  "backup_destination": null,
+  "game_manifest_path": "game/candidate/manifest.json",
+  "gm_policy_path": "gm/README.md",
+  "handoff_path": "handoff/current.md",
+  "config_digest": "773c4588485be397d66f40a89e36a59dcf7874bcaf0b2ac2c8314ae11234c95b",
+  "pack_ref": "2477e41a0509dd6b084672ff7777adcc5f1fff87",
+  "release_commit": "071e4f826a5403a103c2c96e848f5008daad3c97",
+  "integration_archive_sha256": "d7f352fedb7ee80db961627d59864ce6b24caeca0c1f45f22d34c2190dcf4971"
+}
