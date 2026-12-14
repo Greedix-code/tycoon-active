@@ -1,6 +1,6 @@
 # Economy and commerce — design review v0.1
 
-Status: economic philosophy and independent pricing approved under F-064; currency and economic scale approved under F-065; business ownership and automated operations approved under F-066; dedicated monthly settlement approved under F-067. Currency specifics, economic calibration, detailed commerce mechanics and implementation remain outstanding. No fictional state created.
+Status: economic philosophy and independent pricing approved under F-064; currency and economic scale approved under F-065; business ownership and automated operations approved under F-066; dedicated monthly settlement approved under F-067; investments and streamlined-world direction approved under F-068. Currency specifics, economic calibration, detailed commerce mechanics and implementation remain outstanding. No fictional state created.
 
 ## 1. Economic philosophy — approved (F-064)
 
@@ -32,6 +32,14 @@ Genuine expenditure already settled during a month must not be charged or rebate
 
 Benchmark ordinary gameplay and monthly settlement latency separately, including the F-066 enterprise workload scales, correctness, retries, compact outputs and extended skips. Exact monthly boundary, execution workflow, accounting models and performance remain outstanding implementation and validation work. No actual settlement or fictional time advancement authorized here.
 
-## 6. Remaining review topics
+## 6. Investments and acquisitions — approved (F-068)
 
-Investments and acquisitions (pending prior proposal), ordinary versus martial commerce, detailed income/expense and settlement semantics, private market calibration and acceptance tests. Test independent quotes, multi-currency exact accounting, genuine exchange constraints, nonmonetary valuation, approved rebate interactions, automated enterprise operations, dedicated monthly settlement, intra-month funding and scalable consolidated reporting. Exact accounting and implementation remain outstanding.
+Support public/private equity, corporate acquisitions and mergers, residential/commercial/industrial real estate, productive assets and natural resources, intellectual property and licensing, financial instruments, and extraordinary/multiversal assets. Ownership and control confer genuine economic, social and strategic benefits. The economic engine tracks ownership, returns, distributions and independent valuations; acquisitions settle immediately and recurring financial performance is processed through dedicated monthly settlement under F-067. Genuine eligible expenditures receive the approved System rebate. Competent management may identify, evaluate and execute opportunities within actual standing mandates. Exceptional intelligence, knowledge and Luck confer genuine advantages. No artificial portfolio limits or compulsory diversification. Exact models, valuation and settlement rules remain delegated implementation and validation work.
+
+## 7. Streamlined world and minimal process — explicit owner direction (F-068)
+
+This is a frictionless power-fantasy game, not a simulation of real life. Favor simple processes with very few steps. A player states an objective or selects an option, and authorized routine execution resolves it without needless procedural dialogue, approval chains, paperwork, regulatory simulations, administrative delays or invented prerequisites. Competent delegates may complete the whole process within authority without further player steps. Preserve genuine independent prices, meaningful choices, conflict, resource constraints, earned advantages, exact verified accounting and reserved authority. Do not confuse these essential mechanics with a need to reproduce real-world institutions or procedural complexity. Use the simplest sufficient underlying economic model, avoiding unnecessary simulation even behind the scenes; automate and aggregate recurring calculations. Do not add mechanics merely because they exist in reality. Apply this direction throughout gameplay design and test representative acquisitions, purchases and delegated projects for unnecessary steps and latency. This reinforces F-010, F-057–F-061 and F-064–F-067, not a waiver of technical integrity or actual authority.
+
+## 8. Remaining review topics
+
+Ordinary versus martial commerce, necessary income/expense and settlement semantics, private market calibration and acceptance tests. Prefer minimal additional mechanics; exact accounting, automated settlement, simplified process and scalability implementation remain outstanding.
