@@ -1,6 +1,6 @@
 # Campaign index
 
-Resolve main to an exact commit before reading. This is a design repository; no live installation exists.
+Resolve main to an exact commit before reading. Design only; no live installation. Mandatory bootstrap: this INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md and handoff/current.md. Then follow applicable topic routes below; do not load every linked document by default.
 
 | Topic | Location |
 |---|---|
@@ -15,6 +15,7 @@ Resolve main to an exact commit before reading. This is a design repository; no 
 | Cultivation design review | design/cultivation.md |
 | Living World and Narrative design review | design/living-world.md |
 | GM operating policy | gm/README.md |
+| Retrieval and continuity policy (F-063) | gm/retrieval.md |
 | Project bootstrap replacement | gm/project-instructions.md |
 | Latest design handoff | handoff/current.md |
 
