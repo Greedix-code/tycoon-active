@@ -120,10 +120,10 @@ BEGIN
  END IF;
  RETURN jsonb_build_object('status',f.data->>'outcome','offer_id',m.offer_id);
 END $$;
-CREATE FUNCTION tycoon.mission_gap(last_day bigint,t bigint,rev bigint) RETURNS integer LANGUAGE sql STABLE SET search_path=pg_catalog AS $
+CREATE FUNCTION tycoon.mission_gap(last_day bigint,t bigint,rev bigint) RETURNS integer LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT CASE WHEN EXISTS(SELECT 1 FROM tycoon.mission_check m WHERE m.issued AND m.revision<rev AND m.tick>=coalesce((SELECT d.tick FROM tycoon.day_receipt d WHERE d.day_index=last_day),0) AND m.tick<t)
  THEN 1 ELSE coalesce((SELECT d.days_since_issue FROM tycoon.day_receipt d WHERE d.day_index=last_day),0)+1 END
-$;
+$$;
 CREATE FUNCTION tycoon.mission_credit_count(op uuid) RETURNS integer LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT count(*)::integer FROM tycoon.entitlement WHERE operation_id=op AND source_kind='mission'
 $$;
