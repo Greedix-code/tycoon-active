@@ -11,12 +11,12 @@ Design only; no finalized canon, runtime manifest, installation or gameplay stat
 - F-048–F-056: cultivation — design/cultivation.md.
 - F-057–F-063: living world, meaningful conflict, delegation, standing mandates, flexible time, narrative presentation, autonomous events and modular private bible — design/living-world.md; gm/retrieval.md.
 - F-064–F-070: independent economy, currency/scale, automated enterprise module (10/100/1,000/10,000 workload tests), monthly settlement, investments, streamlined commerce and essential financial records — design/economy.md.
-- F-071: narrative-driven combat and conflict resolution — design/gameplay.md (review in progress).
+- F-071–F-072: narrative-driven combat, conflict resolution and condition-based health — design/gameplay.md (review in progress).
 
 Prior foundational reviews complete; remaining gameplay review underway, not implementation acceptance. Full owner approvals remain in design/decisions.md. Prior detailed handoff preserved at c4ad4128a318033bce53cb44888cadd08ed054c8; historical only, not current authority. Retrieve applicable exact source rules instead of rereading all prior approvals.
 
 ## Next
 
-Next: health, injury and recovery, then minimal remaining gameplay foundations one section at a time. Avoid real-life simulation and unnecessary procedural complexity. Then private world and reward content, detailed progression/evolution formulas and registries, time/event/authority semantics, modular canon and retrieval indexes, game pack/module choices, implementation and prelaunch validation (including retrieval performance and recovery). Preserve delegated mystery, no arbitrary ceilings, no inherited mechanics and no unnecessary micromanagement. No database queries, fictional state, installation or play until separately authorized under project instructions.
+Next: social relationships, reputation and influence, then close remaining gameplay foundations if no material gaps remain. Avoid real-life simulation and unnecessary procedural complexity. Then private world and reward content, detailed progression/evolution formulas and registries, time/event/authority semantics, modular canon and retrieval indexes, game pack/module choices, implementation and prelaunch validation (including retrieval performance and recovery). Preserve delegated mystery, no arbitrary ceilings, no inherited mechanics and no unnecessary micromanagement. No database queries, fictional state, installation or play until separately authorized under project instructions.
 
 Project bootstrap matches gm/project-instructions.md as previously verified. Removal of obsolete project sources was not independently verified. Resolve exact main at next chat.
