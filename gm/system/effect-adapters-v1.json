@@ -1,0 +1,2019 @@
+{
+  "version": 1,
+  "status": "candidate effect routing; not activation implementation",
+  "catalog_blob": "0862aeb81d8968e26153b9fde934e729c9fdd8f0",
+  "entries": [
+    {
+      "id": "R1-1-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "efficiency": "3",
+        "realm_scope": "Body Tempering"
+      },
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-1-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "efficiency": "3",
+        "realm_scope": "Body Tempering"
+      },
+      "variant_of": "R1-1-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-2-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "capacity": "2",
+        "purification": "2",
+        "realm_scope": "Qi Refining"
+      },
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-2-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "capacity": "2",
+        "purification": "2",
+        "realm_scope": "Qi Refining"
+      },
+      "variant_of": "R1-2-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-3-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "efficiency": "12",
+        "passive": true,
+        "realm_scope": "Foundation through Golden Core"
+      },
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-3-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "efficiency": "12",
+        "passive": true,
+        "realm_scope": "Foundation through Golden Core"
+      },
+      "variant_of": "R1-3-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-4-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "efficiency": "80",
+        "passive": true,
+        "realm_scope": "through Tribulation Transcendence"
+      },
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-4-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "efficiency": "80",
+        "passive": true,
+        "realm_scope": "through Tribulation Transcendence"
+      },
+      "variant_of": "R1-4-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-5-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "efficiency": "500",
+        "passive": true,
+        "realm_scope": "through Immortal Sovereignty"
+      },
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-5-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "method": {
+        "efficiency": "500",
+        "passive": true,
+        "realm_scope": "through Immortal Sovereignty"
+      },
+      "variant_of": "R1-5-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-6-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-6-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R1-6-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-7-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-7-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R1-7-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-8-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-8-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R1-8-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-9-A",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R1-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R1-9-B",
+      "adapter": "method_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R1-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R1-9-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-1-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "base",
+          "target": "STR",
+          "operation": "add",
+          "value": "25"
+        },
+        {
+          "domain": "base",
+          "target": "AGI",
+          "operation": "add",
+          "value": "25"
+        },
+        {
+          "domain": "base",
+          "target": "CON",
+          "operation": "add",
+          "value": "25"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-1-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "base",
+          "target": "STR",
+          "operation": "add",
+          "value": "20"
+        },
+        {
+          "domain": "base",
+          "target": "AGI",
+          "operation": "add",
+          "value": "20"
+        },
+        {
+          "domain": "base",
+          "target": "CON",
+          "operation": "add",
+          "value": "20"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-2-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "affinity",
+          "target": "learning",
+          "operation": "multiply",
+          "value": "3"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-2-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "INT",
+          "operation": "multiply",
+          "value": "2"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-3-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "qi_capacity",
+          "operation": "multiply",
+          "value": "8"
+        },
+        {
+          "domain": "modifier",
+          "target": "cultivation_efficiency",
+          "operation": "multiply",
+          "value": "8"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-3-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "qi_capacity",
+          "operation": "multiply",
+          "value": "4"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-4-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "SPI",
+          "operation": "multiply",
+          "value": "20"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-4-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "SPI",
+          "operation": "multiply",
+          "value": "10"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-5-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "CON",
+          "operation": "multiply",
+          "value": "100"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-5-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "CON",
+          "operation": "multiply",
+          "value": "50"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-6-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "COM",
+          "operation": "multiply",
+          "value": "200"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-6-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "COM",
+          "operation": "multiply",
+          "value": "100"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-7-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-7-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "qi_purity",
+          "operation": "multiply",
+          "value": "500"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-8-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-8-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "SPI",
+          "operation": "multiply",
+          "value": "1000"
+        },
+        {
+          "domain": "capability",
+          "target": "law_compatibility_slot",
+          "operation": "add",
+          "value": "1"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-9-A",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R2-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R2-9-B",
+      "adapter": "permanent_enhancement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R2-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "modifier",
+          "target": "cultivation_efficiency",
+          "operation": "multiply",
+          "value": "1000000"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-1-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 4,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-1-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 4,
+      "variant_of": "R3-1-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-2-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 5,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-2-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 5,
+      "variant_of": "R3-2-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-3-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 6,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-3-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 6,
+      "variant_of": "R3-3-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-4-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 7,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-4-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 7,
+      "variant_of": "R3-4-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-5-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 8,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-5-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 8,
+      "variant_of": "R3-5-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-6-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 9,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-6-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 9,
+      "variant_of": "R3-6-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-7-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 9,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-7-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 9,
+      "variant_of": "R3-7-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-8-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 9,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-8-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 9,
+      "variant_of": "R3-8-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-9-A",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R3-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 9,
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R3-9-B",
+      "adapter": "mastery_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R3-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "minimum_rank": 9,
+      "variant_of": "R3-9-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-1-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-1-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-2-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-2-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-3-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-3-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-4-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-4-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-5-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-5-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-6-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-6-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-7-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-7-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-8-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-8-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-9-A",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R4-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R4-9-B",
+      "adapter": "item_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R4-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-1-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-1-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-2-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "300"
+        },
+        {
+          "domain": "base",
+          "target": "CON",
+          "operation": "add",
+          "value": "10"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-2-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "300"
+        },
+        {
+          "domain": "base",
+          "target": "STR",
+          "operation": "add",
+          "value": "10"
+        },
+        {
+          "domain": "base",
+          "target": "AGI",
+          "operation": "add",
+          "value": "10"
+        },
+        {
+          "domain": "base",
+          "target": "CON",
+          "operation": "add",
+          "value": "10"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-3-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "10000"
+        },
+        {
+          "domain": "base",
+          "target": "qi_purity",
+          "operation": "add",
+          "value": "2"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-3-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "10000"
+        },
+        {
+          "domain": "base",
+          "target": "qi_purity",
+          "operation": "add",
+          "value": "2"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-4-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000"
+        },
+        {
+          "domain": "base",
+          "target": "qi_purity",
+          "operation": "add",
+          "value": "10"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-4-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000"
+        },
+        {
+          "domain": "base",
+          "target": "qi_purity",
+          "operation": "add",
+          "value": "10"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-5-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000000"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-5-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000000"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-6-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000000000"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-6-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000000000"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-7-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000000000000"
+        },
+        {
+          "domain": "modifier",
+          "target": "qi_purity",
+          "operation": "multiply",
+          "value": "100"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-7-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000000000000"
+        },
+        {
+          "domain": "modifier",
+          "target": "qi_purity",
+          "operation": "multiply",
+          "value": "100"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-8-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-8-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000000000000000"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-9-A",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R5-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R5-9-B",
+      "adapter": "consumable_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R5-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [
+        {
+          "domain": "work",
+          "target": "cultivation",
+          "operation": "add",
+          "value": "1000000000000000000000000"
+        }
+      ],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-1-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-1-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-1-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-2-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-2-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-2-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-3-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-3-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-3-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-4-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-4-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-4-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-5-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-5-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-5-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-6-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-6-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-6-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-7-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-7-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-7-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-8-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-8-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-8-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-9-A",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R6-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R6-9-B",
+      "adapter": "blueprint_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R6-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "variant_of": "R6-9-A",
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-1-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-1-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-2-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-2-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-3-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-3-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-4-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-4-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-5-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-5-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-6-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-6-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-7-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-7-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-8-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-8-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-9-A",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R7-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R7-9-B",
+      "adapter": "title_delivery",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R7-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-1-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-1-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-2-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-2-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-3-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-3-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-4-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-4-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-5-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-5-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-6-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-6-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-7-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-7-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-8-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-8-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-9-A",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R8-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R8-9-B",
+      "adapter": "access_entitlement",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R8-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-1-A",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-1-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-1-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-1-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-2-A",
+      "adapter": "nonliving_agent_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-2-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-2-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-2-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-3-A",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-3-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-3-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-3-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-4-A",
+      "adapter": "nonliving_agent_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-4-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-4-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-4-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-5-A",
+      "adapter": "nonliving_agent_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-5-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-5-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-5-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-6-A",
+      "adapter": "nonliving_agent_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-6-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-6-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-6-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-7-A",
+      "adapter": "nonliving_agent_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-7-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-7-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-7-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-8-A",
+      "adapter": "nonliving_agent_delivery",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-8-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-8-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-8-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-9-A",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "unique",
+      "source_effect_id": "R9-9-A",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    },
+    {
+      "id": "R9-9-B",
+      "adapter": "independent_service_or_introduction",
+      "quantity": 1,
+      "repeat": "stackable independent instance",
+      "source_effect_id": "R9-9-B",
+      "requires_deliberate_activation": true,
+      "mechanical_effects": [],
+      "qualitative_effect_authority": "catalog exact effect; resolve and persist actual capability or delivery; no substitution or automatic travel/relationship"
+    }
+  ]
+}
