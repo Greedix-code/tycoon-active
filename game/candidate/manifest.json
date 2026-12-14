@@ -447,6 +447,29 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.commercial_fact",
+      "schema_version": 1,
+      "fields": {
+        "kind": "string",
+        "debit": "string",
+        "credit": "string",
+        "amount": "string",
+        "classification": "string",
+        "evidence": "string"
+      },
+      "required": [
+        "kind",
+        "debit",
+        "credit",
+        "amount",
+        "classification",
+        "evidence"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {

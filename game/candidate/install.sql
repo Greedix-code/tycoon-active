@@ -19,6 +19,7 @@ CREATE TABLE tycoon.control (
 CREATE TABLE tycoon.finance (
  seq bigint GENERATED ALWAYS AS IDENTITY UNIQUE, id uuid PRIMARY KEY REFERENCES rpg.records(id),
  operation_id uuid NOT NULL REFERENCES rpg.operations(id), revision bigint NOT NULL,
+ source_id uuid NOT NULL UNIQUE REFERENCES rpg.events(id),
  kind text NOT NULL CHECK(kind IN ('payment','refund')), original_id uuid REFERENCES tycoon.finance(id),
  debit uuid NOT NULL REFERENCES rpg_ledger.accounts(id), credit uuid NOT NULL REFERENCES rpg_ledger.accounts(id),
  currency text NOT NULL REFERENCES tycoon.treasury(currency), amount numeric NOT NULL CHECK(amount>0),
@@ -131,8 +132,19 @@ BEGIN
  PERFORM rpg.module_action('ledger.transfer',ctx,jsonb_build_object('id',id,'debit',a,'credit',b,'amount',amount::text));
  RETURN id;
 END $$;
+-- A commercial fact is a trusted GM attestation of an actual occurrence, not an eligibility flag.
+CREATE FUNCTION tycoon.commercial_source(ctx jsonb,v jsonb,kind text,a uuid,b uuid,amount numeric) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE e rpg.events%ROWTYPE; sid uuid:=(v->>'actual_basis')::uuid;
+BEGIN
+ SELECT * INTO STRICT e FROM rpg.events WHERE id=sid AND type='tycoon.commercial_fact' AND visibility='private';
+ PERFORM rpg.keys(e.data,ARRAY['kind','debit','credit','amount','classification','evidence'],ARRAY['kind','debit','credit','amount','classification','evidence']);
+ PERFORM rpg.nonempty(e.data->>'evidence');
+ PERFORM rpg.require(e.tick<=rpg.uint(ctx->'tick') AND e.revision<=(ctx->>'revision')::bigint AND e.data->>'kind'=kind AND (e.data->>'debit')::uuid=a AND (e.data->>'credit')::uuid=b AND tycoon.decimal(e.data->'amount')=amount AND e.data->>'classification'=CASE WHEN kind='payment' THEN v->>'classification' ELSE 'refund' END AND NOT EXISTS(SELECT 1 FROM tycoon.finance WHERE source_id=sid),'invalid or consumed commercial fact');
+ RETURN sid;
+END $$;
+
 CREATE FUNCTION tycoon.payment(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE r rpg.records%ROWTYPE; v jsonb; p uuid; actor uuid; mid uuid; a rpg_ledger.accounts%ROWTYPE; b rpg_ledger.accounts%ROWTYPE; tr tycoon.treasury%ROWTYPE; amount numeric; gross numeric; debt0 numeric; debt1 numeric; net numeric; rate numeric; eligible boolean; auth jsonb; eid uuid; sid uuid; f tycoon.finance%ROWTYPE; classification text;
+DECLARE r rpg.records%ROWTYPE; v jsonb; p uuid; actor uuid; mid uuid; a rpg_ledger.accounts%ROWTYPE; b rpg_ledger.accounts%ROWTYPE; tr tycoon.treasury%ROWTYPE; amount numeric; gross numeric; debt0 numeric; debt1 numeric; net numeric; rate numeric; eligible boolean; auth jsonb; eid uuid; sid uuid; f tycoon.finance%ROWTYPE; classification text; source_id uuid;
 BEGIN
  PERFORM tycoon.guard(ctx,'tycoon.payment');
  PERFORM rpg.keys(d,ARRAY['intent_id'],ARRAY['intent_id']);
@@ -147,17 +159,18 @@ BEGIN
  amount:=tycoon.decimal(v->'amount');
  PERFORM rpg.nonempty(v->>'actual_basis');
  PERFORM rpg.require(r.entity_id=a.owner_id AND a.nonnegative AND a.denomination=b.denomination AND a.id<>b.id AND a.id<>tr.issuer AND b.id<>tr.issuer AND tycoon.is_controlled(a.owner_id,p) AND amount>0 AND tycoon.balance(a.id)>=amount AND classification IN ('external','internal','circular'),'invalid actual or unfunded payment');
+ source_id:=tycoon.commercial_source(ctx,v,'payment',a.id,b.id,amount);
  auth:=tycoon.mandate_snapshot(ctx,p,actor,a.id,'tycoon.payment',mid);
  eligible:=classification='external' AND NOT tycoon.is_controlled(b.owner_id,p) AND a.owner_id<>b.owner_id;
  rate:=CASE WHEN eligible THEN 2 ELSE 0 END; gross:=amount*rate; debt0:=tycoon.debt(a.denomination); net:=greatest(0,gross-debt0); debt1:=greatest(0,debt0-gross);
  eid:=tycoon.transfer(ctx,r.id,'external',a.id,b.id,amount);
  IF net>0 THEN sid:=tycoon.transfer(ctx,r.id,'system',tr.issuer,tr.beneficiary,net); END IF;
- INSERT INTO tycoon.finance(id,operation_id,revision,kind,original_id,debit,credit,currency,amount,eligible,rate,gross_rebate,net_system,debt_before,debt_after,principal,actor,mandate_id,evidence,authority_snapshot,external_id,system_id)
- VALUES(r.id,(ctx->>'request_id')::uuid,(ctx->>'revision')::bigint,'payment',NULL,a.id,b.id,a.denomination,amount,eligible,rate,gross,net,debt0,debt1,p,actor,mid,jsonb_build_object('record',to_jsonb(r),'payer_controlled',true,'recipient_controlled',tycoon.is_controlled(b.owner_id,p),'payer_owner',a.owner_id,'recipient_owner',b.owner_id),auth,eid,sid) RETURNING * INTO f;
+ INSERT INTO tycoon.finance(id,operation_id,revision,source_id,kind,original_id,debit,credit,currency,amount,eligible,rate,gross_rebate,net_system,debt_before,debt_after,principal,actor,mandate_id,evidence,authority_snapshot,external_id,system_id)
+ VALUES(r.id,(ctx->>'request_id')::uuid,(ctx->>'revision')::bigint,source_id,'payment',NULL,a.id,b.id,a.denomination,amount,eligible,rate,gross,net,debt0,debt1,p,actor,mid,jsonb_build_object('record',to_jsonb(r),'payer_controlled',true,'recipient_controlled',tycoon.is_controlled(b.owner_id,p),'payer_owner',a.owner_id,'recipient_owner',b.owner_id),auth,eid,sid) RETURNING * INTO f;
  RETURN jsonb_build_object('id',f.id,'amount',amount::text,'rebate',gross::text,'rebate_cash',net::text,'rebate_obligation',debt1::text,'currency',a.denomination);
 END $$;
 CREATE FUNCTION tycoon.refund(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE r rpg.records%ROWTYPE; v jsonb; orig tycoon.finance%ROWTYPE; p uuid; actor uuid; mid uuid; tr tycoon.treasury%ROWTYPE; amount numeric; reversed numeric; gross numeric; debt0 numeric; debt1 numeric; paid numeric; auth jsonb; eid uuid; sid uuid;
+DECLARE r rpg.records%ROWTYPE; v jsonb; orig tycoon.finance%ROWTYPE; p uuid; actor uuid; mid uuid; tr tycoon.treasury%ROWTYPE; amount numeric; reversed numeric; gross numeric; debt0 numeric; debt1 numeric; paid numeric; auth jsonb; eid uuid; sid uuid; source_id uuid;
 BEGIN
  PERFORM tycoon.guard(ctx,'tycoon.refund');
  PERFORM rpg.keys(d,ARRAY['intent_id'],ARRAY['intent_id']);
@@ -170,17 +183,18 @@ BEGIN
  SELECT coalesce(sum(f.amount),0) INTO reversed FROM tycoon.finance f WHERE f.original_id=orig.id;
  PERFORM rpg.nonempty(v->>'actual_basis');
  PERFORM rpg.require(orig.principal=p AND r.entity_id=(SELECT owner_id FROM rpg_ledger.accounts WHERE id=orig.debit) AND amount>0 AND reversed+amount<=orig.amount,'invalid cumulative refund');
+ source_id:=tycoon.commercial_source(ctx,v,'refund',orig.credit,orig.debit,amount);
  auth:=tycoon.mandate_snapshot(ctx,p,actor,orig.debit,'tycoon.refund',mid);
  gross:=amount*orig.rate; debt0:=tycoon.debt(orig.currency);
  eid:=tycoon.transfer(ctx,r.id,'external',orig.credit,orig.debit,amount);
  paid:=least(gross,greatest(0,tycoon.balance(tr.beneficiary))); debt1:=debt0+gross-paid;
  IF paid>0 THEN sid:=tycoon.transfer(ctx,r.id,'system',tr.beneficiary,tr.issuer,paid); END IF;
- INSERT INTO tycoon.finance(id,operation_id,revision,kind,original_id,debit,credit,currency,amount,eligible,rate,gross_rebate,net_system,debt_before,debt_after,principal,actor,mandate_id,evidence,authority_snapshot,external_id,system_id)
- VALUES(r.id,(ctx->>'request_id')::uuid,(ctx->>'revision')::bigint,'refund',orig.id,orig.credit,orig.debit,orig.currency,amount,orig.eligible,orig.rate,gross,-paid,debt0,debt1,p,actor,mid,jsonb_build_object('record',to_jsonb(r),'prior_reversed',reversed),auth,eid,sid);
+ INSERT INTO tycoon.finance(id,operation_id,revision,source_id,kind,original_id,debit,credit,currency,amount,eligible,rate,gross_rebate,net_system,debt_before,debt_after,principal,actor,mandate_id,evidence,authority_snapshot,external_id,system_id)
+ VALUES(r.id,(ctx->>'request_id')::uuid,(ctx->>'revision')::bigint,source_id,'refund',orig.id,orig.credit,orig.debit,orig.currency,amount,orig.eligible,orig.rate,gross,-paid,debt0,debt1,p,actor,mid,jsonb_build_object('record',to_jsonb(r),'prior_reversed',reversed),auth,eid,sid);
  RETURN jsonb_build_object('id',r.id,'amount',amount::text,'clawback',gross::text,'clawback_paid',paid::text,'rebate_obligation',debt1::text,'currency',orig.currency);
 END $$;
 CREATE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE op uuid:=(args->>'request_id')::uuid; f tycoon.finance%ROWTYPE; o tycoon.finance%ROWTYPE; tr tycoon.treasury%ROWTYPE; ext rpg_ledger.transfers%ROWTYPE; sys rpg_ledger.transfers%ROWTYPE; before_debt numeric; reversed numeric; expected boolean; basis jsonb;
+DECLARE op uuid:=(args->>'request_id')::uuid; f tycoon.finance%ROWTYPE; o tycoon.finance%ROWTYPE; tr tycoon.treasury%ROWTYPE; ext rpg_ledger.transfers%ROWTYPE; sys rpg_ledger.transfers%ROWTYPE; before_debt numeric; reversed numeric; expected boolean; basis jsonb; fact rpg.events%ROWTYPE;
 BEGIN
  FOR f IN SELECT * FROM tycoon.finance WHERE operation_id=op ORDER BY seq LOOP
   SELECT * INTO STRICT tr FROM tycoon.treasury WHERE currency=f.currency;
@@ -189,6 +203,8 @@ BEGIN
   before_debt:=coalesce((SELECT prev.debt_after FROM tycoon.finance prev WHERE prev.currency=f.currency AND prev.seq<f.seq ORDER BY prev.seq DESC LIMIT 1),0);
   PERFORM rpg.require(before_debt=f.debt_before AND f.authority_snapshot->>'principal'=f.principal::text AND f.authority_snapshot->>'actor'=f.actor::text,'financial debt or authority snapshot mismatch');
   basis:=f.evidence#>'{record,data}';
+  SELECT * INTO STRICT fact FROM rpg.events WHERE id=f.source_id;
+  PERFORM rpg.require(fact.type='tycoon.commercial_fact' AND fact.visibility='private' AND fact.tick<=ext.tick AND fact.revision<=f.revision AND fact.data->>'kind'=f.kind AND (fact.data->>'debit')::uuid=f.debit AND (fact.data->>'credit')::uuid=f.credit AND tycoon.decimal(fact.data->'amount')=f.amount AND fact.data->>'classification'=CASE WHEN f.kind='payment' THEN basis->>'classification' ELSE 'refund' END AND basis->>'actual_basis'=f.source_id::text,'commercial fact mismatch');
   PERFORM rpg.require(tycoon.decimal(basis->'amount')=f.amount AND basis->>'actor'=f.actor::text,'frozen evidence mismatch');
   IF f.kind='payment' THEN
    expected:=basis->>'classification'='external' AND f.evidence->'recipient_controlled'='false'::jsonb AND f.evidence->>'payer_owner'<>f.evidence->>'recipient_owner';
