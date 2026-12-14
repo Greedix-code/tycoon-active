@@ -1,6 +1,6 @@
 # Combat and remaining gameplay mechanics — design review
 
-Status: narrative-driven combat approved under F-071; condition-based health approved under F-072. Exact resolution and implementation remain outstanding; no fictional state created.
+Status: narrative-driven combat approved under F-071; condition-based health approved under F-072; organic social progression approved under F-073. Foundational gameplay review complete. Exact resolution and implementation remain outstanding; no fictional state created.
 
 ## 1. Combat and conflict resolution — approved (F-071)
 
@@ -12,6 +12,10 @@ Player sets consequential objectives and limits, including killing, sparing or s
 
 Condition-based health rather than conventional hit points: Healthy (normal capabilities), Impaired (fatigue, illness or minor injury), Injured (meaningful physical or spiritual damage), Critical (severe injury requiring attention). Constitution and cultivation determine resilience and natural recovery. Superior cultivation progressively eliminates ordinary mortal ailments. Medicines, techniques, artifacts and extraordinary abilities may accelerate or instantly restore health according to actual capabilities. No compulsory hunger, thirst, sleep or hygiene meters; handle routine bodily needs naturally. Injuries have genuine consequences without unnecessarily prolonged recovery arcs. Communicate foreseeable mortal danger before consequential commitments. Health matters when narratively relevant, not as a continuously managed resource. Preserve the approved mild starting illness premise (F-014), meaningful conflict and player authority. Exact recovery criteria, consequences and persistence remain delegated design and validation work. No actual condition or fictional state created.
 
-## 3. Next review
+## 3. Relationships, reputation and influence — approved (F-073)
 
-Social relationships, reputation and influence, then close remaining gameplay foundations if no material gaps remain. Prefer simplest sufficient mechanics under F-068.
+Organic social progression without visible relationship scores or reputation grinding. Distinguish relationships (personal connections, affection, trust and loyalty), reputation (individual and community perceptions), prestige (recognition and standing), influence (ability to affect people, organizations and events), and authority (actual power derived from position or ownership). Independent NPC personalities, preferences and ambitions remain meaningful. NPCs may initiate friendships, romantic interests, rivalries and alliances; preserve their autonomy and Adrian's reserved personal and consequential decisions. Charm, intelligence, wealth and power have tangible social effects consistent with F-046; reputation develops through actual accomplishments and information spreading, not automatic universal knowledge. Influence provides genuine privileges and opportunities. No compulsory relationship maintenance, repetitive social activities or artificial ceiling on social standing. Persist relevant relationships and reputation across chats, without requiring player spreadsheet management. Exact private tracking, resolution and validation remain delegated design work.
+
+## 4. Remaining coordinated development
+
+Foundational gameplay review complete (F-071–F-073); foundational design F-006–F-073 is closed absent a concrete material gap. Do not infer implementation acceptance or permission to deploy/play. Continue delegated private design: world and narrative references, System pools and registries, detailed progression and resolution rules, economic models, opening specification, time/event/authority semantics, modular canon and retrieval, campaign pack and necessary modules, implementation and prelaunch acceptance. Preserve mystery and minimize player-facing procedures. Ask owner only when a new foundational or reserved decision actually arises. No initialized fictional state or live infrastructure changes.
