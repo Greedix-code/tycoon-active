@@ -4,7 +4,7 @@ CREATE FUNCTION pg_temp.retime(effects jsonb,t bigint) RETURNS jsonb LANGUAGE sq
 $$;
 DO $$
 DECLARE p uuid:=(SELECT principal FROM tycoon.authority); company_owner uuid:=(SELECT owner_id FROM tycoon.control LIMIT 1);
- business uuid; personal uuid:=(SELECT beneficiary FROM tycoon.treasury WHERE currency='CR'); seller uuid; customer_owner uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid(); seg uuid:=gen_random_uuid(); expense uuid:=gen_random_uuid(); fact uuid:=gen_random_uuid(); t bigint:=(SELECT tick FROM rpg.installation); anchor timestamp:=(SELECT origin.anchor FROM tycoon.origin); boundary bigint:=tycoon.day_tick(anchor,22); data jsonb; effects jsonb; q jsonb; result jsonb; day_n integer; checks integer:=0;
+ business uuid; personal uuid:=(SELECT beneficiary FROM tycoon.treasury WHERE currency='CR'); seller uuid; customer_owner uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid(); seg uuid:=gen_random_uuid(); overlapping uuid:=gen_random_uuid(); expense uuid:=gen_random_uuid(); fact uuid:=gen_random_uuid(); t bigint:=(SELECT tick FROM rpg.installation); anchor timestamp:=(SELECT origin.anchor FROM tycoon.origin); boundary bigint:=tycoon.day_tick(anchor,22); data jsonb; effects jsonb; q jsonb; result jsonb; day_n integer; checks integer:=0;
  pay_scopes text[]:=ARRAY['event.emit','record.create','tycoon.payment']; refund_scopes text[]:=ARRAY['event.emit','record.create','tycoon.refund'];
 BEGIN
  SELECT id INTO STRICT business FROM rpg_ledger.accounts WHERE owner_id=company_owner AND denomination='CR';
@@ -19,7 +19,7 @@ BEGIN
  PERFORM rpg.require(tycoon.reserved_balance(business)=56 AND tycoon.available(business)=14,'reservation arithmetic');checks:=checks+1;
  q:=pg_temp.time_req(pg_temp.retime(pg_temp.payment_effects(gen_random_uuid(),gen_random_uuid(),company_owner,p,'',business,seller,'15','external'),t),pay_scopes,t);
  PERFORM pg_temp.reject(q);checks:=checks+1;
- q:=pg_temp.time_req(pg_temp.retime(jsonb_build_array(pg_temp.record(gen_random_uuid(),'tycoon.operating_segment',company_owner,data),pg_temp.e('tycoon.register_segment',jsonb_build_object('segment_id',seg))),t),ARRAY['record.create','tycoon.register_segment'],t);
+ q:=pg_temp.time_req(pg_temp.retime(jsonb_build_array(pg_temp.record(overlapping,'tycoon.operating_segment',company_owner,data),pg_temp.e('tycoon.register_segment',jsonb_build_object('segment_id',overlapping))),t),ARRAY['record.create','tycoon.register_segment'],t);
  PERFORM pg_temp.reject(q);checks:=checks+1;
  -- Actual day boundary before the segment begins.
  t:=tycoon.day_tick(anchor,8);

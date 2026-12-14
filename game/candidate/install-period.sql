@@ -58,7 +58,7 @@ CREATE TABLE tycoon.month_rebate(
  transfer_id uuid UNIQUE REFERENCES rpg_ledger.transfers(id),PRIMARY KEY(month_start,currency),CHECK((net=0)=(transfer_id IS NULL))
 );
 CREATE FUNCTION tycoon.paid_minor(sid uuid,before_revision bigint DEFAULT NULL) RETURNS numeric LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
- SELECT coalesce(sum((f.amount-coalesce((SELECT sum(r.amount) FROM tycoon.finance r WHERE r.original_id=f.id AND (before_revision IS NULL OR r.revision<before_revision)),0))*power(10::numeric,s.decimals)),0)
+ SELECT trunc(coalesce(sum((f.amount-coalesce((SELECT sum(r.amount) FROM tycoon.finance r WHERE r.original_id=f.id AND (before_revision IS NULL OR r.revision<before_revision)),0))*power(10::numeric,s.decimals)),0))
  FROM tycoon.operating_payment a JOIN tycoon.finance f ON f.id=a.payment_id JOIN tycoon.operating_segment s ON s.id=a.segment_id
  WHERE a.segment_id=sid AND (before_revision IS NULL OR f.revision<before_revision)
 $$;
