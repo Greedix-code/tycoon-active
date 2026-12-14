@@ -14,6 +14,23 @@ BEGIN
  PERFORM pg_temp.checked(pg_temp.req(jsonb_build_array(pg_temp.e('tycoon.progress_start','{}')),ARRAY['tycoon.progress_start']));
  PERFORM rpg.require((SELECT count(*) FROM tycoon.entitlement)=9 AND (SELECT count(*) FROM tycoon.day_receipt)=0,'initial entitlements and no partial day');checks:=checks+1;
  PERFORM pg_temp.reject(pg_temp.req(jsonb_build_array(pg_temp.e('tycoon.system_start','{}')),ARRAY['tycoon.system_start']));checks:=checks+1;
+ -- Exercise opening funding at the real origin, then roll back ONLY this synthetic fixture
+ -- so later historical balance assertions are unchanged. The operation is committed and independently verified inside the savepoint.
+ DECLARE grant_fact uuid:=gen_random_uuid();grant_req jsonb;grant_receipt jsonb;initial_balance numeric;beneficiary_ref uuid;
+ BEGIN
+  SELECT beneficiary INTO STRICT beneficiary_ref FROM tycoon.treasury WHERE currency='CR';
+  initial_balance:=tycoon.balance(beneficiary_ref);
+  grant_req:=pg_temp.req(jsonb_build_array(pg_temp.e('event.emit',jsonb_build_object('id',grant_fact,'type','tycoon.opening_cash_fact','visibility','private','data',jsonb_build_object('principal',p,'basis','synthetic opening authorization'))),pg_temp.e('tycoon.opening_cash',jsonb_build_object('fact_id',grant_fact))),ARRAY['event.emit','tycoon.opening_cash']);
+  PERFORM pg_temp.reject(grant_req);
+  grant_req:=jsonb_set(grant_req,'{authorization,scopes}',to_jsonb(ARRAY['event.emit','tycoon.opening_cash','tycoon.genesis']));
+  grant_receipt:=pg_temp.checked(grant_req);
+  PERFORM rpg.require(tycoon.balance(beneficiary_ref)=initial_balance+100000 AND EXISTS(SELECT 1 FROM tycoon.opening_grant WHERE id=grant_fact) AND rpg.commit(grant_req)=grant_receipt,'exact one-time opening cash and replay');
+  PERFORM pg_temp.reject(pg_temp.req(jsonb_build_array(pg_temp.e('event.emit',jsonb_build_object('id',gen_random_uuid(),'type','tycoon.opening_cash_fact','visibility','private','data',jsonb_build_object('principal',p,'basis','synthetic repeated opening authorization'))),pg_temp.e('tycoon.opening_cash',jsonb_build_object('fact_id',grant_fact))),ARRAY['event.emit','tycoon.opening_cash','tycoon.genesis']));
+  RAISE EXCEPTION 'synthetic opening fixture rollback' USING ERRCODE='PZ009';
+ EXCEPTION WHEN SQLSTATE 'PZ009' THEN NULL;
+ END;
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.opening_grant),'opening fixture rollback only');
+ checks:=checks+3;
  SELECT id INTO STRICT credit FROM tycoon.entitlement WHERE source_kind='awakening' AND ordinal=1;
  q:=pg_temp.req(jsonb_build_array(pg_temp.e('tycoon.draw',jsonb_build_object('credit_id',credit))),ARRAY['tycoon.draw']);
  rec:=rpg.resolve(q);
