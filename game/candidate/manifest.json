@@ -501,6 +501,75 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.skill",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "canonical_key": "string",
+        "discipline": "string",
+        "scope": "string",
+        "basis": "string"
+      },
+      "required": [
+        "canonical_key",
+        "discipline",
+        "scope",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.activity_compatibility",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "kinds": "array",
+        "basis": "string"
+      },
+      "required": [
+        "kinds",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.activity_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "kind": "string",
+        "targets": "array",
+        "from_tick": "string",
+        "to_tick": "string",
+        "engaged": "string",
+        "talent": "string",
+        "intensity": "string",
+        "method_factor": "string",
+        "source_quality": "string",
+        "experience": "string",
+        "compatibility": "string",
+        "provenance": "string"
+      },
+      "required": [
+        "principal",
+        "kind",
+        "targets",
+        "from_tick",
+        "to_tick",
+        "engaged",
+        "talent",
+        "compatibility",
+        "provenance"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
@@ -522,7 +591,18 @@
       "config": {
         "mode": "candidate-testing-only",
         "anchor": "2146-05-09T16:40:00",
-        "pool_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_CATALOG"
+        "pool_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_CATALOG",
+        "base_attributes": {
+          "STR": "91",
+          "AGI": "96",
+          "CON": "89",
+          "INT": "111",
+          "COM": "105",
+          "PER": "101",
+          "SPI": "108",
+          "CHA": "92",
+          "LUCK": "100"
+        }
       }
     }
   },

@@ -11,6 +11,7 @@ BEGIN
  PERFORM pg_temp.reject(pg_temp.time_req('[]',ARRAY['time.advance'],1));checks:=checks+1;
  q:=pg_temp.req(jsonb_build_array(pg_temp.e('tycoon.system_start','{}')),ARRAY['tycoon.system_start']);
  PERFORM pg_temp.checked(q);
+ PERFORM pg_temp.checked(pg_temp.req(jsonb_build_array(pg_temp.e('tycoon.progress_start','{}')),ARRAY['tycoon.progress_start']));
  PERFORM rpg.require((SELECT count(*) FROM tycoon.entitlement)=9 AND (SELECT count(*) FROM tycoon.day_receipt)=0,'initial entitlements and no partial day');checks:=checks+1;
  PERFORM pg_temp.reject(pg_temp.req(jsonb_build_array(pg_temp.e('tycoon.system_start','{}')),ARRAY['tycoon.system_start']));checks:=checks+1;
  SELECT id INTO STRICT credit FROM tycoon.entitlement WHERE source_kind='awakening' AND ordinal=1;
