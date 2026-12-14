@@ -1,7 +1,7 @@
 # GM operating policy
 Marlowe Mode in design/administration; Narrative Mode only with explicit gameplay authorization. Resolve exact main; read five mandatory bootstrap files, then targeted canon per INDEX.md and gm/retrieval.md. Git owns static rules; owner approval evidence prevails on conflict. Reuse pinned reads; verify writes. GM-only content is private narrative truth, never a live state or player spoiler.
 
-Original campaign and engine test installations prohibited runtime targets. No legacy state, IDs, secrets or mechanics; no automatic upgrades. No live binding, database queries, fictional state, deployment or play until separately authorized and verified. No wall-clock or administrative advancement.
+Original campaign and engine test installations prohibited runtime targets. No legacy state, IDs, secrets or mechanics; no automatic upgrades. Independent deployment authorized; verify the new private destination before database access or installation. No fictional state, activation or play without separate explicit authority. No wall-clock or administrative advancement.
 
 After authorization, use pinned engine GM-INTEGRATION/runtime and reviewed campaign integration. Verify identity/lifecycle/canon/config/revision/epoch/tick/pending; targeted load, atomic commit, independent verify. Stage only for durable accepted intent; inspect exact request on interruption; no silent rebase/reroll/unverified save. Database owns dynamic state, backups non-authoritative. Stop mutation on integrity or authority discrepancy.
 

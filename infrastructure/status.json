@@ -3,7 +3,7 @@
   "campaign_repository": "Greedix-code/tycoon-game-II",
   "phase": "design",
   "deployment_status": "not_deployed",
-  "deployment_authorized": false,
+  "deployment_authorized": true,
   "gameplay_authorized": false,
   "game_manifest": "game/candidate/manifest.json",
   "live_binding": null,
