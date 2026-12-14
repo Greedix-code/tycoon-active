@@ -95,7 +95,7 @@ BEGIN
  PERFORM rpg.require(attr=ANY(ARRAY['STR','AGI','CON','INT','COM','PER','SPI','CHA']),'unknown attribute');
  SELECT tycoon.decimal(attributes->attr) INTO STRICT b FROM tycoon.progress_origin;
  w:=tycoon.work_fixed('training',tycoon.prior_numerator('training',attr,rev,through_tick));
- RETURN b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric;
+ RETURN (b+tycoon.isqrt(div(w*1000000000000::numeric,10))/1000000000000::numeric+tycoon.effect_total('base',attr,'add',rev,through_tick))*tycoon.effect_total('modifier',attr,'multiply',rev,through_tick);
 END $$;
 CREATE FUNCTION tycoon.rank_at(w numeric) RETURNS integer LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE rank_value integer:=0; t numeric:=1000000000000;
@@ -113,7 +113,7 @@ BEGIN
  i:=tycoon.attribute_at('INT',rev,start_tick); c:=tycoon.attribute_at('COM',rev,start_tick);
  quality:=tycoon.factor(v->'source_quality'); experience:=tycoon.factor(v->'experience');
  PERFORM rpg.require(quality IN (1,3,10,100) AND experience IN (0.5,1,2,5),'invalid learning source or experience');
- RETURN n*(i+c)*tycoon.factor(v->'talent')*quality*experience;
+ RETURN n*(i+c)*tycoon.factor(v->'talent')*quality*experience*tycoon.effect_total('affinity','learning','multiply',rev,start_tick);
 END $$;
 CREATE FUNCTION tycoon.achievement_terms(rank_value integer) RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE ap numeric; cls text; n integer;
@@ -138,12 +138,12 @@ BEGIN
  END IF;
  RETURN jsonb_build_object('threshold',threshold::text,'class',cls,'credits',n,'package',package,'frontier',frontier_value);
 END $$;
-CREATE FUNCTION tycoon.settle_mastery(ctx jsonb,p uuid,skill uuid,source uuid,old_work numeric,new_work numeric) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+CREATE FUNCTION tycoon.settle_mastery(ctx jsonb,p uuid,skill uuid,source uuid,old_work numeric,new_work numeric,activation_ref uuid DEFAULT NULL) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE rank_value integer; terms jsonb; id uuid; n integer; total numeric; stage_value integer; rev bigint:=(ctx->>'revision')::bigint; op uuid:=(ctx->>'request_id')::uuid;
 BEGIN
  FOR rank_value IN greatest(3,tycoon.rank_at(old_work)+1)..tycoon.rank_at(new_work) LOOP
   terms:=tycoon.achievement_terms(rank_value); id:=tycoon.id_for(skill,'mastery:'||rank_value);
-  INSERT INTO tycoon.mastery_achievement VALUES(id,skill,rank_value,source,op,rev,(terms->>'ap')::numeric);
+  INSERT INTO tycoon.mastery_achievement(id,skill_id,rank,activity_id,operation_id,revision,ap,activation_id) VALUES(id,skill,rank_value,CASE WHEN activation_ref IS NULL THEN source ELSE NULL END,op,rev,(terms->>'ap')::numeric,activation_ref);
   FOR n IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.issue(ctx,p,'mastery_achievement',id,n,terms->>'class'); END LOOP;
  END LOOP;
  SELECT coalesce(sum(ap),0) INTO total FROM tycoon.mastery_achievement;
@@ -193,7 +193,7 @@ CREATE FUNCTION tycoon.progress_credit_count(op uuid) RETURNS integer LANGUAGE s
  SELECT count(*)::integer FROM tycoon.entitlement WHERE operation_id=op AND source_kind IN ('mastery_achievement','evolution')
 $$;
 CREATE FUNCTION tycoon.progress_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE op uuid:=(args->>'request_id')::uuid; rev bigint:=(ctx->>'revision')::bigint; a tycoon.activity%ROWTYPE; pe tycoon.progress_entry%ROWTYPE; ma tycoon.mastery_achievement%ROWTYPE; ev tycoon.evolution_grant%ROWTYPE; fact rpg.events%ROWTYPE; p uuid; n numeric; before_n numeric; bw numeric; aw numeric; gain numeric; terms jsonb; rank_value integer; ordinal_value integer; prior_ap numeric; after_ap numeric; stage_value integer; expected_credits integer:=0; expected_achievements integer:=0; expected_evolutions integer:=0;
+DECLARE op uuid:=(args->>'request_id')::uuid; rev bigint:=(ctx->>'revision')::bigint; a tycoon.activity%ROWTYPE; pe tycoon.progress_entry%ROWTYPE; ma tycoon.mastery_achievement%ROWTYPE; ev tycoon.evolution_grant%ROWTYPE; fact rpg.events%ROWTYPE; p uuid; n numeric; before_n numeric; bw numeric; aw numeric; gain numeric; terms jsonb; rank_value integer; ordinal_value integer; prior_ap numeric; after_ap numeric; stage_value integer; expected_credits integer:=0; expected_achievements integer:=0; expected_evolutions integer:=0; mw record; ra record; map jsonb; reward_tick bigint;
 BEGIN
  SELECT principal INTO p FROM tycoon.progress_origin;
  FOR a IN SELECT * FROM tycoon.activity WHERE operation_id=op LOOP
@@ -216,6 +216,21 @@ BEGIN
    END IF;
   END LOOP;
  END LOOP;
+ FOR mw IN SELECT x.* FROM tycoon.mastery_award x JOIN tycoon.reward_activation y ON y.id=x.activation_id WHERE y.operation_id=op LOOP
+  SELECT * INTO STRICT ra FROM tycoon.reward_activation WHERE id=mw.activation_id;
+  map:=tycoon.adapter_for(ra.entry_id);
+  before_n:=tycoon.prior_numerator('learning',mw.skill_id::text,rev);
+  n:=greatest(0,power(10::numeric,(map->>'minimum_rank')::integer-1)*12000-before_n);
+  bw:=tycoon.work_fixed('learning',before_n); aw:=tycoon.work_fixed('learning',before_n+n);
+  PERFORM rpg.require(mw.numerator=n AND mw.work_before=bw AND mw.work_after=aw AND mw.revision=rev AND mw.skill_id=ra.skill_id AND mw.tick=ra.tick,'reward mastery calculation mismatch');
+  FOR rank_value IN greatest(3,tycoon.rank_at(bw)+1)..tycoon.rank_at(aw) LOOP
+   terms:=tycoon.achievement_terms(rank_value);
+   SELECT * INTO STRICT ma FROM tycoon.mastery_achievement m WHERE m.id=tycoon.id_for(mw.skill_id,'mastery:'||rank_value);
+   PERFORM rpg.require(ma.skill_id=mw.skill_id AND ma.rank=rank_value AND ma.activation_id=ra.id AND ma.activity_id IS NULL AND ma.operation_id=op AND ma.revision=rev AND ma.ap=(terms->>'ap')::numeric,'reward mastery achievement mismatch');
+   FOR ordinal_value IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.check_credit(op,p,'mastery_achievement',ma.id,ordinal_value,terms->>'class',mw.tick); expected_credits:=expected_credits+1; END LOOP;
+   expected_achievements:=expected_achievements+1;
+  END LOOP;
+ END LOOP;
  SELECT coalesce(sum(ap),0) INTO prior_ap FROM tycoon.mastery_achievement WHERE revision<rev;
  SELECT coalesce(sum(ap),0) INTO after_ap FROM tycoon.mastery_achievement WHERE revision<=rev;
  SELECT coalesce(max(stage),1)+1 INTO stage_value FROM tycoon.evolution_grant WHERE revision<rev;
@@ -224,8 +239,9 @@ BEGIN
   PERFORM rpg.require(prior_ap<(terms->>'threshold')::numeric,'missing historical evolution');
   SELECT * INTO STRICT ev FROM tycoon.evolution_grant WHERE stage=stage_value;
   PERFORM rpg.require(ev.id=tycoon.id_for(p,'evolution:'||stage_value) AND ev.threshold=(terms->>'threshold')::numeric AND ev.package_code=terms->>'package' AND ev.frontier=(terms->>'frontier')::integer AND ev.operation_id=op AND ev.revision=rev,'evolution package mismatch');
-  SELECT * INTO STRICT a FROM tycoon.activity WHERE operation_id=op;
-  FOR ordinal_value IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.check_credit(op,p,'evolution',ev.id,ordinal_value,terms->>'class',a.to_tick); expected_credits:=expected_credits+1; END LOOP;
+  SELECT to_tick INTO reward_tick FROM tycoon.activity WHERE operation_id=op;
+  IF NOT FOUND THEN SELECT tick INTO STRICT reward_tick FROM tycoon.reward_activation WHERE operation_id=op; END IF;
+  FOR ordinal_value IN 1..(terms->>'credits')::integer LOOP PERFORM tycoon.check_credit(op,p,'evolution',ev.id,ordinal_value,terms->>'class',reward_tick); expected_credits:=expected_credits+1; END LOOP;
   expected_evolutions:=expected_evolutions+1; stage_value:=stage_value+1;
  END LOOP;
  PERFORM rpg.require(expected_credits=tycoon.progress_credit_count(op) AND expected_achievements=(SELECT count(*) FROM tycoon.mastery_achievement WHERE operation_id=op) AND expected_evolutions=(SELECT count(*) FROM tycoon.evolution_grant WHERE operation_id=op),'unaccounted progression grants');

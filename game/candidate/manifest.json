@@ -570,6 +570,74 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "record",
+      "name": "tycoon.reward_instance",
+      "schema_version": 1,
+      "scope": "entity",
+      "fields": {
+        "credit_id": "string",
+        "ordinal": "string",
+        "entry_id": "string",
+        "adapter": "string",
+        "description": "string",
+        "basis": "string"
+      },
+      "required": [
+        "credit_id",
+        "ordinal",
+        "entry_id",
+        "adapter",
+        "description",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.delivery_fact",
+      "schema_version": 1,
+      "fields": {
+        "credit_id": "string",
+        "ordinal": "string",
+        "entry_id": "string",
+        "actual_record": "string",
+        "skill_id": "string",
+        "basis": "string"
+      },
+      "required": [
+        "credit_id",
+        "ordinal",
+        "entry_id",
+        "actual_record",
+        "skill_id",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.activation_fact",
+      "schema_version": 1,
+      "fields": {
+        "delivery_id": "string",
+        "entry_id": "string",
+        "consent": "boolean",
+        "skill_id": "string",
+        "basis": "string"
+      },
+      "required": [
+        "delivery_id",
+        "entry_id",
+        "consent",
+        "skill_id",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
@@ -602,7 +670,8 @@
           "SPI": "108",
           "CHA": "92",
           "LUCK": "100"
-        }
+        },
+        "adapter_digest": "COMPUTE_FROM_INSTALLED_PRIVATE_ADAPTERS"
       }
     }
   },

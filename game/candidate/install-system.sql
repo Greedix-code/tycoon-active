@@ -270,19 +270,20 @@ BEGIN
 END $$;
 -- Finance verifier retained byte-for-byte apart from function name. One registered verifier combines both.
 CREATE FUNCTION tycoon.verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
-DECLARE f jsonb; s jsonb; p jsonb; x jsonb;
+DECLARE f jsonb; s jsonb; p jsonb; x jsonb; y jsonb;
 BEGIN
- f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args);
- PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok','candidate module verification');
- RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x);
+ f:=tycoon.finance_verify(ctx,args); s:=tycoon.system_verify(ctx,args); p:=tycoon.period_verify(ctx,args); x:=tycoon.progress_verify(ctx,args); y:=tycoon.reward_verify(ctx,args);
+ PERFORM rpg.require(f->>'status'='ok' AND s->>'status'='ok' AND p->>'status'='ok' AND x->>'status'='ok' AND y->>'status'='ok','candidate module verification');
+ RETURN jsonb_build_object('status','ok','finance',f,'system',s,'period',p,'progress',x,'reward',y);
 END $$;
 CREATE OR REPLACE FUNCTION tycoon.validate(ctx jsonb,cfg jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE p jsonb; a timestamp without time zone;
 BEGIN
- PERFORM rpg.keys(cfg,ARRAY['mode','anchor','pool_digest','base_attributes'],ARRAY['mode','anchor','pool_digest','base_attributes']);
+ PERFORM rpg.keys(cfg,ARRAY['mode','anchor','pool_digest','base_attributes','adapter_digest'],ARRAY['mode','anchor','pool_digest','base_attributes','adapter_digest']);
  SELECT doc INTO STRICT p FROM tycoon.catalog;
  a:=(cfg->>'anchor')::timestamp;
  PERFORM tycoon.validate_attributes(cfg->'base_attributes');
+ PERFORM tycoon.validate_adapters(cfg->>'adapter_digest');
  PERFORM rpg.require(cfg->>'mode'='candidate-testing-only' AND cfg->>'pool_digest'=rpg.digest(p) AND date_trunc('minute',a)=a AND p->>'version'='1' AND jsonb_array_length(p->'tiers')=9 AND jsonb_array_length(p->'families')=9,'candidate configuration mismatch');
  PERFORM rpg.require((SELECT count(*)=162 AND count(DISTINCT e->>'id')=162 FROM jsonb_array_elements(p->'entries') e),'catalog entry count or identity');
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM jsonb_array_elements_text(p->'tiers') t CROSS JOIN jsonb_array_elements_text(p->'families') f WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'entries') e WHERE e->>'tier'=t AND e->>'family'=f AND e->>'repeat'='stackable independent instance')),'catalog exhaustion');
