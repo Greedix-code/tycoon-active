@@ -210,6 +210,7 @@ BEGIN
   PERFORM rpg.require(fact.type='tycoon.commercial_fact' AND fact.visibility='private' AND fact.tick<=ext.tick AND fact.revision<=f.revision AND fact.data->>'kind'=f.kind AND (fact.data->>'debit')::uuid=f.debit AND (fact.data->>'credit')::uuid=f.credit AND tycoon.decimal(fact.data->'amount')=f.amount AND fact.data->>'classification'=CASE WHEN f.kind='payment' THEN basis->>'classification' ELSE 'refund' END AND basis->>'actual_basis'=f.source_id::text,'commercial fact mismatch');
   PERFORM rpg.require(tycoon.decimal(basis->'amount')=f.amount AND basis->>'actor'=f.actor::text,'frozen evidence mismatch');
   IF f.kind='payment' THEN
+   PERFORM rpg.require(f.evidence->>'payer_owner'=(SELECT owner_id::text FROM rpg_ledger.accounts WHERE id=f.debit) AND f.evidence->>'recipient_owner'=(SELECT owner_id::text FROM rpg_ledger.accounts WHERE id=f.credit) AND tycoon.control_at((f.evidence->>'payer_owner')::uuid,f.principal,f.revision) AND (f.evidence->>'recipient_controlled')::boolean=tycoon.control_at((f.evidence->>'recipient_owner')::uuid,f.principal,f.revision),'historical control evidence mismatch');
    expected:=basis->>'classification'='external' AND f.evidence->'recipient_controlled'='false'::jsonb AND f.evidence->>'payer_owner'<>f.evidence->>'recipient_owner';
    PERFORM rpg.require(f.eligible=expected AND f.rate=CASE WHEN expected THEN 2 ELSE 0 END AND f.net_system=greatest(0,f.gross_rebate-f.debt_before) AND f.debt_after=greatest(0,f.debt_before-f.gross_rebate),'payment calculation mismatch');
   ELSE
@@ -227,7 +228,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM tycoon.authority) THEN
   PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg_ledger.transfers t JOIN rpg_ledger.accounts a ON a.id=t.debit JOIN rpg_ledger.accounts b ON b.id=t.credit CROSS JOIN tycoon.authority p
    WHERE t.operation_id=op AND (tycoon.is_controlled(a.owner_id,p.principal) OR tycoon.is_controlled(b.owner_id,p.principal) OR EXISTS(SELECT 1 FROM tycoon.treasury x WHERE x.issuer IN (t.debit,t.credit)))
-   AND NOT EXISTS(SELECT 1 FROM tycoon.finance f2 WHERE f2.operation_id=op AND t.id IN (f2.external_id,f2.system_id)) AND NOT tycoon.period_transfer_link(op,t.id)),'unverified controlled ledger transfer');
+   AND NOT EXISTS(SELECT 1 FROM tycoon.finance f2 WHERE f2.operation_id=op AND t.id IN (f2.external_id,f2.system_id)) AND NOT tycoon.period_transfer_link(op,t.id) AND NOT tycoon.economic_transfer_link(op,t.id)),'unverified controlled ledger transfer');
  END IF;
  RETURN jsonb_build_object('status','ok','authority_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY principal),'[]') FROM tycoon.authority a WHERE operation_id=op)),'treasury_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY currency),'[]') FROM tycoon.treasury t WHERE operation_id=op)),'control_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY owner_id),'[]') FROM tycoon.control c WHERE operation_id=op)),'finance_digest',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(z) ORDER BY z.seq),'[]') FROM tycoon.finance z WHERE z.operation_id=op)));
 END $$;

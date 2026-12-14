@@ -908,6 +908,75 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.control_change_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "organization": "string",
+        "ownership_fraction": "string",
+        "control_basis": "string",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "organization",
+        "ownership_fraction",
+        "control_basis",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.fx_fact",
+      "schema_version": 1,
+      "fields": {
+        "sell_account": "string",
+        "buy_account": "string",
+        "dealer_sell": "string",
+        "dealer_buy": "string",
+        "sell_amount": "string",
+        "rate_numerator": "string",
+        "rate_denominator": "string",
+        "quote_key": "string",
+        "basis": "string",
+        "actor": "string",
+        "mandate": "string"
+      },
+      "required": [
+        "sell_account",
+        "buy_account",
+        "dealer_sell",
+        "dealer_buy",
+        "sell_amount",
+        "rate_numerator",
+        "rate_denominator",
+        "quote_key",
+        "basis",
+        "actor",
+        "mandate"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.opening_cash_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "basis": "string"
+      },
+      "required": [
+        "principal",
+        "basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
