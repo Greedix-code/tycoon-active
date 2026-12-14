@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "candidate routing; actual read API acceptance outstanding",
+  "status": "candidate static routing; actual module read API and projection acceptance outstanding",
   "bootstrap": [
     "INDEX.md",
     "infrastructure/status.json",
@@ -65,9 +65,10 @@
     },
     "runtime": {
       "static": [
-        "game/runtime/README.md",
+        "game/candidate/README.md",
         "game/runtime-design.md",
-        "game/acceptance.md"
+        "game/acceptance.md",
+        "design/phase-9c-evidence.md"
       ],
       "records": []
     }
