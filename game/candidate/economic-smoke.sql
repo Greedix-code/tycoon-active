@@ -33,6 +33,10 @@ BEGIN
  fid:=gen_random_uuid();q:=pg_temp.time_req(pg_temp.economic_fact(fid,'tycoon.fx_fact','tycoon.fx',v,t),fx_sc,t);r:=pg_temp.checked(q);
  PERFORM rpg.require(tycoon.balance(personal)=initial_cr-10.01 AND tycoon.balance(vm)=initial_vm+6.67 AND tycoon.balance(dcr)=10.01 AND tycoon.balance(dvm)=993.33 AND (SELECT count(*) FROM tycoon.finance)=count_fin AND rpg.commit(q)=r AND EXISTS(SELECT 1 FROM tycoon.fx_settlement WHERE id=fid AND buy_amount=6.67),'atomic two-leg exact round, no rebate and replay');checks:=checks+1;
  PERFORM pg_temp.reject(pg_temp.time_req(pg_temp.economic_fact(fid,'tycoon.fx_fact','tycoon.fx',v,t),fx_sc,t));checks:=checks+1;
+ -- Actual separately charged exchange service is an external expense in its settled denomination.
+ before_bal:=tycoon.balance(vm);
+ PERFORM pg_temp.checked(pg_temp.time_req(pg_temp.retime(pg_temp.payment_effects(gen_random_uuid(),gen_random_uuid(),p,p,'',vm,dvm,'0.50','external'),t),ARRAY['event.emit','record.create','tycoon.payment'],t));
+ PERFORM rpg.require(tycoon.balance(vm)=before_bal+0.50 AND (SELECT eligible AND gross_rebate=1 AND currency='VM' FROM tycoon.finance ORDER BY seq DESC LIMIT 1),'genuine exchange fee rebates only fee, in actual currency');checks:=checks+1;
  PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('ledger.transfer',jsonb_build_object('id',gen_random_uuid(),'debit',personal,'credit',dcr,'amount','1'),t)),ARRAY['ledger.transfer'],t));checks:=checks+1;
  -- Prospective loss/reacquisition changes current payment eligibility but not prior receipts.
  rev:=(SELECT revision FROM rpg.installation);

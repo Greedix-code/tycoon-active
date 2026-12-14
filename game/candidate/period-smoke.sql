@@ -17,6 +17,12 @@ BEGIN
  effects:=jsonb_build_array(pg_temp.record(seg,'tycoon.operating_segment',company_owner,data),pg_temp.e('tycoon.register_segment',jsonb_build_object('segment_id',seg)));
  PERFORM pg_temp.checked(pg_temp.time_req(pg_temp.retime(effects,t),ARRAY['record.create','tycoon.register_segment'],t));
  PERFORM rpg.require(tycoon.reserved_balance(business)=56 AND tycoon.available(business)=14,'reservation arithmetic');checks:=checks+1;
+ -- Changing actual control while an affected segment remains open must stop, not erase reserved obligations.
+ DECLARE control_fact uuid:=gen_random_uuid();
+ BEGIN
+  PERFORM pg_temp.reject(pg_temp.time_req(jsonb_build_array(pg_temp.at_effect('event.emit',jsonb_build_object('id',control_fact,'type','tycoon.control_change_fact','visibility','private','data',jsonb_build_object('principal',p,'organization',company_owner,'ownership_fraction','0','control_basis','no_control','basis','synthetic attempted transfer with existing obligations')),t),pg_temp.at_effect('tycoon.change_control',jsonb_build_object('fact_id',control_fact),t)),ARRAY['event.emit','tycoon.change_control'],t));
+  PERFORM rpg.require(tycoon.is_controlled(company_owner,p) AND tycoon.reserved_balance(business)=56,'unclosed operating obligation preserved');
+ END;checks:=checks+1;
  q:=pg_temp.time_req(pg_temp.retime(pg_temp.payment_effects(gen_random_uuid(),gen_random_uuid(),company_owner,p,'',business,seller,'15','external'),t),pay_scopes,t);
  PERFORM pg_temp.reject(q);checks:=checks+1;
  q:=pg_temp.time_req(pg_temp.retime(jsonb_build_array(pg_temp.record(overlapping,'tycoon.operating_segment',company_owner,data),pg_temp.e('tycoon.register_segment',jsonb_build_object('segment_id',overlapping))),t),ARRAY['record.create','tycoon.register_segment'],t);
