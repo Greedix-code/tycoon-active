@@ -1711,6 +1711,77 @@
       ],
       "player_fields": [],
       "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.barter_fact",
+      "schema_version": 1,
+      "fields": {
+        "principal": "string",
+        "counterparty": "string",
+        "outgoing_asset": "string",
+        "incoming_asset": "string",
+        "outgoing_prior": "string",
+        "incoming_prior": "string",
+        "outgoing_title": "string",
+        "incoming_title": "string",
+        "incoming_leg": "string",
+        "currency": "string",
+        "amount_minor": "string",
+        "valuation_basis": "string",
+        "basis": "string",
+        "consent": "boolean"
+      },
+      "required": [
+        "principal",
+        "counterparty",
+        "outgoing_asset",
+        "incoming_asset",
+        "outgoing_prior",
+        "incoming_prior",
+        "outgoing_title",
+        "incoming_title",
+        "incoming_leg",
+        "currency",
+        "amount_minor",
+        "valuation_basis",
+        "basis",
+        "consent"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.barter_leg",
+      "schema_version": 1,
+      "fields": {
+        "barter_id": "string"
+      },
+      "required": [
+        "barter_id"
+      ],
+      "player_fields": [],
+      "allow_extra": false
+    },
+    {
+      "kind": "event",
+      "name": "tycoon.barter_basis_fact",
+      "schema_version": 1,
+      "fields": {
+        "barter_id": "string",
+        "currency": "string",
+        "amount_minor": "string",
+        "valuation_basis": "string"
+      },
+      "required": [
+        "barter_id",
+        "currency",
+        "amount_minor",
+        "valuation_basis"
+      ],
+      "player_fields": [],
+      "allow_extra": false
     }
   ],
   "modules": {
