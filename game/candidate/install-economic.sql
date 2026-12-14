@@ -70,7 +70,7 @@ BEGIN
  sold:=tycoon.decimal(v->'sell_amount');rate_num:=tycoon.minor(v->'rate_numerator');rate_den:=tycoon.minor(v->'rate_denominator');
  SELECT (config#>'{modules,ledger,config,denominations}'->>b.denomination)::integer INTO STRICT dp FROM rpg.installation;
  PERFORM rpg.require(sold>0 AND rate_num>0 AND rate_den>0,'positive exact exchange terms required');
- received:=tycoon.round_minor(sold*rate_num*power(10::numeric,dp),rate_den)/power(10::numeric,dp);
+ received:=trunc(tycoon.round_minor(sold*rate_num*power(10::numeric,dp),rate_den)/power(10::numeric,dp),dp);
  PERFORM rpg.require(received>0,'zero rounded receipt');RETURN received;
 END $$;
 CREATE FUNCTION tycoon.fx(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
