@@ -216,6 +216,15 @@ DECLARE p uuid;method_ref uuid;act uuid;f uuid;v jsonb;q jsonb;b jsonb;a jsonb;o
 BEGIN
  SELECT principal INTO STRICT p FROM tycoon.authority;
  PERFORM rpg.require(tycoon.condition_at((SELECT revision+1 FROM rpg.installation))->>'label'='healthy','actual remedy condition transition');
+ -- Regression of the changed controlled-ledger verifier: generated cash is not expenditure.
+ SELECT beneficiary INTO STRICT personal FROM tycoon.treasury WHERE currency='CR';
+ bal:=tycoon.balance(personal);
+ PERFORM rpg.require(bal=1000 AND NOT EXISTS(SELECT 1 FROM tycoon.finance),'currency award exact and no fabricated rebate');
+ PERFORM pg_temp.checked(pg_temp.req(jsonb_build_array(pg_temp.entity(vendor,'tycoon.organization'),pg_temp.account(acct,vendor,true)),ARRAY['entity.create','ledger.account']));
+ PERFORM pg_temp.reject(pg_temp.req(jsonb_build_array(pg_temp.transfer(personal,acct,'100')),ARRAY['ledger.transfer']));
+ PERFORM pg_temp.checked(pg_temp.req(pg_temp.payment_effects(gen_random_uuid(),gen_random_uuid(),p,p,'',personal,acct,'100','external'),ARRAY['event.emit','record.create','tycoon.payment']));
+ PERFORM rpg.require(tycoon.balance(personal)=bal+100 AND tycoon.balance(acct)=100 AND EXISTS(SELECT 1 FROM tycoon.finance WHERE kind='payment' AND eligible AND amount=100 AND gross_rebate=200 AND net_system=200),'ordinary payment and exact rebate after generated currency award');
+ RAISE NOTICE 'ordinary finance regression passed; raw controlled transfer rejected';
  SELECT id INTO STRICT method_ref FROM tycoon.cultivation_method;
  SELECT ra.id INTO STRICT act FROM tycoon.reward_activation ra JOIN tycoon.reward_delivery rd ON rd.id=ra.delivery_id JOIN tycoon.generator_grant gg ON gg.credit_id=rd.credit_id WHERE gg.terms->>'category'='cultivation_resource';
  v:=jsonb_build_object('principal',p,'kind','initiate','method_id',method_ref,'from_tick','0','to_tick','1','engaged','1','details',jsonb_build_object('density','1','consent',true),'basis','synthetic voluntary initiation','compatibility','');
