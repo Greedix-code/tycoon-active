@@ -91,7 +91,7 @@ BEGIN
  SELECT doc INTO STRICT cfg FROM tycoon.generator_config;
  -- Two identical automatic attribute awards in one operation: freeze both rarity inputs.
  PERFORM pg_temp.seed('tycoon.theme',ARRAY[10000,10000]::bigint[],ARRAY[8500,8500]::bigint[],ARRAY[9999,9999]::bigint[]);
- SELECT (ord-1)::integer INTO STRICT ci FROM jsonb_array_elements_text(cfg#>'{themes,2,categories}') WITH ORDINALITY x(v,ord) WHERE v='attribute';
+ SELECT (n-1)::integer INTO STRICT ci FROM jsonb_array_elements_text(cfg#>'{themes,2,categories}') WITH ORDINALITY x(v,n) WHERE v='attribute';
  PERFORM pg_temp.seed('tycoon.category',ARRAY[jsonb_array_length(cfg#>'{themes,2,categories}'),jsonb_array_length(cfg#>'{themes,2,categories}')]::bigint[],ARRAY[ci,ci]::bigint[],ARRAY[ci,ci]::bigint[]);
  PERFORM pg_temp.seed('tycoon.reward_attribute',ARRAY[9,9]::bigint[],ARRAY[8,8]::bigint[],ARRAY[8,8]::bigint[]);
  PERFORM pg_temp.seed('tycoon.rarity',ARRAY[1000000000,1000000000]::bigint[],ARRAY[0,0]::bigint[],ARRAY[299999999,299999999]::bigint[]);
