@@ -5,10 +5,10 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit, unquote
 
 PROJECT = "exfhctmfpdmgegauczga"
-INSTALLATION = "3d667574-50c2-4d1e-af82-40e3921f7df8"
-FOLDER = "1eb-1SM4mqQyyXT1NCtvAwt6wp2JXgJKm"
-CANON = "a67df7166622dd4443932eb642dddd3f90ba5903"
-CONFIG = "773c4588485be397d66f40a89e36a59dcf7874bcaf0b2ac2c8314ae11234c95b"
+INSTALLATION = "c475be97-d438-421b-b09f-26c627cd07e3"
+FOLDER = "1N6fm26P9l0b8gb74ls3Cx0HJ24ZDDzU_"
+CANON = "c142a1b93ed3de9ffc36298c738766effc993825"
+CONFIG = "51096d9a1329baadf81ae9a55d904fb3bf5036151a05708529e1b63adaa85988"
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 IDENTITY = """
 SELECT jsonb_build_object('id',id,'lifecycle',lifecycle,'revision',revision,'tick',tick,'epoch',context_epoch,
