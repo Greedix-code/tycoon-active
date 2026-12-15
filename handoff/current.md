@@ -1,3 +1,11 @@
+# Current handoff — playtest ended; procedural generator redesign (2026-12-15)
+Owner ended this attempt and designated it a playtest; no further gameplay authorized. Owner approved reward generator v2: Civilization 45%, Cultivation 40%, Personal Enhancement 15%; independent theme/category/rarity draws; GM-generated exact reward within committed parameters without player-context tailoring; attribute selection and permanent base increase fully automatic. Private category and numerical standards delegated. Read gm/system/reward-generator-v2.md and .json for next candidate. These supersede only the fixed reward selection design prospectively. Existing live runtime remains v1 and cannot execute v2. No activation, reset, deployment, rebind, deletion or gameplay authorized.
+
+Verified 2026-12-15: same bound installation and config digest, lifecycle active, epoch 1, revision 15, tick 980 (Day 2 9:00 AM), no pending operation or due task at current tick. Preserve as historical playtest; do not resume. Live lifecycle is not permission to play. No database mutations during redesign. Ten genuine rewards delivered during playtest; observed severe content overlap and a separate mission reveal turn. Fixed catalog sizes/rarity coupling caused limited diversity; owner rejected artificial bias. Earlier acceptance remains evidence for v1 only.
+
+Next: implement versioned generator in isolated candidate, reuse existing engine and typed effects; target affected integration/verification paths and normal CI per game/test-process.md. Separate explicit deployment and launch authority required after evidence. Do not repeat unrelated prelaunch tests or expose private generator categories. No runtime implementation or v2 validation completed by design commit.
+
+## Historical prelaunch handoff (retained, not current authority)
 # Current handoff — prelaunch accepted, awaiting activation (2026-12-14)
 Owner-approved production configuration and canon. Independent deployment authorized and installation identity verified; owner approved prelaunch acceptance with ordinary live performance deferred to authorized gameplay. No activation/genesis/gameplay authority. Resolve exact main, mandatory five bootstrap files, binding and game/test-process.md. F-001–073 closed.
 
