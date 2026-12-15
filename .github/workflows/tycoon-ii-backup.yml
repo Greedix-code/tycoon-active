@@ -33,6 +33,7 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
           TYCOON_II_DATABASE_URL: ${{ secrets.TYCOON_II_DATABASE_URL }}
+          TYCOON_II_DATABASE_PASSWORD: ${{ secrets.TYCOON_II_DATABASE_PASSWORD }}
           TYCOON_II_SSL_ROOT_CERT: ${{ secrets.TYCOON_II_SSL_ROOT_CERT }}
           TYCOON_II_RCLONE_CONF: ${{ secrets.TYCOON_II_RCLONE_CONF }}
         run: python3 infrastructure/private-backup.py

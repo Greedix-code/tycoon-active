@@ -48,12 +48,12 @@ FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON 
 SELECT 'triggers|'||rpg.digest(jsonb_agg(jsonb_build_object('table',n.nspname||'.'||c.relname,'name',t.tgname,'definition',pg_get_triggerdef(t.oid),'enabled',t.tgenabled) ORDER BY n.nspname,c.relname,t.tgname))
 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('rpg','rpg_ledger','tycoon') AND NOT t.tgisinternal;
 """
-def connection(value):
+def connection(value, raw_password=None):
     try:
         u = urlsplit(value)
         host = u.hostname or ""
         username = unquote(u.username or "")
-        password = unquote(u.password or "")
+        password = raw_password if raw_password else unquote(u.password or "")
         if u.scheme not in ("postgres", "postgresql") or u.port != 5432 or u.path != "/postgres" or not password or u.fragment:
             raise ValueError()
         if not ((host == f"db.{PROJECT}.supabase.co" and username == "postgres") or
@@ -92,6 +92,7 @@ def failure_category(stderr):
 def run(container, args, *, remote=None, data=None, output=None, label):
     env = os.environ.copy()
     env.pop("TYCOON_II_DATABASE_URL", None)
+    env.pop("TYCOON_II_DATABASE_PASSWORD", None)
     env.pop("TYCOON_II_SSL_ROOT_CERT", None)
     env.pop("TYCOON_II_RCLONE_CONF", None)
     cmd = ["docker","exec","-i"]
@@ -154,7 +155,10 @@ def main():
     if (binding["database_project_id"],binding["installation_id"],binding["canon_ref"],binding["config_digest"],binding["backup_destination"]) != (PROJECT,INSTALLATION,CANON,CONFIG,"gdrive:"+FOLDER):
         raise RuntimeError("Backup target conflicts with binding")
     container = os.environ["PG_CONTAINER"]
-    remote = connection(os.environ.get("TYCOON_II_DATABASE_URL",""))
+    raw_password = os.environ.get("TYCOON_II_DATABASE_PASSWORD")
+    remote = connection(os.environ.get("TYCOON_II_DATABASE_URL",""), raw_password)
+    print("Database password source: " + ("separate raw password secret" if raw_password else "URL-decoded password"), flush=True)
+    del raw_password
     remote["PGSSLROOTCERT"] = install_root_certificate(container,os.environ.get("TYCOON_II_SSL_ROOT_CERT",""))
     config = os.environ.get("TYCOON_II_RCLONE_CONF","")
     if not config.strip():
@@ -174,7 +178,7 @@ def main():
         del config,parsed
         def rc(*args):
             env=os.environ.copy()
-            for k in ("TYCOON_II_DATABASE_URL","TYCOON_II_SSL_ROOT_CERT","TYCOON_II_RCLONE_CONF"): env.pop(k,None)
+            for k in ("TYCOON_II_DATABASE_URL","TYCOON_II_DATABASE_PASSWORD","TYCOON_II_SSL_ROOT_CERT","TYCOON_II_RCLONE_CONF"): env.pop(k,None)
             p=subprocess.run(["rclone","--config",str(rcfile),"--drive-root-folder-id",FOLDER,*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=180)
             if p.returncode: raise RuntimeError("Drive operation failed: "+args[0])
             return p.stdout
