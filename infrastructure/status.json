@@ -1,8 +1,8 @@
 {
   "format_version": 1,
   "campaign_repository": "Greedix-code/tycoon-game-II",
-  "phase": "reward_generator_redesign",
-  "deployment_status": "playtest_ended_v2_validated_proposal_awaiting_owner_approval",
+  "phase": "v2_production_preparation",
+  "deployment_status": "v2_source_promoted_fresh_target_pending",
   "deployment_authorized": false,
   "gameplay_authorized": false,
   "game_manifest": "game/candidate/manifest.json",
@@ -33,6 +33,8 @@
     "manifest_digest": "51096d9a1329baadf81ae9a55d904fb3bf5036151a05708529e1b63adaa85988",
     "canon_ref": "c142a1b93ed3de9ffc36298c738766effc993825",
     "module_version": "0.3.0-candidate",
-    "status": "scoped_validation_pass_proposal_not_deployed"
+    "status": "approved_source_promoted_not_deployed",
+    "promoted_commit": "2939902c81f5a590d5c5da4476ce6aabf6b01908",
+    "production_preparation_authorized": true
   }
 }
