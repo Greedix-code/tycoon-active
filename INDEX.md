@@ -1,4 +1,5 @@
 # Campaign index
+**CURRENT OWNER DIRECTION (2026-12-15):** Prior campaign ended as preserved playtest. No gameplay or deployment authorization. Procedural reward generator v2 approved for design; see gm/system/reward-generator-v2.md and .json. Current runtime remains v1; v2 requires isolated implementation and validation. Historical production approval below applies only to v1 and is not permission to launch again.
 Resolve main to an exact commit. Approved production configuration; independent installation verified at design zero; prelaunch acceptance closed by owner. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes. Before planning any implementation/validation work, read game/test-process.md (current coverage, evidence and retest criteria).
 
 | Topic | Authoritative design route |
