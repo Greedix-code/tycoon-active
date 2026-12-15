@@ -2,7 +2,7 @@
   "format_version": 1,
   "campaign_repository": "Greedix-code/tycoon-game-II",
   "phase": "reward_generator_redesign",
-  "deployment_status": "playtest_ended_next_candidate_not_ready",
+  "deployment_status": "playtest_ended_v2_isolated_sample_pass_remaining_validation",
   "deployment_authorized": false,
   "gameplay_authorized": false,
   "game_manifest": "game/candidate/manifest.json",
@@ -22,5 +22,13 @@
     "canon_ref": "a67df7166622dd4443932eb642dddd3f90ba5903"
   },
   "next_design": "gm/system/reward-generator-v2.md",
-  "next_generator_config": "gm/system/reward-generator-v2.json"
+  "next_generator_config": "gm/system/reward-generator-v2.json",
+  "next_candidate": {
+    "branch": "reward-generator-v2",
+    "tested_commit": "054be238a642ebf6b4bb6a25dbe57a379d5cbb99",
+    "documentation_head": "f435bd2d63289d80f917346e53cbb7c5c023ef5c",
+    "run": 49560518142,
+    "job": 152598644793,
+    "status": "sampled_integration_pass_not_promoted"
+  }
 }
