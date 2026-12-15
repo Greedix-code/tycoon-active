@@ -24,4 +24,4 @@ jobs:
       - name: Disposable PostgreSQL generator smoke
         env:
           PGBIN: /usr/lib/postgresql/16/bin
-        run: bash game/candidate/v2/run-smoke.sh historical-validation/game/validation/pinned-engine
+        run: bash game/candidate/v2/run-targeted.sh historical-validation/game/validation/pinned-engine
