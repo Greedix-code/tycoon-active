@@ -1,9 +1,9 @@
 {
   "format_version": 1,
   "campaign_repository": "Greedix-code/tycoon-game-II",
-  "phase": "v2_production_preparation",
-  "deployment_status": "v2_source_promoted_fresh_target_pending",
-  "deployment_authorized": false,
+  "phase": "v2_production_cutover",
+  "deployment_status": "authorized_guarded_workflow_awaiting_manual_dispatch",
+  "deployment_authorized": true,
   "gameplay_authorized": false,
   "game_manifest": "game/candidate/manifest.json",
   "live_binding": "infrastructure/binding.json",
@@ -36,5 +36,18 @@
     "status": "approved_source_promoted_not_deployed",
     "promoted_commit": "2939902c81f5a590d5c5da4476ce6aabf6b01908",
     "production_preparation_authorized": true
+  },
+  "cutover": {
+    "workflow": ".github/workflows/tycoon-ii-deploy-v2.yml",
+    "workflow_commit": "ed6bf9caa71ebf3f81d6e58a24f61c406f033353",
+    "validated_runtime": "c7933d37b03a0c17f353be85a2468d8f0181dd0f",
+    "proposed_installation_id": "c475be97-d438-421b-b09f-26c627cd07e3",
+    "proposed_backup_destination": "gdrive:1N6fm26P9l0b8gb74ls3Cx0HJ24ZDDzU_",
+    "v1_checkpoint": "c26eed61-969d-47fd-b624-40327c50262b",
+    "v1_restore_run": 49571020339,
+    "v1_restore_job": 152636290156,
+    "live_binding_remains_v1": true,
+    "activation_authorized": false,
+    "genesis_authorized": false
   }
 }
