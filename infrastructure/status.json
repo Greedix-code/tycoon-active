@@ -1,9 +1,9 @@
 {
   "format_version": 1,
   "campaign_repository": "Greedix-code/tycoon-game-II",
-  "phase": "design",
-  "deployment_status": "accepted_pending_activation",
-  "deployment_authorized": true,
+  "phase": "reward_generator_redesign",
+  "deployment_status": "playtest_ended_next_candidate_not_ready",
+  "deployment_authorized": false,
   "gameplay_authorized": false,
   "game_manifest": "game/candidate/manifest.json",
   "live_binding": "infrastructure/binding.json",
@@ -12,5 +12,15 @@
   "database_project_id": "exfhctmfpdmgegauczga",
   "backup_destination": "gdrive:1eb-1SM4mqQyyXT1NCtvAwt6wp2JXgJKm",
   "engine_lock_path": "infrastructure/engine-lock.json",
-  "decision_log_path": "design/decisions.md"
+  "decision_log_path": "design/decisions.md",
+  "playtest": {
+    "disposition": "ended_by_owner_preserve_read_only",
+    "revision": 15,
+    "tick": 980,
+    "epoch": 1,
+    "lifecycle_observed": "active",
+    "canon_ref": "a67df7166622dd4443932eb642dddd3f90ba5903"
+  },
+  "next_design": "gm/system/reward-generator-v2.md",
+  "next_generator_config": "gm/system/reward-generator-v2.json"
 }
