@@ -1,5 +1,5 @@
 # Campaign index
-Resolve main to an exact commit. Approved production configuration; independent installation verified at design zero; live acceptance pending. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes. Before planning any implementation/validation work, read game/test-process.md (current coverage, evidence and retest criteria).
+Resolve main to an exact commit. Approved production configuration; independent installation verified at design zero; prelaunch acceptance closed by owner. Mandatory bootstrap: INDEX.md, infrastructure/status.json, infrastructure/engine-lock.json, gm/README.md, handoff/current.md. Then load only relevant routes. Before planning any implementation/validation work, read game/test-process.md (current coverage, evidence and retest criteria).
 
 | Topic | Authoritative design route |
 |---|---|
@@ -16,4 +16,4 @@ Resolve main to an exact commit. Approved production configuration; independent 
 | Owner approvals and historical design evidence | design/decisions.md; design/README.md; original reviewed sections (pinned baseline in canon index) |
 | Verified installation binding / Project instructions | infrastructure/binding.json; infrastructure/binding.example.json; gm/project-instructions.md |
 
-Canon compilation is the working design authority; original owner approvals prevail on conflict. The owner approved the exact production manifest and canon on 2026-12-14, subject to the accepted streamlined scope recorded in game/test-process.md. Independent deployment authorized on 2026-12-14; verified installation binding at infrastructure/binding.json. External backup/restore verified; ordinary live connector acceptance pending; no activation or gameplay authorization. Do not load all private content or historical sources by default.
+Canon compilation is the working design authority; original owner approvals prevail on conflict. The owner approved the exact production manifest and canon on 2026-12-14, subject to the accepted streamlined scope recorded in game/test-process.md. Independent deployment authorized on 2026-12-14; verified installation binding at infrastructure/binding.json. External backup/restore verified; prelaunch acceptance closed under owner-approved scope, actual ordinary turn performance deferred to authorized play. No activation or gameplay authorization. Do not load all private content or historical sources by default.

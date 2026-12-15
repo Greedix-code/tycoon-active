@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "independent design-zero installation verified; external backup/live acceptance pending; game/test-process.md owns evidence coverage and retest planning",
+  "status": "prelaunch accepted within owner-approved scope; design-zero installation and external backup verified; ordinary live performance deferred to authorized gameplay; no activation/gameplay authority",
   "bootstrap": [
     "INDEX.md",
     "infrastructure/status.json",
