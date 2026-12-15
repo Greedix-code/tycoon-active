@@ -358,14 +358,14 @@ ALTER TABLE tycoon.generated_currency ENABLE ROW LEVEL SECURITY;
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.generated_spec FOR EACH STATEMENT EXECUTE FUNCTION rpg.reject_mutation();
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.generated_currency FOR EACH STATEMENT EXECUTE FUNCTION rpg.reject_mutation();
 INSERT INTO rpg.handlers VALUES('tycoon.register_generated','tycoon','tycoon.register_generated(jsonb,jsonb)');
-CREATE OR REPLACE FUNCTION tycoon.reward_recipient(d tycoon.reward_delivery,v jsonb) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+CREATE OR REPLACE FUNCTION tycoon.reward_recipient(d tycoon.reward_delivery,v jsonb) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE recipient uuid:=coalesce(nullif(v->>'recipient_id','')::uuid,d.principal);
 BEGIN
  PERFORM rpg.require(recipient=d.principal OR (NOT tycoon.direct_reward(d.entry_id) AND tycoon.adapter_for(d.entry_id)->>'adapter' IN ('mastery_entitlement','method_entitlement')),'only transferable learner rewards may name another recipient');
  RETURN recipient;
-END $;
+END $$;
 
-CREATE OR REPLACE FUNCTION tycoon.apply_adapter(ctx jsonb,delivery uuid,fact uuid,mode_value text,skill_ref uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog AS $
+CREATE OR REPLACE FUNCTION tycoon.apply_adapter(ctx jsonb,delivery uuid,fact uuid,mode_value text,skill_ref uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE d tycoon.reward_delivery%ROWTYPE; activation_fact rpg.events%ROWTYPE; recipient uuid; outcome uuid; a jsonb; effect jsonb; activation uuid; i integer:=0; portion_value integer; min_rank integer; threshold numeric; prior_n numeric; delta numeric; before_w numeric; after_w numeric; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); op uuid:=(ctx->>'request_id')::uuid;
 BEGIN
  SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=delivery;
@@ -401,9 +401,9 @@ BEGIN
  END IF;
  IF a->>'adapter'='method_entitlement' THEN PERFORM tycoon.comprehend_reward(ctx,d.id,activation);END IF;
  RETURN activation;
-END $;
+END $$;
 
-CREATE OR REPLACE FUNCTION tycoon.comprehend_reward(ctx jsonb,delivery_ref uuid,activation_ref uuid DEFAULT NULL) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $
+CREATE OR REPLACE FUNCTION tycoon.comprehend_reward(ctx jsonb,delivery_ref uuid,activation_ref uuid DEFAULT NULL) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE d tycoon.reward_delivery%ROWTYPE;f rpg.events%ROWTYPE;recipient uuid;method_ref uuid;m jsonb;op uuid:=(ctx->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;t bigint:=rpg.uint(ctx->'tick');
 BEGIN
  SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=delivery_ref;
@@ -419,9 +419,9 @@ BEGIN
  m:=tycoon.reward_method_terms(d.entry_id);
  INSERT INTO tycoon.method_comprehension VALUES(d.id,recipient,method_ref,d.entry_id,activation_ref,op,rev,t,tycoon.catalog_entry(d.entry_id)->>'effect',m);
  IF recipient=d.principal AND m IS NOT NULL THEN INSERT INTO tycoon.cultivation_method VALUES(method_ref,recipient,m,op,rev);END IF;
-END $;
+END $$;
 
-CREATE OR REPLACE FUNCTION tycoon.comprehension_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+CREATE OR REPLACE FUNCTION tycoon.comprehension_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE op uuid:=(args->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;c tycoon.method_comprehension%ROWTYPE;d tycoon.reward_delivery%ROWTYPE;s tycoon.material_stock%ROWTYPE;f rpg.events%ROWTYPE;recipient uuid;method_ref uuid;m jsonb;
 BEGIN
  FOR c IN SELECT * FROM tycoon.method_comprehension WHERE operation_id=op LOOP
@@ -442,7 +442,7 @@ BEGIN
  END LOOP;
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.reward_delivery rd WHERE rd.operation_id=op AND tycoon.catalog_entry(rd.entry_id)->>'family'='material' AND NOT EXISTS(SELECT 1 FROM tycoon.material_stock st WHERE st.delivery_id=rd.id AND st.operation_id=op)),'material stock coverage');
  RETURN jsonb_build_object('status','ok','comprehension',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.delivery_id),'[]') FROM tycoon.method_comprehension x WHERE operation_id=op)),'materials',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.delivery_id),'[]') FROM tycoon.material_stock x WHERE operation_id=op)));
-END $;
+END $$;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA tycoon FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tycoon FROM PUBLIC;
