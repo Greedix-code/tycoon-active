@@ -28,26 +28,26 @@ SELECT jsonb_build_object(
  'roles',(SELECT jsonb_agg(jsonb_build_object('role',rolname,
  'usage',has_schema_privilege(rolname,'rpg','USAGE') OR has_schema_privilege(rolname,'rpg_ledger','USAGE') OR has_schema_privilege(rolname,'tycoon','USAGE'),
  'table_grants',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('rpg','rpg_ledger','tycoon') AND c.relkind IN ('r','v') AND has_table_privilege(rolname,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')),
- 'routine_grants',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('rpg','rpg_ledger','tycoon') AND has_function_privilege(rolname,p.oid,'EXECUTE'))) ORDER BY rolname)
+ 'routine_grants',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('rpg','rpg_ledger','tycoon') AND has_function_privilege(rolname,p.oid,'EXECUTE'))) ORDER BY rolname COLLATE "C")
  FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role')));
 """
 
 # All runtime tables (including stream state, static catalogs, administrative history,
 # ledger and campaign tables) and identity sequences. Only hashes leave the DB.
 FINGERPRINT = r"""
-SELECT format('SELECT %L || ''|'' || rpg.digest(coalesce(jsonb_agg(to_jsonb(x) ORDER BY to_jsonb(x)::text),''[]''::jsonb)) FROM %I.%I x;',schemaname||'.'||tablename,schemaname,tablename)
-FROM pg_tables WHERE schemaname IN ('rpg','rpg_ledger','tycoon') ORDER BY schemaname,tablename
+SELECT format('SELECT %L || ''|'' || rpg.digest(coalesce(jsonb_agg(to_jsonb(x) ORDER BY to_jsonb(x)::text COLLATE "C"),''[]''::jsonb)) FROM %I.%I x;',schemaname||'.'||tablename,schemaname,tablename)
+FROM pg_tables WHERE schemaname IN ('rpg','rpg_ledger','tycoon') ORDER BY schemaname COLLATE "C",tablename COLLATE "C"
 \gexec
 -- Sequences are not composite row types. pg_dump preserves last_value and is_called,
 -- not the internal WAL preallocation counter log_cnt.
 SELECT format('SELECT %L || ''|'' || rpg.digest(jsonb_build_object(''last_value'',last_value,''is_called'',is_called)) FROM %I.%I;',schemaname||'.'||sequencename,schemaname,sequencename)
-FROM pg_sequences WHERE schemaname IN ('rpg','rpg_ledger','tycoon') ORDER BY schemaname,sequencename
+FROM pg_sequences WHERE schemaname IN ('rpg','rpg_ledger','tycoon') ORDER BY schemaname COLLATE "C",sequencename COLLATE "C"
 \gexec
-SELECT 'routine-definitions|'||rpg.digest(jsonb_agg(jsonb_build_object('name',n.nspname||'.'||p.proname,'args',pg_get_function_identity_arguments(p.oid),'definition',pg_get_functiondef(p.oid)) ORDER BY n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)))
+SELECT 'routine-definitions|'||rpg.digest(jsonb_agg(jsonb_build_object('name',n.nspname||'.'||p.proname,'args',pg_get_function_identity_arguments(p.oid),'definition',pg_get_functiondef(p.oid)) ORDER BY n.nspname COLLATE "C",p.proname COLLATE "C",pg_get_function_identity_arguments(p.oid) COLLATE "C"))
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('rpg','rpg_ledger','tycoon') AND p.prokind IN ('f','p');
-SELECT 'constraints|'||rpg.digest(jsonb_agg(jsonb_build_object('table',n.nspname||'.'||c.relname,'name',k.conname,'definition',pg_get_constraintdef(k.oid)) ORDER BY n.nspname,c.relname,k.conname))
+SELECT 'constraints|'||rpg.digest(jsonb_agg(jsonb_build_object('table',n.nspname||'.'||c.relname,'name',k.conname,'definition',pg_get_constraintdef(k.oid)) ORDER BY n.nspname COLLATE "C",c.relname COLLATE "C",k.conname COLLATE "C"))
 FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('rpg','rpg_ledger','tycoon');
-SELECT 'triggers|'||rpg.digest(jsonb_agg(jsonb_build_object('table',n.nspname||'.'||c.relname,'name',t.tgname,'definition',pg_get_triggerdef(t.oid),'enabled',t.tgenabled) ORDER BY n.nspname,c.relname,t.tgname))
+SELECT 'triggers|'||rpg.digest(jsonb_agg(jsonb_build_object('table',n.nspname||'.'||c.relname,'name',t.tgname,'definition',pg_get_triggerdef(t.oid),'enabled',t.tgenabled) ORDER BY n.nspname COLLATE "C",c.relname COLLATE "C",t.tgname COLLATE "C"))
 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('rpg','rpg_ledger','tycoon') AND NOT t.tgisinternal;
 """
 def connection(value, raw_password=None):
@@ -111,11 +111,20 @@ def run(container, args, *, remote=None, data=None, output=None, label):
         raise RuntimeError(f"{label} failed (exit {proc.returncode}); category={failure_category(proc.stderr)}")
     return proc.stdout
 
+# Canonicalize session-dependent JSON and catalog deparsing on both databases.
+CANONICAL_SESSION = """
+SET search_path = pg_catalog;
+SET TIME ZONE 'UTC';
+SET DateStyle = 'ISO, YMD';
+SET IntervalStyle = 'postgres';
+SET bytea_output = 'hex';
+SET extra_float_digits = 3;
+"""
 def psql(container, sql, remote=None, database="postgres"):
-    args = ["psql","-X","-At","-v","ON_ERROR_STOP=1"]
+    args = ["psql","-X","-qAt","-v","ON_ERROR_STOP=1"]
     if remote is None:
         args += ["-U","postgres","-d",database]
-    return run(container,args,remote=remote,data=sql.encode() if isinstance(sql,str) else sql,label="verification SQL")
+    return run(container,args,remote=remote,data=CANONICAL_SESSION.encode()+(sql.encode() if isinstance(sql,str) else sql),label="verification SQL")
 
 def check_identity(state):
     if (state.get("id") != INSTALLATION or state.get("lifecycle") not in ("design","active","paused") or
@@ -150,6 +159,26 @@ def install_root_certificate(container, pem):
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+def verify_fingerprint(expected, actual):
+    # Only object names are reported on mismatch, never raw rows, secrets or seeds.
+    def unpack(value):
+        result = {}
+        for line in value.decode("utf-8").splitlines():
+            key, sep, digest = line.partition("|")
+            if not sep or not key or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest) or key in result:
+                raise RuntimeError("Malformed database fingerprint output")
+            result[key] = digest
+        if not result:
+            raise RuntimeError("Empty database fingerprint output")
+        return result
+    left,right = unpack(expected),unpack(actual)
+    mismatches = sorted(k for k in left.keys() | right.keys() if left.get(k) != right.get(k))
+    if mismatches:
+        raise RuntimeError("Restored fingerprint mismatch: " + ", ".join(mismatches))
+    if expected != actual:
+        raise RuntimeError("Canonical fingerprint row ordering differs")
+    print("PASS all " + str(len(left)) + " restored fingerprints match",flush=True)
 
 def main():
     if os.environ.get("GITHUB_REPOSITORY") != "Greedix-code/tycoon-game-II" or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or os.environ.get("GITHUB_REF") != "refs/heads/main":
@@ -212,11 +241,13 @@ def main():
           "archive_sha256":sha(archive.read_bytes()),"archive_bytes":archive.stat().st_size,"fingerprint_sha256":sha(fingerprint),
           "capture_utc":datetime.now(timezone.utc).isoformat(),"verification_source_commit":os.environ["GITHUB_SHA"],
           "verification_run_id":os.environ["GITHUB_RUN_ID"]}
+        print("PASS archive capture and unchanged source",flush=True)
         name=checkpoint+".zip";bundle=root/name
         with zipfile.ZipFile(bundle,"x",compression=zipfile.ZIP_STORED) as z:
             z.write(archive,"archive.dump");z.writestr("receipt.json",json.dumps(evidence,sort_keys=True))
         rc("copyto",str(bundle),"gdrive:"+name,"--immutable")
         retrieved=root/"retrieved.zip";rc("copyto","gdrive:"+name,str(retrieved),"--immutable")
+        print("PASS private archive retained and retrieved",flush=True)
         if sha(retrieved.read_bytes())!=sha(bundle.read_bytes()):
             raise RuntimeError("Retrieved Drive bundle hash mismatch")
         with zipfile.ZipFile(retrieved) as z:
@@ -231,8 +262,13 @@ def main():
         run(container,["pg_restore","-U","postgres","--exit-on-error","--single-transaction","-d","backup_restored"],data=restored_bytes,label="restore exact retrieved archive")
         restored=json.loads(psql(container,IDENTITY,database="backup_restored"))
         restored_acl=json.loads(psql(container,ACL,database="backup_restored"));check_acl(restored_acl)
-        if restored!=before or restored_acl!=acl or psql(container,FINGERPRINT,database="backup_restored")!=fingerprint:
-            raise RuntimeError("Independent restored identity, ACL or fingerprint differs")
+        if restored!=before:
+            keys=sorted(k for k in before.keys() | restored.keys() if before.get(k)!=restored.get(k))
+            raise RuntimeError("Restored installation identity mismatch: "+", ".join(keys))
+        if restored_acl!=acl:
+            raise RuntimeError("Restored ACL metadata mismatch")
+        print("PASS restored installation identity and private ACL",flush=True)
+        verify_fingerprint(fingerprint,psql(container,FINGERPRINT,database="backup_restored"))
         evidence.update({"acl_match":True,"restore_verified":True,"retained_retrieved":True,"folder_id":FOLDER,
           "file_name":name,"bundle_sha256":sha(retrieved.read_bytes()),"bundle_bytes":retrieved.stat().st_size})
         evidence_path=root/(checkpoint+".verified.json");evidence_path.write_text(json.dumps(evidence,sort_keys=True)+"\n")
