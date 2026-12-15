@@ -1,0 +1,27 @@
+name: V2 isolated reward candidate
+on:
+  push:
+    branches: ['reward-generator-v2']
+    paths:
+      - 'game/candidate/v2/**'
+      - '.github/workflows/reward-generator-v2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b7ef454fa38de4e828af5c7608e535c193e56b10
+          path: historical-validation
+          persist-credentials: false
+      - name: Disposable PostgreSQL generator smoke
+        env:
+          PGBIN: /usr/lib/postgresql/16/bin
+        run: bash game/candidate/v2/run-targeted.sh historical-validation/game/validation/pinned-engine
