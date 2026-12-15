@@ -10,7 +10,7 @@
   "approved_canon_ref": "a67df7166622dd4443932eb642dddd3f90ba5903",
   "installation_id": "3d667574-50c2-4d1e-af82-40e3921f7df8",
   "database_project_id": "exfhctmfpdmgegauczga",
-  "backup_destination": null,
+  "backup_destination": "gdrive:1eb-1SM4mqQyyXT1NCtvAwt6wp2JXgJKm",
   "engine_lock_path": "infrastructure/engine-lock.json",
   "decision_log_path": "design/decisions.md"
 }

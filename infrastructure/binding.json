@@ -10,7 +10,7 @@
   "provider": "supabase",
   "database_project_id": "exfhctmfpdmgegauczga",
   "installation_id": "3d667574-50c2-4d1e-af82-40e3921f7df8",
-  "backup_destination": null,
+  "backup_destination": "gdrive:1eb-1SM4mqQyyXT1NCtvAwt6wp2JXgJKm",
   "game_manifest_path": "game/candidate/manifest.json",
   "gm_policy_path": "gm/README.md",
   "handoff_path": "handoff/current.md",
