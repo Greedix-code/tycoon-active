@@ -1,0 +1,49 @@
+name: Deploy approved Tycoon II V2
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tycoon-ii-private-backup
+  cancel-in-progress: false
+jobs:
+  cutover:
+    if: github.event.repository.private == true && github.repository == 'Greedix-code/tycoon-game-II' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-disposable-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c7933d37b03a0c17f353be85a2468d8f0181dd0f
+          path: validated-v2
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b7ef454fa38de4e828af5c7608e535c193e56b10
+          path: historical-validation
+          persist-credentials: false
+      - name: Install rclone
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone
+      - name: Guarded cutover and independent V2 recovery
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          TYCOON_II_DATABASE_URL: ${{ secrets.TYCOON_II_DATABASE_URL }}
+          TYCOON_II_DATABASE_PASSWORD: ${{ secrets.TYCOON_II_DATABASE_PASSWORD }}
+          TYCOON_II_SSL_ROOT_CERT: ${{ secrets.TYCOON_II_SSL_ROOT_CERT }}
+          TYCOON_II_RCLONE_CONF: ${{ secrets.TYCOON_II_RCLONE_CONF }}
+        run: python3 infrastructure/deploy-v2.py
