@@ -11,9 +11,10 @@ BEGIN
  SELECT * INTO STRICT x FROM tycoon.generator_grant WHERE credit_id=g.credit_id;
  c:=x.terms->>'category';theme:=x.terms->>'theme';ri:=(x.terms->>'rarity_index')::integer;
  PERFORM rpg.require(c<>'attribute','automatic attribute grant cannot be generated');
- PERFORM rpg.keys(s,ARRAY['name','effect','scope','limits','duration','adapter','portions','mechanical_effects','minimum_rank','method_terms','remedy','denomination','amount'],ARRAY['name','effect','scope','limits','duration','adapter','portions','mechanical_effects']);
+ PERFORM rpg.keys(s,ARRAY['name','effect','scope','limits','duration','adapter','portions','mechanical_effects','minimum_rank','method_terms','remedy','denomination','amount','activation'],ARRAY['name','effect','scope','limits','duration','adapter','portions','mechanical_effects']);
  FOREACH k IN ARRAY ARRAY['name','effect','scope','limits','duration'] LOOP PERFORM rpg.nonempty(s->>k);END LOOP;
  a:=s->>'adapter';
+ PERFORM rpg.require(CASE WHEN a IN('mastery_entitlement','method_entitlement') THEN s->>'activation' IN('direct_comprehension','voluntary') WHEN a IN('consumable_delivery','permanent_enhancement') THEN s->>'activation'='voluntary' ELSE s->>'activation'='delivery' END,'invalid generated activation policy');
  PERFORM rpg.require(coalesce(('{"skill_mastery":["mastery_entitlement"],"knowledge":["blueprint_entitlement"],"technology":["blueprint_entitlement"],"enterprise":["title_delivery"],"property":["title_delivery"],"equipment":["item_delivery","title_delivery"],"transport":["title_delivery"],"materials":["item_delivery","consumable_delivery"],"medicine":["consumable_delivery"],"currency":["currency_delivery"],"access":["access_entitlement"],"professional_services":["independent_service_or_introduction"],"infrastructure":["title_delivery","blueprint_entitlement"],"trade_rights":["access_entitlement"],"cultivation_method":["method_entitlement"],"martial_technique":["mastery_entitlement","blueprint_entitlement"],"spiritual_knowledge":["blueprint_entitlement"],"cultivation_physique":["permanent_enhancement"],"spiritual_artifact":["item_delivery"],"cultivation_resource":["consumable_delivery","item_delivery"],"spiritual_medicine":["consumable_delivery"],"formation":["blueprint_entitlement","item_delivery"],"martial_inheritance":["access_entitlement","method_entitlement","mastery_entitlement"],"cultivation_domain":["title_delivery","access_entitlement"],"spiritual_currency":["currency_delivery"],"martial_service":["independent_service_or_introduction"],"spiritual_companion":["independent_service_or_introduction","nonliving_agent_delivery"],"intrinsic_ability":["permanent_enhancement"],"general_talent":["permanent_enhancement"],"inherent_resilience":["permanent_enhancement"]}'::jsonb->c)?a,false),'adapter outside committed category');
  portions:=rpg.uint(s->'portions')::integer;
  PERFORM rpg.require(portions>0 AND (portions=1 OR a='consumable_delivery'),'invalid generated quantity');
@@ -34,12 +35,12 @@ BEGIN
  END IF;
  IF s?'remedy' THEN PERFORM rpg.require(a='consumable_delivery' AND s->>'remedy' IN('ordinary','higher_order') AND c IN('medicine','spiritual_medicine') AND (s->>'remedy'='ordinary' OR ri>=2),'incompatible remedy');END IF;
  IF a='currency_delivery' THEN
-  PERFORM rpg.require((SELECT config#>'{modules,ledger,config,denominations}' FROM rpg.installation)?(s->>'denomination') AND ((theme='cultivation')=(s->>'denomination'<>'CR')) AND tycoon.decimal(s->'amount')>0,'invalid denomination or amount');
+  PERFORM rpg.require((SELECT config#>'{modules,ledger,config,denominations}' FROM rpg.installation)?(s->>'denomination') AND (CASE WHEN theme='cultivation' THEN s->>'denomination' IN('SH','IE') ELSE s->>'denomination' IN('CR','VM','SD','OU') END) AND tycoon.decimal(s->'amount')>0,'invalid denomination or amount');
  ELSE PERFORM rpg.require(NOT(s?'denomination') AND NOT(s?'amount'),'unexpected currency parameters');END IF;
  family:=CASE WHEN a='consumable_delivery' THEN 'material' WHEN a='method_entitlement' THEN 'cultivation' WHEN a='mastery_entitlement' THEN 'mastery' WHEN a='title_delivery' THEN 'asset' WHEN a='permanent_enhancement' THEN 'innate' ELSE c END;
- ad:=jsonb_build_object('id',g.entry_id,'adapter',a,'source_effect_id',g.entry_id,'quantity',1,'mechanical_effects',effects,'mechanical_effects_per_unit',true,'portions',portions);
+ ad:=jsonb_build_object('id',g.entry_id,'adapter',a,'source_effect_id',g.entry_id,'quantity',1,'mechanical_effects',effects,'mechanical_effects_per_unit',true,'portions',portions,'activation',s->>'activation');
  FOREACH k IN ARRAY ARRAY['minimum_rank','method_terms','remedy','denomination','amount'] LOOP IF s?k THEN ad:=ad||jsonb_build_object(k,s->k);END IF;END LOOP;
- RETURN jsonb_build_object('entry',jsonb_build_object('id',g.entry_id,'name',s->>'name','tier',x.terms->>'rarity','theme',theme,'category',c,'family',family,'effect',s->>'effect','scope',s->>'scope','limits',s->>'limits','duration',s->>'duration','quantity',1,'repeat','stackable independent instance'),'adapter',ad);
+ RETURN jsonb_build_object('entry',jsonb_build_object('id',g.entry_id,'name',s->>'name','tier',x.terms->>'rarity','theme',theme,'category',c,'family',family,'effect',s->>'effect','scope',s->>'scope','limits',s->>'limits','duration',s->>'duration','quantity',1,'repeat','stackable independent instance','activation',s->>'activation'),'adapter',ad);
 END $$;
 CREATE FUNCTION tycoon.register_generated(ctx jsonb,d jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE g tycoon.reward_grant%ROWTYPE;v jsonb;op uuid:=(ctx->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;t bigint:=rpg.uint(ctx->'tick');
@@ -103,6 +104,9 @@ CREATE FUNCTION tycoon.remedy_kind(entry text) RETURNS text LANGUAGE sql STABLE 
 $$;
 
 
+CREATE FUNCTION tycoon.direct_reward(entry text) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT coalesce((SELECT adapter->>'activation'='direct_comprehension' FROM tycoon.generated_spec WHERE entry_id=entry),right(entry,2)='-A')
+$$;
 CREATE OR REPLACE FUNCTION tycoon.reward_method_terms(entry text) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE m jsonb:=tycoon.adapter_for(entry)->'method';n integer;lo integer;hi integer;
 BEGIN
@@ -132,12 +136,12 @@ BEGIN
  PERFORM rpg.require(a IS NOT NULL AND EXISTS(SELECT 1 FROM tycoon.generated_spec s WHERE s.credit_id=g.credit_id AND s.entry_id=g.entry_id AND s.revision<=rev),'actual immutable generated specification required');
  PERFORM rpg.require(f.tick=tick_value AND f.revision<=rev AND g.tick<=tick_value AND ordinal_value BETWEEN 1 AND g.quantity AND g.entry_id=v->>'entry_id' AND r.entity_id=g.principal AND f.operation_id=op AND f.revision=rev,'invalid actual delivery evidence');
  IF a->>'adapter'='title_delivery' THEN
-  PERFORM rpg.require(r.revision=rev AND r.type='tycoon.asset_title' AND tycoon.decimal(r.data->'ownership_fraction')=1 AND EXISTS(SELECT 1 FROM rpg.entities e WHERE e.id=(r.data->>'asset_id')::uuid AND e.type IN ('tycoon.asset','tycoon.organization') AND NOT archived),'actual full ownership title required');
+  PERFORM rpg.require(r.revision=rev AND r.type='tycoon.asset_title' AND r.data->>'description'=tycoon.catalog_entry(g.entry_id)->>'effect' AND tycoon.decimal(r.data->'ownership_fraction')=1 AND EXISTS(SELECT 1 FROM rpg.entities e WHERE e.id=(r.data->>'asset_id')::uuid AND e.type=CASE WHEN tycoon.catalog_entry(g.entry_id)->>'category'='enterprise' THEN 'tycoon.organization' ELSE 'tycoon.asset' END AND NOT archived),'actual full ownership title required');
  ELSE
   PERFORM rpg.require(r.type='tycoon.reward_instance' AND r.visibility='private' AND r.data->>'credit_id'=g.credit_id::text AND rpg.uint(r.data->'ordinal')=ordinal_value AND r.data->>'entry_id'=g.entry_id AND r.data->>'adapter'=a->>'adapter','actual reward instance identity mismatch');
   PERFORM rpg.nonempty(r.data->>'basis'); PERFORM rpg.require(r.revision=rev AND r.data->>'description'=tycoon.catalog_entry(g.entry_id)->>'effect','delivered description must match immutable generated effect');
  END IF;
- IF a->>'adapter'='mastery_entitlement' AND right(g.entry_id,2)='-A' THEN
+ IF a->>'adapter'='mastery_entitlement' AND tycoon.direct_reward(g.entry_id) THEN
   PERFORM rpg.require(skill_ref IS NOT NULL,'direct mastery requires actual skill scope');
  ELSE PERFORM rpg.require(skill_ref IS NULL,'unexpected delivery mastery scope'); END IF;
  delivery_ref:=tycoon.id_for(g.credit_id,'delivery:'||ordinal_value);
@@ -162,11 +166,11 @@ BEGIN
   PERFORM rpg.require(d.id=tycoon.id_for(d.credit_id,'delivery:'||d.ordinal) AND d.principal=g.principal AND d.entry_id=g.entry_id AND d.ordinal BETWEEN 1 AND g.quantity AND d.adapter_digest=ad AND f.type='tycoon.delivery_fact' AND f.visibility='private' AND f.tick=d.tick AND f.data->>'credit_id'=d.credit_id::text AND rpg.uint(f.data->'ordinal')=d.ordinal AND f.data->>'entry_id'=d.entry_id AND f.data->>'actual_record'=d.actual_record::text AND d.actual_snapshot->>'id'=d.actual_record::text AND d.actual_snapshot->>'entity_id'=d.principal::text,'delivery verification mismatch');
   m:=tycoon.adapter_for(d.entry_id);
   IF m->>'adapter'='title_delivery' THEN
-   PERFORM rpg.require(d.actual_snapshot->>'type'='tycoon.asset_title' AND tycoon.decimal(d.actual_snapshot#>'{data,ownership_fraction}')=1,'delivered title mismatch');
+   PERFORM rpg.require(d.actual_snapshot->>'type'='tycoon.asset_title' AND d.actual_snapshot#>>'{data,description}'=tycoon.catalog_entry(d.entry_id)->>'effect' AND tycoon.decimal(d.actual_snapshot#>'{data,ownership_fraction}')=1,'delivered title mismatch');
   ELSE
    PERFORM rpg.require(d.actual_snapshot->>'type'='tycoon.reward_instance' AND d.actual_snapshot#>>'{data,credit_id}'=d.credit_id::text AND rpg.uint(d.actual_snapshot#>'{data,ordinal}')=d.ordinal AND d.actual_snapshot#>>'{data,entry_id}'=d.entry_id AND d.actual_snapshot#>>'{data,adapter}'=m->>'adapter' AND d.actual_snapshot#>>'{data,description}'=tycoon.catalog_entry(d.entry_id)->>'effect','delivered instance mismatch');
   END IF;
-  IF m->>'adapter'='mastery_entitlement' AND right(d.entry_id,2)='-A' THEN
+  IF m->>'adapter'='mastery_entitlement' AND tycoon.direct_reward(d.entry_id) THEN
    PERFORM rpg.require(EXISTS(SELECT 1 FROM tycoon.reward_activation x WHERE x.delivery_id=d.id AND x.mode='direct_mastery' AND x.operation_id=op),'missing direct mastery');
   END IF;
  END LOOP;
@@ -176,7 +180,7 @@ BEGIN
   m:=tycoon.adapter_for(a.entry_id); ad:=tycoon.delivery_adapter_digest(a.entry_id);
   PERFORM rpg.require(a.id=tycoon.id_for(d.id,CASE WHEN a.portion=1 THEN 'activation' ELSE 'activation:'||a.portion END) AND a.portion=(SELECT count(*) FROM tycoon.reward_activation prior WHERE prior.delivery_id=d.id AND prior.revision<=a.revision) AND a.portion<=coalesce((SELECT portions FROM tycoon.material_stock WHERE delivery_id=d.id),1) AND a.entry_id=d.entry_id AND a.adapter_digest=ad AND d.tick<=a.tick AND f.tick=a.tick,'activation identity mismatch');
   IF a.mode='direct_mastery' THEN
-   PERFORM rpg.require(m->>'adapter'='mastery_entitlement' AND right(d.entry_id,2)='-A' AND f.id=d.fact_id AND f.type='tycoon.delivery_fact' AND f.data->>'skill_id'=a.skill_id::text,'direct mastery evidence mismatch');
+   PERFORM rpg.require(m->>'adapter'='mastery_entitlement' AND tycoon.direct_reward(d.entry_id) AND f.id=d.fact_id AND f.type='tycoon.delivery_fact' AND f.data->>'skill_id'=a.skill_id::text,'direct mastery evidence mismatch');
   ELSE
    PERFORM rpg.require(f.type='tycoon.activation_fact' AND f.visibility='private' AND f.data->'consent'='true'::jsonb AND f.data->>'delivery_id'=d.id::text AND f.data->>'entry_id'=d.entry_id AND nullif(f.data->>'skill_id','')::uuid IS NOT DISTINCT FROM a.skill_id,'activation consent mismatch');
   END IF;
@@ -186,6 +190,7 @@ BEGIN
   PERFORM rpg.require(expected=actual AND ((m?'minimum_rank') AND tycoon.reward_recipient(d,f.data)=d.principal)=EXISTS(SELECT 1 FROM tycoon.mastery_award x WHERE x.activation_id=a.id),'exact reward effect or mastery mismatch');
  END LOOP;
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.operations o CROSS JOIN LATERAL jsonb_array_elements(o.request->'effects') e JOIN rpg.events outcome_event ON outcome_event.type='tycoon.activation_fact' AND outcome_event.data->>'outcome_id'=e#>>'{args,id}' JOIN tycoon.reward_activation ra ON ra.fact_id=outcome_event.id WHERE o.id=op AND e->>'action' IN ('record.patch','record.archive')),'durable reward outcome records immutable');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.operations o CROSS JOIN LATERAL jsonb_array_elements(o.request->'effects') e JOIN tycoon.reward_delivery rd ON rd.actual_record::text=e#>>'{args,id}' WHERE o.id=op AND e->>'action' IN('record.patch','record.archive') AND rd.actual_snapshot->>'type'='tycoon.reward_instance'),'delivered instance records immutable');
  PERFORM rpg.require((SELECT count(*) FROM tycoon.reward_activation WHERE operation_id=op)<=1 AND NOT(EXISTS(SELECT 1 FROM tycoon.activity WHERE operation_id=op) AND EXISTS(SELECT 1 FROM tycoon.reward_activation WHERE operation_id=op)),'dedicated reward activation/progression operations');
  RETURN tycoon.generated_verify(ctx,args)||jsonb_build_object('status','ok','delivery',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.reward_delivery x WHERE operation_id=op)),'activation',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]') FROM tycoon.reward_activation x WHERE operation_id=op)),'effects',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.activation_id,x.ordinal),'[]') FROM tycoon.reward_effect x JOIN tycoon.reward_activation y ON y.id=x.activation_id WHERE y.operation_id=op)),'mastery',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.activation_id),'[]') FROM tycoon.mastery_award x JOIN tycoon.reward_activation y ON y.id=x.activation_id WHERE y.operation_id=op)));
 END $$;
@@ -353,5 +358,91 @@ ALTER TABLE tycoon.generated_currency ENABLE ROW LEVEL SECURITY;
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.generated_spec FOR EACH STATEMENT EXECUTE FUNCTION rpg.reject_mutation();
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON tycoon.generated_currency FOR EACH STATEMENT EXECUTE FUNCTION rpg.reject_mutation();
 INSERT INTO rpg.handlers VALUES('tycoon.register_generated','tycoon','tycoon.register_generated(jsonb,jsonb)');
+CREATE OR REPLACE FUNCTION tycoon.reward_recipient(d tycoon.reward_delivery,v jsonb) RETURNS uuid LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+DECLARE recipient uuid:=coalesce(nullif(v->>'recipient_id','')::uuid,d.principal);
+BEGIN
+ PERFORM rpg.require(recipient=d.principal OR (NOT tycoon.direct_reward(d.entry_id) AND tycoon.adapter_for(d.entry_id)->>'adapter' IN ('mastery_entitlement','method_entitlement')),'only transferable learner rewards may name another recipient');
+ RETURN recipient;
+END $;
+
+CREATE OR REPLACE FUNCTION tycoon.apply_adapter(ctx jsonb,delivery uuid,fact uuid,mode_value text,skill_ref uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog AS $
+DECLARE d tycoon.reward_delivery%ROWTYPE; activation_fact rpg.events%ROWTYPE; recipient uuid; outcome uuid; a jsonb; effect jsonb; activation uuid; i integer:=0; portion_value integer; min_rank integer; threshold numeric; prior_n numeric; delta numeric; before_w numeric; after_w numeric; rev bigint:=(ctx->>'revision')::bigint; tick_value bigint:=rpg.uint(ctx->'tick'); op uuid:=(ctx->>'request_id')::uuid;
+BEGIN
+ SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=delivery;
+ SELECT * INTO STRICT activation_fact FROM rpg.events WHERE id=fact;
+ recipient:=tycoon.reward_recipient(d,activation_fact.data);
+ outcome:=tycoon.reward_outcome(d,activation_fact);
+ PERFORM rpg.require(recipient=d.principal OR EXISTS(SELECT 1 FROM rpg.entities WHERE id=recipient AND type='tycoon.actor' AND NOT archived),'actual willing learner identity required');
+ a:=tycoon.adapter_for(d.entry_id);
+ PERFORM rpg.require(a IS NOT NULL AND d.tick<=tick_value AND mode_value IN ('direct_mastery','voluntary') ,'invalid activation or replay');
+ PERFORM rpg.require((mode_value='direct_mastery' AND a->>'adapter'='mastery_entitlement' AND tycoon.direct_reward(d.entry_id)) OR (mode_value='voluntary' AND (a->>'adapter' IN ('permanent_enhancement','consumable_delivery','mastery_entitlement','method_entitlement'))),'unsupported or automatic delivery-only activation');
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.material_stock WHERE delivery_id=d.id) OR tycoon.material_quantitative(d.entry_id) OR tycoon.healing_allowed(ctx,d.id,fact) OR (tycoon.qualitative_material(d.entry_id) AND outcome IS NOT NULL),'qualitative material outcome requires its actual domain consumer; retain stock');
+ SELECT count(*)::integer+1 INTO portion_value FROM tycoon.reward_activation WHERE delivery_id=d.id;
+ PERFORM rpg.require(portion_value<=coalesce((SELECT portions FROM tycoon.material_stock WHERE delivery_id=d.id),1) AND NOT(a->>'adapter'='method_entitlement' AND tycoon.direct_reward(d.entry_id)) AND NOT(mode_value='voluntary' AND a->>'adapter'='mastery_entitlement' AND tycoon.direct_reward(d.entry_id)),'actual unused portion or voluntary entitlement required');
+ IF a?'minimum_rank' AND recipient=d.principal THEN
+  PERFORM rpg.require(skill_ref IS NOT NULL AND EXISTS(SELECT 1 FROM tycoon.skill_registry WHERE id=skill_ref AND principal=d.principal),'actual registered mastery scope required');
+ ELSE PERFORM rpg.require(skill_ref IS NULL,'unexpected mastery scope'); END IF;
+ -- Quantitative effects are persisted as immutable exact facts, not arbitrary GM-supplied numbers.
+ -- Qualitative capabilities still require the actual delivery/activation evidence and domain consumer.
+ activation:=tycoon.id_for(d.id,CASE WHEN portion_value=1 THEN 'activation' ELSE 'activation:'||portion_value END);
+ INSERT INTO tycoon.reward_activation VALUES(activation,d.id,d.entry_id,d.adapter_digest,mode_value,fact,op,rev,tick_value,skill_ref,portion_value);
+ FOR effect IN SELECT value FROM jsonb_array_elements(a->'mechanical_effects') LOOP
+  i:=i+1;
+  INSERT INTO tycoon.reward_effect VALUES(activation,i,effect->>'domain',effect->>'target',effect->>'operation',tycoon.decimal(effect->'value'));
+ END LOOP;
+ IF a?'minimum_rank' AND recipient=d.principal THEN
+  min_rank:=(a->>'minimum_rank')::integer; threshold:=power(10::numeric,min_rank-1)*12000;
+  prior_n:=tycoon.prior_numerator('learning',skill_ref::text,rev);
+  delta:=greatest(0,threshold-prior_n);
+  PERFORM rpg.require(tycoon.direct_reward(d.entry_id) OR delta>0,'select a distinct eligible mastery specialty');
+  before_w:=tycoon.work_fixed('learning',prior_n); after_w:=tycoon.work_fixed('learning',prior_n+delta);
+  INSERT INTO tycoon.mastery_award VALUES(activation,skill_ref,delta,before_w,after_w,rev,tick_value);
+  PERFORM tycoon.settle_mastery(ctx,d.principal,skill_ref,activation,before_w,after_w,activation);
+ END IF;
+ IF a->>'adapter'='method_entitlement' THEN PERFORM tycoon.comprehend_reward(ctx,d.id,activation);END IF;
+ RETURN activation;
+END $;
+
+CREATE OR REPLACE FUNCTION tycoon.comprehend_reward(ctx jsonb,delivery_ref uuid,activation_ref uuid DEFAULT NULL) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $
+DECLARE d tycoon.reward_delivery%ROWTYPE;f rpg.events%ROWTYPE;recipient uuid;method_ref uuid;m jsonb;op uuid:=(ctx->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;t bigint:=rpg.uint(ctx->'tick');
+BEGIN
+ SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=delivery_ref;
+ IF tycoon.adapter_for(d.entry_id)->>'adapter'<>'method_entitlement' THEN RETURN;END IF;
+ IF activation_ref IS NULL AND NOT tycoon.direct_reward(d.entry_id) THEN RETURN;END IF;
+ PERFORM rpg.require((activation_ref IS NULL AND d.operation_id=op AND tycoon.direct_reward(d.entry_id)) OR (activation_ref IS NOT NULL AND NOT tycoon.direct_reward(d.entry_id) AND EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.id=activation_ref AND a.delivery_id=d.id AND a.operation_id=op AND a.mode='voluntary')),'actual direct comprehension or voluntary archive use required');
+ recipient:=d.principal;method_ref:=d.actual_record;
+ IF activation_ref IS NOT NULL THEN
+  SELECT e.* INTO STRICT f FROM rpg.events e JOIN tycoon.reward_activation a ON a.fact_id=e.id WHERE a.id=activation_ref;
+  recipient:=tycoon.reward_recipient(d,f.data);
+  IF recipient<>d.principal THEN method_ref:=tycoon.reward_outcome(d,f);END IF;
+ END IF;
+ m:=tycoon.reward_method_terms(d.entry_id);
+ INSERT INTO tycoon.method_comprehension VALUES(d.id,recipient,method_ref,d.entry_id,activation_ref,op,rev,t,tycoon.catalog_entry(d.entry_id)->>'effect',m);
+ IF recipient=d.principal AND m IS NOT NULL THEN INSERT INTO tycoon.cultivation_method VALUES(method_ref,recipient,m,op,rev);END IF;
+END $;
+
+CREATE OR REPLACE FUNCTION tycoon.comprehension_verify(ctx jsonb,args jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $
+DECLARE op uuid:=(args->>'request_id')::uuid;rev bigint:=(ctx->>'revision')::bigint;c tycoon.method_comprehension%ROWTYPE;d tycoon.reward_delivery%ROWTYPE;s tycoon.material_stock%ROWTYPE;f rpg.events%ROWTYPE;recipient uuid;method_ref uuid;m jsonb;
+BEGIN
+ FOR c IN SELECT * FROM tycoon.method_comprehension WHERE operation_id=op LOOP
+  SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=c.delivery_id;
+  recipient:=d.principal;method_ref:=d.actual_record;
+  IF c.activation_id IS NOT NULL THEN
+   SELECT e.* INTO STRICT f FROM rpg.events e JOIN tycoon.reward_activation a ON a.fact_id=e.id WHERE a.id=c.activation_id;
+   recipient:=tycoon.reward_recipient(d,f.data);
+   IF recipient<>d.principal THEN method_ref:=tycoon.reward_outcome(d,f);END IF;
+  END IF;
+  m:=tycoon.reward_method_terms(d.entry_id);
+  PERFORM rpg.require(c.principal=recipient AND c.method_id=method_ref AND c.entry_id=d.entry_id AND c.revision=rev AND c.catalog_effect=tycoon.catalog_entry(d.entry_id)->>'effect' AND c.terms IS NOT DISTINCT FROM m AND ((tycoon.direct_reward(d.entry_id) AND c.activation_id IS NULL AND d.operation_id=op AND c.tick=d.tick) OR (NOT tycoon.direct_reward(d.entry_id) AND EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.id=c.activation_id AND a.delivery_id=d.id AND a.operation_id=op AND a.tick=c.tick))) AND (recipient<>d.principal OR m IS NULL OR EXISTS(SELECT 1 FROM tycoon.cultivation_method cm WHERE cm.id=c.method_id AND cm.principal=c.principal AND cm.terms=m AND cm.operation_id=op)),'exact method comprehension evidence');
+ END LOOP;
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.reward_delivery rd WHERE rd.operation_id=op AND tycoon.adapter_for(rd.entry_id)->>'adapter'='method_entitlement' AND tycoon.direct_reward(rd.entry_id) AND NOT EXISTS(SELECT 1 FROM tycoon.method_comprehension x WHERE x.delivery_id=rd.id AND x.operation_id=op)) AND NOT EXISTS(SELECT 1 FROM tycoon.reward_activation a WHERE a.operation_id=op AND tycoon.adapter_for(a.entry_id)->>'adapter'='method_entitlement' AND NOT EXISTS(SELECT 1 FROM tycoon.method_comprehension x WHERE x.activation_id=a.id AND x.operation_id=op)),'method comprehension coverage');
+ FOR s IN SELECT * FROM tycoon.material_stock WHERE operation_id=op LOOP
+  SELECT * INTO STRICT d FROM tycoon.reward_delivery WHERE id=s.delivery_id AND operation_id=op;
+  PERFORM rpg.require(s.principal=d.principal AND s.entry_id=d.entry_id AND s.portions=tycoon.portion_count(d.entry_id) AND s.revision=rev AND s.tick=d.tick AND tycoon.catalog_entry(d.entry_id)->>'family'='material','exact material stock delivery');
+ END LOOP;
+ PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM tycoon.reward_delivery rd WHERE rd.operation_id=op AND tycoon.catalog_entry(rd.entry_id)->>'family'='material' AND NOT EXISTS(SELECT 1 FROM tycoon.material_stock st WHERE st.delivery_id=rd.id AND st.operation_id=op)),'material stock coverage');
+ RETURN jsonb_build_object('status','ok','comprehension',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.delivery_id),'[]') FROM tycoon.method_comprehension x WHERE operation_id=op)),'materials',rpg.digest((SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.delivery_id),'[]') FROM tycoon.material_stock x WHERE operation_id=op)));
+END $;
+
 REVOKE ALL ON ALL TABLES IN SCHEMA tycoon FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tycoon FROM PUBLIC;
