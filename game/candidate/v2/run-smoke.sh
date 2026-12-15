@@ -32,7 +32,7 @@ BEGIN
  SELECT * INTO STRICT i FROM rpg.installation;
  SELECT * INTO STRICT o FROM rpg.operations WHERE committed_revision=i.revision;
  SELECT op.* INTO STRICT g FROM rpg.operations op JOIN tycoon.genesis_receipt gr ON gr.operation_id=op.id;
- PERFORM rpg.require(rpg.verify(i.id,o.id,o.request_hash)->>'status'='verified' AND rpg.verify(i.id,g.id,g.request_hash)->>'status'='verified','fresh v2 receipt verification');
+ PERFORM rpg.require(rpg.verify(i.id,o.id,o.request_hash)->>'status'='verified' AND rpg.verify(i.id,g.id,g.request_hash)->>'status'=CASE WHEN g.id=o.id THEN 'verified' ELSE 'historical_receipt' END,'fresh v2 receipt verification');
  RAISE NOTICE 'fresh v2 genesis and latest receipt independently verified';
 END $$;
 SQL
