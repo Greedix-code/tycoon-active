@@ -1,3 +1,6 @@
+# V2 production promotion — 2026-12-15
+Owner approved V2 production preparation. Source promoted via PR #1 at 2939902c81f5a590d5c5da4476ce6aabf6b01908; comparison to tested c7933d37b03a0c17f353be85a2468d8f0181dd0f shows documentation/administrative changes only. Existing validation reused. Fresh separate target provisioning pending; V1 binding unchanged, historical playtest not playable. No reset, rebind, activation or genesis authorized.
+
 # Current handoff — playtest ended; procedural generator redesign (2026-12-15)
 Owner ended this attempt and designated it a playtest; no further gameplay authorized. Owner approved reward generator v2: Civilization 45%, Cultivation 40%, Personal Enhancement 15%; independent theme/category/rarity draws; GM-generated exact reward within committed parameters without player-context tailoring; attribute selection and permanent base increase fully automatic. Private category and numerical standards delegated. Read gm/system/reward-generator-v2.md and .json for next candidate. These supersede only the fixed reward selection design prospectively. Existing live runtime remains v1 and cannot execute v2. No activation, reset, deployment, rebind, deletion or gameplay authorized.
 
