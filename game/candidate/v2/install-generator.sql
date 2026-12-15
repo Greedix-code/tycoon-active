@@ -13,7 +13,7 @@ BEGIN
  FOR t IN SELECT value FROM jsonb_array_elements(c->'themes') LOOP
   PERFORM rpg.require(jsonb_array_length(t->'categories')>0 AND (SELECT count(*)=count(DISTINCT v) FROM jsonb_array_elements_text(t->'categories') v),'invalid category set');
  END LOOP;
- PERFORM rpg.require((SELECT count(*)=1 FROM jsonb_array_elements(c->'themes') t CROSS JOIN LATERAL jsonb_array_elements_text(t->'categories') x WHERE x='attribute') AND (c#>'{themes,2,categories}')?'attribute' AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements_text(c#>'{attributes,base_add_by_rarity}') x WHERE x!~'^[1-9][0-9]*$'),'invalid attribute configuration');
+ PERFORM rpg.require((SELECT count(*)=1 FROM jsonb_array_elements(c->'themes') th(value) CROSS JOIN LATERAL jsonb_array_elements_text(th.value->'categories') x WHERE x='attribute') AND (c#>'{themes,2,categories}')?'attribute' AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements_text(c#>'{attributes,base_add_by_rarity}') x WHERE x!~'^[1-9][0-9]*$'),'invalid attribute configuration');
 END $$;
 CREATE TABLE tycoon.generator_grant(
  credit_id uuid PRIMARY KEY REFERENCES tycoon.reward_grant(credit_id),
