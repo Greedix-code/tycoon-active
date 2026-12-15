@@ -1,0 +1,104 @@
+{
+  "version": 2,
+  "status": "approved_design_pending_runtime",
+  "visibility": "gm_private",
+  "theme_bound": 10000,
+  "themes": [
+    {
+      "id": "civilization",
+      "weight": 4500,
+      "categories": [
+        "skill_mastery",
+        "knowledge",
+        "technology",
+        "enterprise",
+        "property",
+        "equipment",
+        "transport",
+        "materials",
+        "medicine",
+        "currency",
+        "access",
+        "professional_services",
+        "infrastructure",
+        "trade_rights"
+      ]
+    },
+    {
+      "id": "cultivation",
+      "weight": 4000,
+      "categories": [
+        "cultivation_method",
+        "martial_technique",
+        "spiritual_knowledge",
+        "cultivation_physique",
+        "spiritual_artifact",
+        "cultivation_resource",
+        "spiritual_medicine",
+        "formation",
+        "martial_inheritance",
+        "cultivation_domain",
+        "spiritual_currency",
+        "martial_service",
+        "spiritual_companion"
+      ]
+    },
+    {
+      "id": "personal_enhancement",
+      "weight": 1500,
+      "categories": [
+        "attribute",
+        "intrinsic_ability",
+        "general_talent",
+        "inherent_resilience"
+      ]
+    }
+  ],
+  "category_selection": "uniform_within_theme",
+  "rarity_order": [
+    "Common",
+    "Uncommon",
+    "Rare",
+    "Epic",
+    "Legendary",
+    "Mythic",
+    "Divine",
+    "Transcendent",
+    "Primordial"
+  ],
+  "rarity_rule": "retain_C02_class_weights_and_exact_luck_transform",
+  "attributes": {
+    "selection": "uniform",
+    "order": [
+      "STR",
+      "AGI",
+      "CON",
+      "INT",
+      "COM",
+      "PER",
+      "SPI",
+      "CHA",
+      "LUCK"
+    ],
+    "base_add_by_rarity": [
+      "10",
+      "25",
+      "60",
+      "150",
+      "400",
+      "1000",
+      "3000",
+      "10000",
+      "100000"
+    ],
+    "settlement": "automatic_atomic_permanent_base_add"
+  },
+  "generation": {
+    "fixed_items": false,
+    "player_context_weighting": false,
+    "reroll": false,
+    "inventory_exclusion": false,
+    "private_categories": true,
+    "grant_spec_immutable": true
+  }
+}
