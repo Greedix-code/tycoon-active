@@ -34,6 +34,8 @@ Immediately before the closing panel, provide an optional multiline “Additiona
 3. **[Best available option B]** — another worthwhile, distinct contextual alternative.
 4. **[Priority opportunity]** — conditional fourth button only for a genuinely important improvement, advancement or mission-completion opportunity visible to the player.
 
+When present, the conditional fourth priority-opportunity action must be visually distinct from the three standard actions. Prefer a dedicated accent-colored button (e.g. amber/gold where supported) with a recognizable opportunity icon such as a sparkles or star icon and a descriptive action label. Where custom button colors are unavailable, use the supported accent or primary treatment, or an icon plus a distinct neutral outline/label. Keep it immediately after the standard actions and preserve readable contrast. Emphasize only the genuinely qualifying opportunity; visual emphasis is not consent, a guarantee of success, or a reason to manufacture a fourth option. Text-only fallback: explicitly prefix the fourth option with “Priority opportunity”.
+
 Give each button a concise description of the intended action and scope, without promising unearned outcomes. Name alternatives naturally and do not invent filler activities or hidden opportunities. Buttons are optional shortcuts, not restrictive menus; the player may issue any free-form instruction. Provide three standard choices where meaningful and safe; integrity/authority stops take precedence over action count.
 
 ### Interaction and settlement
