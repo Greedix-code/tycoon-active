@@ -38,7 +38,9 @@ FINGERPRINT = r"""
 SELECT format('SELECT %L || ''|'' || rpg.digest(coalesce(jsonb_agg(to_jsonb(x) ORDER BY to_jsonb(x)::text),''[]''::jsonb)) FROM %I.%I x;',schemaname||'.'||tablename,schemaname,tablename)
 FROM pg_tables WHERE schemaname IN ('rpg','rpg_ledger','tycoon') ORDER BY schemaname,tablename
 \gexec
-SELECT format('SELECT %L || ''|'' || rpg.digest(to_jsonb(x)) FROM %I.%I x;',schemaname||'.'||sequencename,schemaname,sequencename)
+-- Sequences are not composite row types. pg_dump preserves last_value and is_called,
+-- not the internal WAL preallocation counter log_cnt.
+SELECT format('SELECT %L || ''|'' || rpg.digest(jsonb_build_object(''last_value'',last_value,''is_called'',is_called)) FROM %I.%I;',schemaname||'.'||sequencename,schemaname,sequencename)
 FROM pg_sequences WHERE schemaname IN ('rpg','rpg_ledger','tycoon') ORDER BY schemaname,sequencename
 \gexec
 SELECT 'routine-definitions|'||rpg.digest(jsonb_agg(jsonb_build_object('name',n.nspname||'.'||p.proname,'args',pg_get_function_identity_arguments(p.oid),'definition',pg_get_functiondef(p.oid)) ORDER BY n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)))
@@ -77,6 +79,7 @@ def failure_category(stderr):
         ("DNS_FAILURE", ("could not translate host name", "name or service not known", "temporary failure in name resolution")),
         ("NETWORK_UNREACHABLE", ("network is unreachable", "no route to host", "connection refused", "connection timed out", "timeout expired")),
         ("DATABASE_PERMISSION", ("permission denied", "must be owner", "insufficient privilege")),
+        ("SQL_COMPOSITE_TYPE", ("does not have a composite type",)),
         ("DATABASE_NOT_FOUND", ("database", "does not exist")),
         ("SERVER_DISCONNECTED", ("server closed the connection", "connection reset by peer")),
         ("CONTAINER_ERROR", ("no such container", "error response from daemon", "docker:")),
@@ -194,8 +197,9 @@ def main():
             raise RuntimeError("Backup namespace identity mismatch")
         before=json.loads(psql(container,IDENTITY,remote));check_identity(before)
         acl=json.loads(psql(container,ACL,remote));check_acl(acl)
-        fingerprint=psql(container,FINGERPRINT,remote)
         print("PASS native TLS identity, namespace and private source ACL",flush=True)
+        fingerprint=psql(container,FINGERPRINT,remote)
+        print("PASS source table, sequence and schema fingerprints",flush=True)
         archive=root/"capture.dump"
         with archive.open("xb") as out:
             run(container,["pg_dump","-Fc","-n","rpg","-n","rpg_ledger","-n","tycoon"],remote=remote,output=out,label="read-only native archive")
