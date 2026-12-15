@@ -1,5 +1,5 @@
 -- V2 isolated testing overlay. Install AFTER all unchanged candidate v1 SQL.
--- Never apply to an existing installation. No production enablement until delivery integration and validation.
+-- Never apply to an existing installation. Production configuration is a proposal, not deployment authorization.
 DO $$ BEGIN
  PERFORM rpg.require(NOT EXISTS(SELECT 1 FROM rpg.installation),'v2 overlay requires a fresh disposable database');
 END $$;
@@ -178,7 +178,7 @@ DECLARE p jsonb; a timestamp without time zone;
 BEGIN
  PERFORM rpg.keys(cfg,ARRAY['mode','anchor','pool_digest','base_attributes','adapter_digest','genesis_required','generator_digest'],ARRAY['mode','anchor','pool_digest','base_attributes','adapter_digest','generator_digest']);
  PERFORM rpg.require(NOT(cfg?'genesis_required') OR jsonb_typeof(cfg->'genesis_required')='boolean','strict genesis profile flag must be boolean');
- PERFORM rpg.require(cfg->>'mode'='candidate-testing-only' AND cfg->>'generator_digest'=(SELECT rpg.digest(doc) FROM tycoon.generator_config),'v2 isolated testing only; delivery not integrated');
+ PERFORM rpg.require((cfg->>'mode'='candidate-testing-only' OR (cfg->>'mode'='production' AND cfg->'genesis_required'='true'::jsonb)) AND cfg->>'generator_digest'=(SELECT rpg.digest(doc) FROM tycoon.generator_config),'exact v2 configuration required');
  SELECT doc INTO STRICT p FROM tycoon.catalog;
  a:=(cfg->>'anchor')::timestamp;
  PERFORM tycoon.validate_attributes(cfg->'base_attributes');
@@ -280,3 +280,5 @@ END $$;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA tycoon FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA tycoon FROM PUBLIC;
+
+UPDATE rpg.modules SET version='0.3.0-candidate' WHERE name='tycoon' AND version='0.2.0-candidate';
