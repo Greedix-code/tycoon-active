@@ -4,3 +4,5 @@ This is a **development-only, pre-awakening implementation slice**, not the laun
 Elapsed-day dividends, undrawn credits and daily points are now integrated with the native coordinator. Daily mission/opportunity checks, cashback/clawback, XP and rate evolution remain implementation gates. No production launch or gameplay is supported.
 
 Daily sign-in supports retained credit or immediate committed draw through the shared generator. The store supports the published enhancement and draw-credit offers; additional known resource/item offers remain outstanding. Location sign-ins remain outstanding.
+
+Direct MRC purchase/refund eligibility now accepts explicit independent consideration evidence, freezes the actual rate, and journals exact net XP, irreversible threshold crossings, points and same-currency obligations. Unclassified purchases retain their original pending terms; the resolution adapter, broader expenditure categories and evolution capability delivery are still outstanding. Daily dividends offset recoverable obligations. This remains development only.

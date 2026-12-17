@@ -9,7 +9,7 @@ CREATE TABLE tycoon.system_day (
  dividend_minor numeric NOT NULL CHECK(dividend_minor>0 AND scale(dividend_minor)=0),
  points numeric NOT NULL CHECK(points>0 AND scale(points)=0),
  credit_id uuid NOT NULL UNIQUE REFERENCES tycoon.system_draw_credit(id),
- settlement_id uuid NOT NULL UNIQUE REFERENCES tycoon.settlement(id),
+ settlement_id uuid UNIQUE REFERENCES tycoon.settlement(id),
  PRIMARY KEY(actor_id,day_index)
 );
 CREATE INDEX system_day_request ON tycoon.system_day(request_id,day_index);

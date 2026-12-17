@@ -41,6 +41,7 @@ class Payment:
     purpose: str
     authority_ref: str
     asset_id: str | None = None
+    eligibility_ref: str | None = None
 
     def payload(self):
         if self.kind not in ("purchase","transfer"):
@@ -52,7 +53,8 @@ class Payment:
         return _payload(self,"payment",payment_kind=self.kind,payer=_text(self.payer),
                         recipient=_text(self.recipient),currency=_text(self.currency),
                         amount_minor=str(_positive(self.amount_minor)),purpose=_text(self.purpose),
-                        asset_id=self.asset_id)
+                        asset_id=self.asset_id,
+                        **({"eligibility_ref":_text(self.eligibility_ref)} if self.eligibility_ref is not None else {}))
 
 
 @dataclass(frozen=True)
@@ -166,15 +168,21 @@ def plan(conn,binding,request,package):
         asset_id=asset_id,original_id=original_id,external=external)
     from .spending_benefit import plan as plan_benefit
     benefit,final_balances,benefit_apply=plan_benefit(conn,binding,package,settlement,buyer["owner_id"],balances)
+    from .host_spending import plan as plan_host
+    host,final_balances,host_apply=plan_host(conn,binding,package,settlement,final_balances,
+        getattr(request,"eligibility_ref",None))
     details={"kind":"economy","settlement":_serial(settlement),
              "balances":{k:str(final_balances[k]) for k in balances},
              "title_owner":buyer["owner_id"] if asset_id else None,
              "payer_owner":buyer["owner_id"],"recipient_owner":seller["owner_id"]}
     if benefit is not None:
         details["benefit"]=benefit
+    if host is not None:
+        details["host_spending"]=host
     def apply():
         _settle(conn,settlement,balances)
         benefit_apply()
+        host_apply()
         if asset_id:
             conn.execute("UPDATE tycoon.asset SET owner_id=%s WHERE id=%s",(details["title_owner"],asset_id))
     return binding["tick"],True,details,apply
@@ -223,6 +231,8 @@ def verify_economy(conn,binding,op,data,package,*,later_deltas=None):
 
     from .spending_benefit import verify as verify_benefit
     verify_benefit(conn,binding,op,package,row,accounts[payer]["owner_id"])
+    from .host_spending import verify as verify_host
+    verify_host(conn,binding,op,data,package,row,later_deltas)
 
 
 def holdings(conn,package,owner_id):

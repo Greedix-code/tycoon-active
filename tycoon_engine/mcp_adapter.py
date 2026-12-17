@@ -64,6 +64,7 @@ class Purchase(Objective):
     amount: Numeric
     purpose: Label
     asset_id: Label | None = None
+    eligibility_ref: Label | None = None
 
 class PurchaseAndAdvance(Objective):
     kind: Literal["purchase_and_advance"]
@@ -74,6 +75,7 @@ class PurchaseAndAdvance(Objective):
     purpose: Label
     target: Tick
     asset_id: Label | None = None
+    eligibility_ref: Label | None = None
 
 class Transfer(Objective):
     kind: Literal["transfer"]

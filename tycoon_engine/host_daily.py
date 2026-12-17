@@ -8,7 +8,8 @@ from collections.abc import Mapping
 
 from .persistence import StateError,canonical,operation_opening_tick
 from .host import config as host_config,read as host_read,host_accounts
-from .economy import _settle,_serial
+from .economy import _serial
+from . import host_cash as cash_domain
 
 PERIOD="system_day"
 INTERVAL=1440
@@ -35,7 +36,7 @@ def day_index(awakening_tick,tick):
     return (tick-awakening_tick)//INTERVAL
 
 
-def rows(binding,c,d,h,request_id,ticks):
+def rows(binding,c,d,h,request_id,ticks,prior):
     amount=d["reference_minor"]*d["dividend_u"]*int(h["level"])*2**int(h["evolution"])
     result=[]
     for ordinal,tick in enumerate(ticks):
@@ -45,19 +46,18 @@ def rows(binding,c,d,h,request_id,ticks):
         source=uuid5(binding["campaign_id"],canonical(["host_day",c["actor_id"],day]))
         credit=dict(id=uuid5(source,"credit"),actor_id=c["actor_id"],credit_class="standard",
                     source_request=request_id,source_ordinal=ordinal,status="available")
-        cash=dict(id=uuid5(source,"cash"),request_id=request_id,kind="system_credit",
-                  currency=c["currency"],payer=c["issuer"],recipient=c["account"],
-                  amount=amount,purpose=PURPOSE,tick=tick,asset_id=None,original_id=None,external=False)
+        event,cash=cash_domain.event(binding,c,source,request_id,tick,"daily",amount,prior)
+        prior=event["debt_after"]
         record=dict(actor_id=c["actor_id"],day_index=day,tick=tick,request_id=request_id,
                     level=int(h["level"]),evolution=int(h["evolution"]),dividend_minor=amount,
-                    points=d["points"],credit_id=credit["id"],settlement_id=cash["id"])
-        result.append((record,credit,cash))
+                    points=d["points"],credit_id=credit["id"],settlement_id=cash["id"] if cash else None)
+        result.append((record,credit,cash,event))
     return result
 
 
 def plain(record):
     return {**record,"request_id":str(record["request_id"]),"credit_id":str(record["credit_id"]),
-            "settlement_id":str(record["settlement_id"]),
+            "settlement_id":str(record["settlement_id"]) if record["settlement_id"] else None,
             **{k:str(int(record[k])) for k in ("level","evolution","dividend_minor","points")}}
 
 
@@ -70,7 +70,7 @@ def expected_ticks(h,opening,ending):
     return [at+day*INTERVAL for day in range(first,last+1)]
 
 
-def plan(conn,binding,package,request_id,ticks,ending):
+def plan(conn,binding,package,request_id,ticks,ending,*,projection=None):
     d=config(package)
     if d is None:
         if ticks:
@@ -82,25 +82,28 @@ def plan(conn,binding,package,request_id,ticks,ending):
         raise StateError("host daily cursor does not reconcile")
     if not ticks:
         return None,None,[]
-    entries=rows(binding,c,d,h,request_id,ticks)
-    accounts=host_accounts(conn,c)
-    prior=conn.execute("SELECT count(*) AS n FROM tycoon.system_day WHERE actor_id=%s",(c["actor_id"],)).fetchone()["n"]
-    if prior!=entries[0][0]["day_index"]-1:
-        raise StateError("missing or repeated host daily accrual")
+    prior_debt=cash_domain.debt(conn,c["actor_id"],c["currency"])
     from .host_choices import point_balance
     if int(h["sp"])!=point_balance(conn,package,c["actor_id"]):
         raise StateError("host points do not reconcile")
+    if projection and "after" in projection:
+        h={**h,**{k:int(projection["after"][k]) for k in ("level","evolution","sp")}}
+        prior_debt=int(projection["cash"]["debt_after"])
+    entries=rows(binding,c,d,h,request_id,ticks,prior_debt)
+    prior=conn.execute("SELECT count(*) AS n FROM tycoon.system_day WHERE actor_id=%s",(c["actor_id"],)).fetchone()["n"]
+    if prior!=entries[0][0]["day_index"]-1:
+        raise StateError("missing or repeated host daily accrual")
     sp=int(h["sp"])+len(entries)*d["points"]
-    summary={"days":[plain(r) for r,_,_ in entries],"points_before":str(int(h["sp"])),
-             "points_after":str(sp),"dividend_minor":str(sum(x[2]["amount"] for x in entries))}
+    summary={"days":[plain(r) for r,_,_,_ in entries],"points_before":str(int(h["sp"])),
+             "points_after":str(sp),"dividend_minor":str(sum(x[0]["dividend_minor"] for x in entries)),
+             "paid_minor":str(sum(x[3]["posted_minor"] for x in entries)),
+             "cash_events":[cash_domain.plain(x[3]) for x in entries]}
     def apply():
         # Opening purchase (if any) has already settled. Enterprise planner
         # subsequently accounts for these same deposits at their actual ticks.
         balances={k:int(v["balance"]) for k,v in host_accounts(conn,c).items()}
-        for r,credit,cash in entries:
-            balances[cash["payer"]]-=cash["amount"]
-            balances[cash["recipient"]]+=cash["amount"]
-            _settle(conn,cash,balances)
+        for r,credit,cash,event in entries:
+            cash_domain.apply(conn,event,cash,balances)
             conn.execute("""INSERT INTO tycoon.system_draw_credit
                 (id,actor_id,credit_class,source_request,source_ordinal,status)
                 VALUES (%(id)s,%(actor_id)s,%(credit_class)s,%(source_request)s,%(source_ordinal)s,%(status)s)""",credit)
@@ -110,7 +113,7 @@ def plan(conn,binding,package,request_id,ticks,ending):
                         %(dividend_minor)s,%(points)s,%(credit_id)s,%(settlement_id)s)""",r)
         conn.execute("UPDATE tycoon.system_host SET sp=%s WHERE actor_id=%s",(sp,c["actor_id"]))
     # Used by the enterprise planner only for balances belonging to its scope.
-    return summary,apply,[(cash["tick"],cash["recipient"],cash["amount"]) for _,_,cash in entries]
+    return summary,apply,[(cash["tick"],cash["recipient"],cash["amount"]) for _,_,cash,_ in entries if cash]
 
 
 def verify(conn,binding,op,package,ticks):
@@ -132,22 +135,28 @@ def verify(conn,binding,op,package,ticks):
         if records or actual_cash or "host_daily" in op["receipt"]:
             raise StateError("unexpected host daily settlement")
         return
-    entries=rows(binding,c,d,h,op["request_id"],ticks)
-    if ([plain(r) for r in records]!=[plain(r) for r,_,_ in entries]
-        or [_serial(r) for r in actual_cash]!=[_serial(s) for _,_,s in entries]):
+    prior=cash_domain.debt(conn,c["actor_id"],c["currency"],exclude_request=op["request_id"])
+    opening_spend=op["receipt"].get("host_spending",{})
+    if "cash" in opening_spend:
+        prior=int(opening_spend["cash"]["debt_after"])
+    entries=rows(binding,c,d,h,op["request_id"],ticks,prior)
+    if ([plain(r) for r in records]!=[plain(r) for r,_,_,_ in entries]
+        or [_serial(r) for r in actual_cash]!=[_serial(s) for _,_,s,_ in entries if s]):
         raise StateError("host daily settlement verification failed")
-    for r,credit,cash in entries:
+    for r,credit,cash,event in entries:
         stored=conn.execute("SELECT * FROM tycoon.system_draw_credit WHERE id=%s",(credit["id"],)).fetchone()
-        postings=conn.execute("SELECT account_id,delta FROM tycoon.posting WHERE settlement_id=%s",(cash["id"],)).fetchall()
-        if stored!=credit or {p["account_id"]:int(p["delta"]) for p in postings}!={cash["payer"]:-cash["amount"],cash["recipient"]:cash["amount"]}:
-            raise StateError("host daily credit or posting verification failed")
+        if stored!=credit:
+            raise StateError("host daily credit verification failed")
+        cash_domain.verify(conn,event,cash)
     summary=op["receipt"].get("host_daily",{})
     points=int(h["sp"])
     from .host_choices import point_balance
     if points!=point_balance(conn,package,c["actor_id"]):
         raise StateError("host daily points do not reconcile")
-    if (summary!={"days":[plain(r) for r,_,_ in entries],"points_before":str(points-len(entries)*d["points"]),
-                  "points_after":str(points),"dividend_minor":str(sum(x[2]["amount"] for x in entries))}
+    if (summary!={"days":[plain(r) for r,_,_,_ in entries],"points_before":str(points-len(entries)*d["points"]),
+                  "points_after":str(points),"dividend_minor":str(sum(x[0]["dividend_minor"] for x in entries)),
+                  "paid_minor":str(sum(x[3]["posted_minor"] for x in entries)),
+                  "cash_events":[cash_domain.plain(x[3]) for x in entries]}
         or conn.execute("SELECT count(*) AS n FROM tycoon.system_day WHERE actor_id=%s",(c["actor_id"],)).fetchone()["n"]!=entries[-1][0]["day_index"]):
         raise StateError("host daily points or cursor verification failed")
     period=conn.execute("SELECT * FROM tycoon.period WHERE id=%s",(PERIOD,)).fetchone()

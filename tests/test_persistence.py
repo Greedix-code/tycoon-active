@@ -53,6 +53,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/012_system_award.sql").read_text())
                 c.execute((ROOT/"sql/013_system_day.sql").read_text())
                 c.execute((ROOT/"sql/014_system_choices.sql").read_text())
+                c.execute((ROOT/"sql/015_system_spending.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -88,8 +89,8 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT INSERT ON tycoon.operation_principal TO {}",
                 "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
-                grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp) ON tycoon.system_host TO {}",
-                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase TO {}",
+                grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp,xp_n,xp_d,xp_highwater) ON tycoon.system_host TO {}",
+                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock TO {}",
                                "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
             for grant in grants:
                 c.execute(sql.SQL(grant).format(sql.Identifier(self.role)))
@@ -334,6 +335,54 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(store.host_view("protagonist")["xp"],"0")
         with psycopg.connect(self.owner,row_factory=dict_row) as c:
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
+
+    def test_module_initialization_tycoon_iii_qualified_spending_and_refund(self):
+        from tycoon_engine.host import AwakenHost
+        from tycoon_engine.composite import PurchaseAndAdvance
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind) VALUES ('vendor','vendor','vendor','MRC','ordinary')")
+        req=PurchaseAndAdvance(Context(self.identity,1,2,uuid4()),"protagonist.checking","vendor","MRC",1000000,"synthetic_purchase","synthetic-authority",1440,None,"synthetic-independent-consideration")
+        result=store.purchase_and_advance(req)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(result["receipt"]["host_spending"]["cash"]["gross_minor"],"2000000")
+        self.assertEqual(store.host_view("protagonist")["xp"],"10")
+        self.assertEqual(store.host_view("protagonist")["level"],"2")
+        self.assertEqual(store.host_view("protagonist")["sp"],"120")
+        self.assertEqual(result["receipt"]["host_daily"]["dividend_minor"],"2000000")
+        refund=Refund(Context(self.identity,1,3,uuid4()),req.context.request_id,500000,"synthetic-return")
+        r=store.settle_payment(refund)
+        self.assertEqual(r["receipt"]["host_spending"]["cash"]["gross_minor"],"-1000000")
+        self.assertEqual(store.host_view("protagonist")["xp"],"5")
+        self.assertEqual(store.host_view("protagonist")["level"],"2")
+        self.assertEqual(store.host_view("protagonist")["sp"],"120")
+        self.assertEqual(store.settle_payment(refund),r)
+
+    def test_module_initialization_tycoon_iii_cash_obligation(self):
+        from tycoon_engine.host import AwakenHost
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind) VALUES ('vendor','vendor','vendor','MRC','ordinary'),('other','other','other','MRC','ordinary')")
+        purchase=Payment(Context(self.identity,1,2,uuid4()),"purchase","protagonist.checking","vendor","MRC",1000000,"synthetic_purchase","synthetic-authority",None,"synthetic-independent-consideration")
+        store.settle_payment(purchase)
+        # Independent transfer consumes available liquidity, not a second purchase.
+        store.settle_payment(Payment(Context(self.identity,1,3,uuid4()),"transfer","protagonist.checking","other","MRC",11043000,"synthetic_transfer","synthetic-authority"))
+        result=store.settle_payment(Refund(Context(self.identity,1,4,uuid4()),purchase.context.request_id,1000000,"synthetic-return"))
+        self.assertEqual(result["receipt"]["host_spending"]["cash"]["debt_after"],"1000000")
+        self.assertEqual(store.holdings("protagonist")["cash_minor"],{"MRC":"3500"})
+        result=store.advance_time(AdvanceTime(Context(self.identity,1,5,uuid4()),1440,"synthetic-authority"))
+        self.assertEqual(result["receipt"]["host_daily"]["paid_minor"],"1000000")
+        self.assertEqual(store.holdings("protagonist")["cash_minor"],{"MRC":"1003500"})
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:

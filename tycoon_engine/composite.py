@@ -24,10 +24,11 @@ class PurchaseAndAdvance:
     authority_ref: str
     target: int
     asset_id: str | None = None
+    eligibility_ref: str | None = None
 
     def payment(self):
         return Payment(self.context,"purchase",self.payer,self.recipient,self.currency,
-                       self.amount_minor,self.purpose,self.authority_ref,self.asset_id)
+                       self.amount_minor,self.purpose,self.authority_ref,self.asset_id,self.eligibility_ref)
 
     def advance(self):
         return AdvanceTime(self.context,self.target,self.authority_ref)
@@ -37,7 +38,7 @@ class PurchaseAndAdvance:
         self.advance().payload()
         return _payload(self,"purchase_and_advance",target=self.target,
             **{k:payment[k] for k in ("payment_kind","payer","recipient","currency",
-                                      "amount_minor","purpose","asset_id")})
+                                      "amount_minor","purpose","asset_id","eligibility_ref") if k in payment})
 
 
 def plan(conn,binding,request,package):
@@ -46,7 +47,8 @@ def plan(conn,binding,request,package):
         raise StateError("composite purchase requires a future authorized endpoint")
     _,_,payment,apply_payment=plan_payment(conn,binding,request.payment(),package)
     tick,_,time,apply_time=plan_time(conn,binding,request.advance(),package,
-                                   opening_balances=payment["balances"])
+                                   opening_balances={**payment["balances"],**payment.get("host_spending",{}).get("balances",{})},
+                                   host_projection=payment.get("host_spending"))
     if time["pending"] and tick==opening:
         raise StateError("resolve pending requirement at opening boundary first")
     details={**payment,**time,"kind":"purchase_and_advance",

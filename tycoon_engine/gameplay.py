@@ -159,14 +159,14 @@ class Gameplay:
     def continue_time(self,ref,pending_id,decision,authority_ref):
         return self._execute(ref,lambda c:ResumeTime(c,pending_id,decision,authority_ref),self.store.advance_time)
 
-    def purchase(self,ref,payer,recipient,currency,amount,purpose,authority_ref,asset_id=None):
+    def purchase(self,ref,payer,recipient,currency,amount,purpose,authority_ref,asset_id=None,eligibility_ref=None):
         return self._execute(ref,lambda c:Payment(c,"purchase",payer,recipient,currency,
-            amount_minor(self.package,currency,amount),purpose,authority_ref,asset_id),self.store.settle_payment)
+            amount_minor(self.package,currency,amount),purpose,authority_ref,asset_id,eligibility_ref),self.store.settle_payment)
 
-    def purchase_and_advance(self,ref,payer,recipient,currency,amount,purpose,target,authority_ref,asset_id=None):
+    def purchase_and_advance(self,ref,payer,recipient,currency,amount,purpose,target,authority_ref,asset_id=None,eligibility_ref=None):
         from .composite import PurchaseAndAdvance
         return self._execute(ref,lambda c:PurchaseAndAdvance(c,payer,recipient,currency,
-            amount_minor(self.package,currency,amount),purpose,authority_ref,target,asset_id),
+            amount_minor(self.package,currency,amount),purpose,authority_ref,target,asset_id,eligibility_ref),
             self.store.purchase_and_advance)
 
     def transfer(self,ref,payer,recipient,currency,amount,purpose,authority_ref):

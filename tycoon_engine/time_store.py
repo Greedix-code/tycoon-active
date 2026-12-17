@@ -94,7 +94,7 @@ def period_handlers(package, periods):
     return handlers
 
 
-def plan(conn, binding, request, package, *, opening_balances=None):
+def plan(conn, binding, request, package, *, opening_balances=None,host_projection=None):
     package.require("time")
     cfg=package.configuration["time"]
     try:
@@ -138,7 +138,7 @@ def plan(conn, binding, request, package, *, opening_balances=None):
             details["milestone_progress"]=timeline.milestones.summary()
     from .host_daily import plan as plan_daily
     daily_ticks=[e["tick"] for e in events if e["kind"]=="period_due" and handlers.get(e["source"])=="host_daily"]
-    daily_summary,daily_apply,scheduled_credits=plan_daily(conn,binding,package,request.context.request_id,daily_ticks,after.tick)
+    daily_summary,daily_apply,scheduled_credits=plan_daily(conn,binding,package,request.context.request_id,daily_ticks,after.tick,projection=host_projection)
     if daily_summary is not None:
         details["host_daily"]=daily_summary
     enterprise_apply=None
