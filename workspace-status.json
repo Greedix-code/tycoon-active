@@ -47,16 +47,16 @@
     "targets_closed": 0,
     "total_targets": 9,
     "latest_verified_development_test": {
-      "commit": "f076b78584db82e1a02394f54de1d399b24b067e",
-      "run": 50164239261,
-      "passed": 143,
-      "total": 143
+      "commit": "b2384c0400ba1d30ebc4d72d23a6fae0b9e1eced",
+      "run": 50167152019,
+      "passed": 154,
+      "total": 154
     },
-    "latest_source_commit": "ea2769f798c9672e58281700ed3a06688c80b4c4",
+    "latest_source_commit": "b2384c0400ba1d30ebc4d72d23a6fae0b9e1eced",
     "latest_source_test": {
-      "run": 50164849265,
-      "status": "in_progress",
-      "conclusion": null
+      "run": 50167152019,
+      "status": "completed",
+      "conclusion": "success"
     },
     "integrated_runtime_validation": false
   }
