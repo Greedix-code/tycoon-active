@@ -47,7 +47,6 @@ def populate(conn,campaign_id,package):
                 raise StateError("invalid pinned activity reference")
     characters=list(rows(state,"characters","id name"))
     if "progression" in package.capabilities:
-        from collections.abc import Mapping
         profiles=package.configuration["progression"].get("initial_values",{})
         if not isinstance(profiles,Mapping) or set(profiles)-{r["id"] for r in characters}:
             raise StateError("initial profile references unknown character")
