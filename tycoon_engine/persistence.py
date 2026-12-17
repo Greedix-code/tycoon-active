@@ -320,6 +320,26 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
         return self.verify(request.context.request_id)
 
+    def claim_credit(self,request):
+        from .host_draw import ClaimCredit,plan
+        if not isinstance(request,ClaimCredit):
+            raise StateError("unsupported host draw objective")
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def host_pending_awards(self,actor_id,limit=10):
+        from .host_draw import pending
+        from .host import require_active
+        if type(limit) is not int or not 1<=limit<=30:
+            raise StateError("invalid pending award limit")
+        with self._connect() as conn:
+            self._readonly(conn)
+            s=self._binding(conn)
+            if s["verification_required"] is not None:
+                raise StateError("verification required")
+            require_active(conn,self._package,actor_id)
+            return {"revision":s["revision"],**pending(conn,actor_id,limit)}
+
     def host_view(self,actor_id):
         from .host import view
         with self._connect() as conn:
@@ -488,6 +508,9 @@ class CampaignStore:
                     "actor_id":data["actor_id"],"effect_id":data["effect_id"],"tick":s["tick"]}])
             elif data["kind"]=="awaken_host":
                 from .host import verify
+                verify(conn,s,op,data,self._package)
+            elif data["kind"]=="claim_credit":
+                from .host_draw import verify
                 verify(conn,s,op,data,self._package)
             elif data["kind"]=="mission_decision":
                 from .milestones import verify_decision

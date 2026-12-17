@@ -12,5 +12,130 @@
       "standard": 3,
       "premium": 1
     }
+  },
+  "generator": {
+    "version": "system-001-v1",
+    "themes": [
+      [
+        "civilization",
+        4500
+      ],
+      [
+        "cultivation",
+        4000
+      ],
+      [
+        "personal_enhancement",
+        1500
+      ]
+    ],
+    "categories": {
+      "civilization": [
+        "skill_mastery",
+        "knowledge",
+        "technology",
+        "enterprise",
+        "property",
+        "equipment",
+        "transport",
+        "materials",
+        "medicine",
+        "currency",
+        "access",
+        "professional_services",
+        "infrastructure",
+        "trade_rights"
+      ],
+      "cultivation": [
+        "cultivation_method",
+        "martial_technique",
+        "spiritual_knowledge",
+        "cultivation_physique",
+        "spiritual_artifact",
+        "cultivation_resource",
+        "spiritual_medicine",
+        "formation",
+        "martial_inheritance",
+        "cultivation_domain",
+        "spiritual_currency",
+        "martial_service",
+        "spiritual_companion"
+      ],
+      "personal_enhancement": [
+        "attribute",
+        "intrinsic_ability",
+        "general_talent",
+        "inherent_resilience"
+      ]
+    },
+    "rarities": [
+      "common",
+      "uncommon",
+      "rare",
+      "epic",
+      "legendary",
+      "mythic",
+      "divine",
+      "transcendent",
+      "primordial"
+    ],
+    "rarity_weights": {
+      "standard": [
+        3000,
+        2700,
+        2300,
+        1300,
+        500,
+        140,
+        45,
+        12,
+        3
+      ],
+      "premium": [
+        1000,
+        2000,
+        3000,
+        2500,
+        1000,
+        350,
+        110,
+        32,
+        8
+      ],
+      "supreme": [
+        200,
+        800,
+        2000,
+        3500,
+        2300,
+        800,
+        300,
+        80,
+        20
+      ]
+    },
+    "attribute_pool": [
+      "AGI",
+      "END",
+      "INT",
+      "LUCK",
+      "PER",
+      "PRE",
+      "STR",
+      "WILL"
+    ],
+    "attribute_magnitudes": [
+      10,
+      25,
+      60,
+      150,
+      400,
+      1000,
+      3000,
+      10000,
+      100000
+    ],
+    "luck_baseline": 100,
+    "weight_scale": 1000000000
   }
 }

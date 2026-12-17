@@ -50,6 +50,7 @@ class PersistenceTest(unittest.TestCase):
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 c.execute((ROOT/"sql/010_generation.sql").read_text())
                 c.execute((ROOT/"sql/011_system_host.sql").read_text())
+                c.execute((ROOT/"sql/012_system_award.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -86,7 +87,8 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp) ON tycoon.system_host TO {}",
-                               "GRANT INSERT ON tycoon.system_draw_credit TO {}"])
+                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award TO {}",
+                               "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
             for grant in grants:
                 c.execute(sql.SQL(grant).format(sql.Identifier(self.role)))
         self.package=load_package(ROOT/"tests/fixtures/trade")
@@ -164,6 +166,68 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_draw_credit").fetchone()["n"],4)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.reward").fetchone()["n"],0)
+
+    def initialize_draw_fixture(self,attribute):
+        """Select a deterministic synthetic test seed, never a live campaign seed."""
+        from tycoon_engine.host import AwakenHost
+        from tycoon_engine.host_draw import config,purpose
+        from tycoon_engine.rng import select
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic scene evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            credit=c.execute("SELECT id FROM tycoon.system_draw_credit WHERE credit_class='standard' ORDER BY source_ordinal LIMIT 1").fetchone()["id"]
+            g=config(package)
+            for n in range(10000):
+                seed=n.to_bytes(32,"big")
+                theme=select(seed,"system.draw.theme",0,purpose(g,credit,"theme"),g["themes"])
+                category=select(seed,"system.draw.category",0,purpose(g,credit,"category"),[(k,1) for k in g["categories"][theme]])
+                if (category=="attribute")==attribute:
+                    c.execute("UPDATE tycoon.rng_seed SET seed=%s",(seed,))
+                    break
+            else:
+                self.fail("could not establish deterministic synthetic draw context")
+        return package,store
+
+    def test_module_initialization_tycoon_iii_attribute_draw(self):
+        from tycoon_engine.host_draw import ClaimCredit,config
+        from tycoon_engine.progression import read,exact
+        package,store=self.initialize_draw_fixture(True)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            before=read(c,package,"protagonist",0)[0]
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
+        request=ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","synthetic-authority")
+        result=store.claim_credit(request)
+        award=result["receipt"]["award"]
+        self.assertEqual(award["status"],"delivered")
+        self.assertEqual(award["category"],"attribute")
+        g=config(package)
+        amount=g["attribute_magnitudes"][g["rarities"].index(award["rarity"])]
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            after=read(c,package,"protagonist",0)[0]
+            self.assertEqual(exact(after[award["attribute_id"]])-exact(before[award["attribute_id"]]),amount)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],4)
+        self.assertEqual(store.claim_credit(request),result)
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+        self.assertEqual(store.host_view("protagonist")["sp"],"100")
+        self.assertEqual(store.host_view("protagonist")["credits"]["standard"],2)
+
+    def test_module_initialization_tycoon_iii_pending_draw(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        package,store=self.initialize_draw_fixture(False)
+        request=ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","synthetic-authority")
+        result=store.claim_credit(request)
+        self.assertEqual(result["receipt"]["award"]["status"],"pending_specification")
+        self.assertEqual(store.claim_credit(request),result)
+        self.assertEqual(len(store.host_pending_awards("protagonist")["awards"]),1)
+        with self.assertRaisesRegex(StateError,"pending award"):
+            store.claim_credit(ClaimCredit(Context(self.identity,1,3,uuid4()),"protagonist","standard","synthetic-authority"))
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.progression_application").fetchone()["n"],0)
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:

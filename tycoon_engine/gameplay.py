@@ -209,6 +209,11 @@ class Gameplay:
         return self._execute(ref,lambda c:AwakenHost(c,actor_id,identity(cause_request),authority_ref),
                              self.store.awaken_host)
 
+    def claim_credit(self,ref,actor_id,credit_class,authority_ref):
+        from .host_draw import ClaimCredit
+        return self._execute(ref,lambda c:ClaimCredit(c,actor_id,credit_class,authority_ref),
+                             self.store.claim_credit)
+
     def record_fact(self,ref,fact,visibility,authority_ref):
         return self._execute(ref,lambda c:RecordFact(c,fact,visibility,authority_ref),self.store.record_fact)
 
@@ -234,6 +239,8 @@ class Gameplay:
                      "host":self.store.host_view}
             if topic=="rewards":
                 result=self.store.reward_view(subject,limit)
+            elif topic=="pending_awards":
+                result=self.store.host_pending_awards(subject,limit)
             elif topic in readers:
                 result=readers[topic](subject)
             else:
