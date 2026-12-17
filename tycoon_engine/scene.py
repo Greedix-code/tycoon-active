@@ -216,6 +216,12 @@ def build(conn,binding,package,visibility="gm",limit=10,*,compact=False):
             result["manifested_events"]=rows[:limit]
             result["manifested_events_truncated"]=len(rows)>limit
     if gm and "system" in package.capabilities:
+        from .host import config as host_config,view as host_view
+        host=host_config(package)
+        if host is not None:
+            result["host"]=host_view(conn,package,host["actor_id"])
+            if result["host"]["status"]=="dormant":
+                return result
         from .rewards import public
         rows=conn.execute("""SELECT * FROM tycoon.reward WHERE actor_id=ANY(%s) AND status<>'delivered'
             ORDER BY selected_tick,id LIMIT %s""",(participants,limit+1)).fetchall()
@@ -250,7 +256,7 @@ def operation_context(conn,binding,package,request_id,limit=10,*,operation=None)
                      ending_date_time=calendar.date_at(receipt["tick"]).isoformat(timespec="minutes"))
     outcome={"kind":receipt.get("kind","record_fact"),**clock}
     for key in ("fact","visibility","scene","thread","settlement","title_owner","balances",
-                "reward","mission","directive","authorized_end","remaining","pending","purchase_completed","scheduled","formation","exchange"):
+                "reward","mission","directive","authorized_end","remaining","pending","purchase_completed","scheduled","formation","exchange","host"):
         if key in receipt:
             outcome[key]=receipt[key]
     if receipt.get("kind")=="breakthrough":

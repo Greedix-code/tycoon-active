@@ -313,6 +313,22 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan_specification(conn,s,request,self._package))
         return self.verify(request.context.request_id)
 
+    def awaken_host(self,request):
+        from .host import AwakenHost,plan
+        if not isinstance(request,AwakenHost):
+            raise StateError("unsupported host objective")
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def host_view(self,actor_id):
+        from .host import view
+        with self._connect() as conn:
+            self._readonly(conn)
+            s=self._binding(conn)
+            if s["verification_required"] is not None:
+                raise StateError("verification required")
+            return {"revision":s["revision"],**view(conn,self._package,actor_id)}
+
     def reward_view(self,actor_id,limit=20):
         from .rewards import view
         with self._connect() as conn:
@@ -320,6 +336,8 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
+            from .host import require_active
+            require_active(conn,self._package,actor_id)
             return {"campaign_id":str(self._campaign),"generation":s["generation"],
                     "revision":s["revision"],**view(conn,self._package,actor_id,limit)}
 
@@ -338,6 +356,8 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
+            from .host import require_active
+            require_active(conn,self._package,actor_id)
             return {"revision":s["revision"],"milestones":view(conn,self._package,actor_id),
                     "evolution":evolution_view(conn,self._package,actor_id)}
 
@@ -466,6 +486,9 @@ class CampaignStore:
                 from .milestones import verify_sources
                 verify_sources(conn,s,op,self._package,[{"source_id":data["source_id"],
                     "actor_id":data["actor_id"],"effect_id":data["effect_id"],"tick":s["tick"]}])
+            elif data["kind"]=="awaken_host":
+                from .host import verify
+                verify(conn,s,op,data,self._package)
             elif data["kind"]=="mission_decision":
                 from .milestones import verify_decision
                 verify_decision(conn,s,op,data,self._package)

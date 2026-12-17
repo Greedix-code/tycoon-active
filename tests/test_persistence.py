@@ -49,7 +49,8 @@ class PersistenceTest(unittest.TestCase):
             c.execute((ROOT/"sql/009_authority.sql").read_text())
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 c.execute((ROOT/"sql/010_generation.sql").read_text())
-            for grant in ["GRANT USAGE ON SCHEMA tycoon TO {}",
+                c.execute((ROOT/"sql/011_system_host.sql").read_text())
+            grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
                 "GRANT UPDATE(revision,verification_required,tick) ON tycoon.campaign TO {}",
@@ -82,7 +83,11 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT INSERT,UPDATE ON tycoon.actor_belief TO {}",
                 "GRANT INSERT,UPDATE ON tycoon.scene_anchor,tycoon.narrative_thread TO {}",
                 "GRANT INSERT ON tycoon.operation_principal TO {}",
-                "GRANT UPDATE(verified) ON tycoon.operation TO {}"]:
+                "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
+            if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
+                grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp) ON tycoon.system_host TO {}",
+                               "GRANT INSERT ON tycoon.system_draw_credit TO {}"])
+            for grant in grants:
                 c.execute(sql.SQL(grant).format(sql.Identifier(self.role)))
         self.package=load_package(ROOT/"tests/fixtures/trade")
         self.identity=uuid4()
@@ -107,7 +112,11 @@ class PersistenceTest(unittest.TestCase):
         scene=store.scene_context(visibility="gm")
         self.assertEqual(scene["tick"],0)
         self.assertEqual(scene["location"],"loc.veylan.halcyon_hq")
+        self.assertEqual(scene["host"],{"actor_id":"protagonist","status":"dormant"})
+        with self.assertRaisesRegex(StateError,"not awakened"):
+            store.reward_view("protagonist")
         player=store.scene_context(visibility="player")
+        self.assertNotIn("host",player)
         self.assertIsNone(player["scene_objective"])
         self.assertNotIn("actor_beliefs",player)
         self.assertNotIn("pending_rewards",player)
@@ -128,6 +137,33 @@ class PersistenceTest(unittest.TestCase):
             initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         with psycopg.connect(self.owner,row_factory=dict_row) as c:
             self.assertEqual(holdings(c,package,"protagonist")["cash_minor"],{"MRC":"46500"})
+
+    def test_module_initialization_tycoon_iii_awakening(self):
+        from tycoon_engine.host import AwakenHost
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        self.assertEqual(store.host_view("protagonist")["status"],"dormant")
+        request=AwakenHost(Context(self.identity,1,0,uuid4()),"protagonist",uuid4(),"synthetic-awakening-authority")
+        with self.assertRaisesRegex(StateError,"prior verified"):
+            store.awaken_host(request)
+        self.assertEqual(store.holdings("protagonist")["cash_minor"],{"MRC":"46500"})
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic meaningful opening decision.","gm","synthetic-authority")
+        store.record_fact(cause)
+        request=AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-awakening-authority")
+        result=store.awaken_host(request)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(result["receipt"]["host"]["credits"],{"standard":3,"premium":1,"supreme":0})
+        self.assertEqual(store.holdings("protagonist")["cash_minor"],{"MRC":"10046500"})
+        self.assertEqual(store.awaken_host(request),result)
+        self.assertEqual(store.host_view("protagonist")["level"],"1")
+        self.assertEqual(store.host_view("protagonist")["sp"],"100")
+        with self.assertRaisesRegex(StateError,"already awakened"):
+            store.awaken_host(AwakenHost(Context(self.identity,1,2,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_draw_credit").fetchone()["n"],4)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.reward").fetchone()["n"],0)
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:

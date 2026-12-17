@@ -9,13 +9,15 @@
     "economy",
     "time",
     "progression",
-    "world"
+    "world",
+    "system"
   ],
   "configuration": {
     "economy": "economy.json",
     "time": "time.json",
     "progression": "progression.json",
-    "world": "world.json"
+    "world": "world.json",
+    "system": "system.json"
   },
   "content": {
     "opening": "opening.txt"

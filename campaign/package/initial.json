@@ -38,6 +38,13 @@
       "control_id": "protagonist",
       "currency": "MRC",
       "kind": "ordinary"
+    },
+    {
+      "id": "system.issuer.mrc",
+      "owner_id": "system.issuance",
+      "control_id": "system.issuance",
+      "currency": "MRC",
+      "kind": "issuance"
     }
   ],
   "openings": [

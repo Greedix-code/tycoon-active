@@ -24,9 +24,11 @@ class TycoonIIIInitialPackageTest(TestCase):
         p=self.package
         self.assertEqual(p.module_id,"tycoon-iii")
         self.assertEqual(p.digest,load_package(ROOT/"campaign/package",expected_digest=p.digest).digest)
-        self.assertEqual(p.capabilities,{"time","economy","progression","world"})
-        with self.assertRaises(PackageError):
-            p.require("system")
+        self.assertEqual(p.capabilities,{"time","economy","progression","world","system"})
+        from tycoon_engine.host import config
+        self.assertEqual(config(p)["actor_id"],"protagonist")
+        self.assertNotIn("spending_benefits",p.configuration["system"])
+        self.assertNotIn("progression_rewards",p.configuration["system"])
 
     def test_initial_profiles_are_independent(self):
         p=self.package

@@ -114,3 +114,7 @@ def populate(conn,campaign_id,package):
                 raise StateError("unknown initial belief actor")
             conn.execute("INSERT INTO tycoon.actor_belief VALUES (%s,%s,%s,%s)",
                          tuple(_text(r[k]) for k in ("actor_id","fact_id","belief","provenance")))
+
+    if "system" in package.capabilities:
+        from .host import initialize
+        initialize(conn,package)

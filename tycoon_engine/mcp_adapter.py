@@ -164,7 +164,12 @@ class Specify(Objective):
     description: Narrative
     effect_id: Label
 
-SystemAction=Annotated[Mission | Activate | Specify,Field(discriminator="kind")]
+class HostAwakening(Objective):
+    kind: Literal["awaken_host"]
+    actor_id: Label
+    cause_request: Label
+
+SystemAction=Annotated[Mission | Activate | Specify | HostAwakening,Field(discriminator="kind")]
 
 class Develop(Objective):
     kind: Literal["develop"]
@@ -218,7 +223,7 @@ def build_test_server(game: Gameplay):
         return game.load()
 
     @server.tool(annotations=read)
-    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards"],
+    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards","host"],
                 subject: Label,limit: Limit=10,offset: Tick=0) -> dict:
         """Retrieve targeted GM campaign detail without changing state."""
         return game.inspect(topic,subject,limit,offset)
@@ -254,8 +259,8 @@ def build_test_server(game: Gameplay):
 
     @server.tool(annotations=write)
     def system(ref: Reference,action: SystemAction) -> dict:
-        """Resolve mission decisions, reward specifications and reward activation. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward})
+        """Resolve host awakening from verified evidence, mission decisions, reward specifications and reward activation. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host})
 
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:

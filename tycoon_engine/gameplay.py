@@ -204,6 +204,11 @@ class Gameplay:
             return Refund(c,original,amount_minor(self.package,currency,amount),authority_ref)
         return self._execute(ref,make,self.store.settle_payment)
 
+    def awaken_host(self,ref,actor_id,cause_request,authority_ref):
+        from .host import AwakenHost
+        return self._execute(ref,lambda c:AwakenHost(c,actor_id,identity(cause_request),authority_ref),
+                             self.store.awaken_host)
+
     def record_fact(self,ref,fact,visibility,authority_ref):
         return self._execute(ref,lambda c:RecordFact(c,fact,visibility,authority_ref),self.store.record_fact)
 
@@ -225,7 +230,8 @@ class Gameplay:
             if not isinstance(subject,str) or not subject.strip():
                 raise StateError("inspection subject required")
             readers={"holdings":self.store.holdings,"wealth":self.store.wealth,
-                     "character":self.store.character_view,"milestones":self.store.milestone_view}
+                     "character":self.store.character_view,"milestones":self.store.milestone_view,
+                     "host":self.store.host_view}
             if topic=="rewards":
                 result=self.store.reward_view(subject,limit)
             elif topic in readers:

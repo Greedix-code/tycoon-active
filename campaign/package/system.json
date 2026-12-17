@@ -1,0 +1,16 @@
+{
+  "host": {
+    "actor_id": "protagonist",
+    "currency": "MRC",
+    "account": "protagonist.checking",
+    "issuer": "system.issuer.mrc",
+    "cash_grant_minor": 10000000,
+    "level": 1,
+    "evolution": 0,
+    "sp": 100,
+    "credits": {
+      "standard": 3,
+      "premium": 1
+    }
+  }
+}
