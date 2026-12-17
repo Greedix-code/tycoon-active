@@ -25,16 +25,42 @@ def _tick(value):
 class Calendar:
     """Gregorian fictional calendar, one minute per tick, no real-world DST."""
     epoch: datetime
+    offset_minutes: int = 0
 
     def __post_init__(self):
-        if self.epoch.tzinfo is not None or self.epoch.second or self.epoch.microsecond:
+        if (not isinstance(self.epoch,datetime) or self.epoch.tzinfo is not None
+            or self.epoch.second or self.epoch.microsecond):
             raise TimeError("calendar epoch must be a naive whole minute")
+        if type(self.offset_minutes) is not int:
+            raise TimeError("calendar offset must be exact integer minutes")
+        self.date_at(0)
 
-    def date_at(self, tick):
+    @classmethod
+    def from_config(cls, config):
+        """Reference epoch and fixed civil offset; legacy configurations default to zero."""
+        try:
+            return cls(datetime.fromisoformat(config["epoch"]),config.get("offset_minutes",0))
+        except (KeyError,TypeError,ValueError) as exc:
+            raise TimeError("invalid pinned fictional calendar") from exc
+
+    def reference_date_at(self, tick):
         try:
             return self.epoch + timedelta(minutes=_tick(tick))
         except OverflowError as exc:
             raise TimeError("calendar range exceeded") from exc
+
+    def date_at(self, tick, *, offset_minutes=None):
+        offset=self.offset_minutes if offset_minutes is None else offset_minutes
+        if type(offset) is not int:
+            raise TimeError("calendar offset must be exact integer minutes")
+        try:
+            return self.reference_date_at(tick)+timedelta(minutes=offset)
+        except OverflowError as exc:
+            raise TimeError("calendar range exceeded") from exc
+
+    def civil_day(self,tick):
+        """Campaign day ordinal uses the fixed opening jurisdiction, not travel or wall time."""
+        return (self.date_at(tick).date()-self.date_at(0).date()).days+1
 
     def next_boundary(self, tick, cadence):
         now = self.date_at(tick)
@@ -46,7 +72,7 @@ class Calendar:
                 then = datetime(year, month, 1)
             else:
                 raise TimeError("unsupported calendar cadence")
-            delta = then - self.epoch
+            delta = then - self.date_at(0)
             return _tick(delta.days * 1440 + delta.seconds // 60)
         except (OverflowError, ValueError) as exc:
             raise TimeError("calendar boundary outside supported range") from exc

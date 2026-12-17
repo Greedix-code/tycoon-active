@@ -40,7 +40,7 @@ def populate(conn,campaign_id,package):
         effects,configured_methods={},{}
     if "time" in package.capabilities:
         cfg=package.configuration["time"]
-        calendar=Calendar(datetime.fromisoformat(cfg["epoch"]))
+        calendar=Calendar.from_config(cfg)
         for template in cfg.get("activity_templates",{}).values():
             if ("completion_effect" in template and template["completion_effect"] not in effects
                 or "method" in template and template["method"] not in configured_methods):

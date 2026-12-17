@@ -102,7 +102,7 @@ class PersistenceTest(unittest.TestCase):
     def test_module_initialization_tycoon_iii_opening(self):
         # setUp deliberately leaves this disposable database empty.
         package=load_package(ROOT/"campaign/package")
-        initialize_campaign(self.owner,self.identity,package)
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         scene=store.scene_context(visibility="gm")
         self.assertEqual(scene["tick"],0)
@@ -125,7 +125,7 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.operation").fetchone()["n"],0)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.world_check").fetchone()["n"],0)
         with self.assertRaises(psycopg.Error):
-            initialize_campaign(self.owner,self.identity,package)
+            initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         with psycopg.connect(self.owner,row_factory=dict_row) as c:
             self.assertEqual(holdings(c,package,"protagonist")["cash_minor"],{"MRC":"46500"})
 

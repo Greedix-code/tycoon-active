@@ -92,7 +92,7 @@ def plan(conn, binding, request, package, *, opening_balances=None):
     package.require("time")
     cfg=package.configuration["time"]
     try:
-        calendar=Calendar(datetime.fromisoformat(cfg["epoch"]))
+        calendar=Calendar.from_config(cfg)
     except (KeyError,TypeError,ValueError) as exc:
         raise StateError("invalid pinned fictional calendar") from exc
     before=read_state(conn,binding["tick"])

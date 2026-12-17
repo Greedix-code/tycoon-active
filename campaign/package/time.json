@@ -1,5 +1,5 @@
 {
-  "epoch": "2026-12-07T17:40:00",
+  "epoch": "2026-12-07T14:40:00",
   "opening_scene": {
     "location": "loc.veylan.halcyon_hq",
     "participants": [
@@ -13,5 +13,7 @@
     "enterprise_close": "enterprise",
     "world_check": "world"
   },
-  "activity_templates": {}
+  "activity_templates": {},
+  "offset_minutes": 180,
+  "development_only": true
 }

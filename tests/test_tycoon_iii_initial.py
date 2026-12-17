@@ -3,12 +3,13 @@ from pathlib import Path
 from unittest import TestCase
 from dataclasses import replace
 from types import MappingProxyType
-from datetime import datetime
+from datetime import datetime, timedelta
+from uuid import uuid4
 
 from tycoon_engine.modules import load_package, PackageError
 from tycoon_engine.progression import initial_values
 from tycoon_engine.scene import opening_anchor
-from tycoon_engine.persistence import StateError
+from tycoon_engine.persistence import StateError, initialize_campaign
 from tycoon_engine.time_activity import Calendar
 from tycoon_engine.world import config, candidates
 from tycoon_engine.economy import currencies
@@ -64,11 +65,20 @@ class TycoonIIIInitialPackageTest(TestCase):
         self.assertEqual(sum(x["amount_minor"] for x in openings),46500)
         self.assertEqual(p.configuration["economy"]["initial_asset_valuations"]["protagonist.deposit"]["amount_minor"],105000)
         self.assertEqual(opening_anchor(p)["location"],"loc.veylan.halcyon_hq")
-        cal=Calendar(datetime.fromisoformat(p.configuration["time"]["epoch"]))
+        cal=Calendar.from_config(p.configuration["time"])
+        self.assertEqual(cal.date_at(0),datetime(2026,12,7,17,40))
+        self.assertEqual(cal.reference_date_at(0),datetime(2026,12,7,14,40))
+        self.assertEqual(cal.date_at(0,offset_minutes=-300),datetime(2026,12,7,9,40))
         self.assertEqual(cal.date_at(0).weekday(),0)
+        self.assertEqual(cal.civil_day(379),1)
+        self.assertEqual(cal.civil_day(380),2)
         due={x["id"]:x["next_tick"] for x in p.initial_state["periods"]}
         self.assertEqual(due["enterprise_close"],cal.next_boundary(0,"monthly"))
         self.assertEqual(due["world_check"],10080)
+
+    def test_development_initialization_guard_before_connection(self):
+        with self.assertRaisesRegex(StateError,"development-only"):
+            initialize_campaign("not-a-connection",uuid4(),self.package)
 
     def test_initial_director_eligibility_no_draw(self):
         p=self.package

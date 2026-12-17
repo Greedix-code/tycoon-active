@@ -64,9 +64,14 @@ class RecordFact:
         return _payload(self,"record_fact",fact=self.fact,visibility=self.visibility)
 
 
-def initialize_campaign(owner_dsn, campaign_id, package):
+def initialize_campaign(owner_dsn, campaign_id, package, *, isolated_development=False):
     """Atomic administrative initialization from a pinned data-only module."""
     from .initialization import populate
+    development_only=package.configuration.get("time",{}).get("development_only",False)
+    if type(development_only) is not bool or type(isolated_development) is not bool:
+        raise StateError("invalid initialization scope")
+    if development_only and not isolated_development:
+        raise StateError("development-only package cannot initialize a live campaign")
     if not isinstance(campaign_id, UUID):
         raise StateError("invalid campaign identity")
     with psycopg.connect(owner_dsn, row_factory=dict_row) as conn:

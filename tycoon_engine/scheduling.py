@@ -62,7 +62,7 @@ def terms(conn,binding,package,data):
     start=data["start"]
     if start<binding["tick"]:
         raise StateError("cannot schedule in the past")
-    calendar=Calendar(datetime.fromisoformat(package.configuration["time"]["epoch"]))
+    calendar=Calendar.from_config(package.configuration["time"])
     try:
         calendar.date_at(end)
     except TimeError as exc:

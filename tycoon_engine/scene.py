@@ -148,12 +148,15 @@ def build(conn,binding,package,visibility="gm",limit=10,*,compact=False):
     participants=result["participants"]
     location=result["location"]
     if "time" in package.capabilities:
-        calendar=Calendar(datetime.fromisoformat(package.configuration["time"]["epoch"]))
+        calendar=Calendar.from_config(package.configuration["time"])
         now=calendar.date_at(tick)
         upcoming=conn.execute("""SELECT * FROM tycoon.appointment WHERE status='upcoming' AND start_tick>=%s
             ORDER BY start_tick,id LIMIT 1""",(tick,)).fetchone()
         current=conn.execute("""SELECT * FROM tycoon.appointment WHERE status='started'
             AND start_tick<=%s AND end_tick>=%s ORDER BY start_tick,id LIMIT %s""",(tick,tick,limit+1)).fetchall()
+        if "offset_minutes" in package.configuration["time"]:
+            result.update(reference_date_time=calendar.reference_date_at(tick).isoformat(timespec="minutes"),
+                          civil_offset_minutes=calendar.offset_minutes,campaign_day=calendar.civil_day(tick))
         result.update(date_time=now.isoformat(timespec="minutes"),
             next_appointment=appointment(upcoming,calendar),
             next_today=appointment(upcoming,calendar) if upcoming and calendar.date_at(upcoming["start_tick"]).date()==now.date() else None,
@@ -242,7 +245,7 @@ def operation_context(conn,binding,package,request_id,limit=10,*,operation=None)
     start=operation_opening_tick(conn,binding,op)
     clock={"opening_tick":start,"ending_tick":receipt["tick"]}
     if "time" in package.capabilities:
-        calendar=Calendar(datetime.fromisoformat(package.configuration["time"]["epoch"]))
+        calendar=Calendar.from_config(package.configuration["time"])
         clock.update(opening_date_time=calendar.date_at(start).isoformat(timespec="minutes") if start is not None else None,
                      ending_date_time=calendar.date_at(receipt["tick"]).isoformat(timespec="minutes"))
     outcome={"kind":receipt.get("kind","record_fact"),**clock}
