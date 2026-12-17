@@ -1,0 +1,251 @@
+{
+  "period": "world_check",
+  "actors": {
+    "protagonist": {
+      "name": "Adrian Vale",
+      "motive": "Player-defined; freedom as theme only"
+    },
+    "npc.darren_voss": {
+      "name": "Darren Voss",
+      "motive": "Protect professional status and reputation"
+    },
+    "npc.mira_chen": {
+      "name": "Mira Chen",
+      "motive": "Accurate work and reliable colleagues; cautious about politics"
+    },
+    "npc.elias_hart": {
+      "name": "Elias Hart",
+      "motive": "Departmental performance and compliance"
+    }
+  },
+  "agendas": {},
+  "conflicts": {
+    "status_defense": {
+      "max_stage": 4,
+      "outcomes": {
+        "hold_0": {
+          "weight": 3,
+          "stages": [
+            0
+          ],
+          "next_stage": 0
+        },
+        "probe_0": {
+          "weight": 5,
+          "stages": [
+            0
+          ],
+          "next_stage": 1,
+          "min_grievance": 1,
+          "requires": {
+            "halcyon.feasible_threat": "yes"
+          },
+          "directive": "Gather information or test actual leverage",
+          "visibility": "gm"
+        },
+        "hold_1": {
+          "weight": 3,
+          "stages": [
+            1
+          ],
+          "next_stage": 1
+        },
+        "probe_1": {
+          "weight": 5,
+          "stages": [
+            1
+          ],
+          "next_stage": 1,
+          "min_grievance": 1,
+          "requires": {
+            "halcyon.feasible_threat": "yes"
+          },
+          "directive": "Gather information or test actual leverage",
+          "visibility": "gm"
+        },
+        "contest_1": {
+          "weight": 5,
+          "stages": [
+            1
+          ],
+          "next_stage": 2,
+          "min_grievance": 2,
+          "requires": {
+            "halcyon.feasible_threat": "yes"
+          },
+          "directive": "Contest the perceived professional threat by feasible means",
+          "visibility": "gm"
+        },
+        "cool_1": {
+          "weight": 2,
+          "stages": [
+            1
+          ],
+          "next_stage": 0,
+          "requires": {
+            "halcyon.cooling_reason": "yes"
+          },
+          "directive": "Reduce or reconsider pressure",
+          "visibility": "gm"
+        },
+        "withdraw_1": {
+          "weight": 2,
+          "stages": [
+            1
+          ],
+          "next_stage": 0,
+          "requires": {
+            "halcyon.cooling_reason": "yes"
+          },
+          "directive": "Withdraw from the current contest",
+          "visibility": "gm"
+        },
+        "hold_2": {
+          "weight": 3,
+          "stages": [
+            2
+          ],
+          "next_stage": 2
+        },
+        "contest_2": {
+          "weight": 5,
+          "stages": [
+            2
+          ],
+          "next_stage": 2,
+          "min_grievance": 2,
+          "requires": {
+            "halcyon.feasible_threat": "yes"
+          },
+          "directive": "Contest the perceived professional threat by feasible means",
+          "visibility": "gm"
+        },
+        "intensify_2": {
+          "weight": 3,
+          "stages": [
+            2
+          ],
+          "next_stage": 3,
+          "min_grievance": 4,
+          "requires": {
+            "halcyon.feasible_threat": "yes"
+          },
+          "directive": "Apply stronger feasible pressure where an independent reason persists",
+          "visibility": "gm"
+        },
+        "cool_2": {
+          "weight": 2,
+          "stages": [
+            2
+          ],
+          "next_stage": 1,
+          "requires": {
+            "halcyon.cooling_reason": "yes"
+          },
+          "directive": "Reduce or reconsider pressure",
+          "visibility": "gm"
+        },
+        "withdraw_2": {
+          "weight": 2,
+          "stages": [
+            2
+          ],
+          "next_stage": 0,
+          "requires": {
+            "halcyon.cooling_reason": "yes"
+          },
+          "directive": "Withdraw from the current contest",
+          "visibility": "gm"
+        },
+        "hold_3": {
+          "weight": 3,
+          "stages": [
+            3
+          ],
+          "next_stage": 3
+        },
+        "intensify_3": {
+          "weight": 3,
+          "stages": [
+            3
+          ],
+          "next_stage": 4,
+          "min_grievance": 4,
+          "requires": {
+            "halcyon.feasible_threat": "yes"
+          },
+          "directive": "Apply stronger feasible pressure where an independent reason persists",
+          "visibility": "gm"
+        },
+        "cool_3": {
+          "weight": 2,
+          "stages": [
+            3
+          ],
+          "next_stage": 2,
+          "requires": {
+            "halcyon.cooling_reason": "yes"
+          },
+          "directive": "Reduce or reconsider pressure",
+          "visibility": "gm"
+        },
+        "withdraw_3": {
+          "weight": 2,
+          "stages": [
+            3
+          ],
+          "next_stage": 0,
+          "requires": {
+            "halcyon.cooling_reason": "yes"
+          },
+          "directive": "Withdraw from the current contest",
+          "visibility": "gm"
+        },
+        "hold_4": {
+          "weight": 3,
+          "stages": [
+            4
+          ],
+          "next_stage": 4
+        },
+        "intensify_4": {
+          "weight": 3,
+          "stages": [
+            4
+          ],
+          "next_stage": 4,
+          "min_grievance": 4,
+          "requires": {
+            "halcyon.feasible_threat": "yes"
+          },
+          "directive": "Apply stronger feasible pressure where an independent reason persists",
+          "visibility": "gm"
+        },
+        "cool_4": {
+          "weight": 2,
+          "stages": [
+            4
+          ],
+          "next_stage": 3,
+          "requires": {
+            "halcyon.cooling_reason": "yes"
+          },
+          "directive": "Reduce or reconsider pressure",
+          "visibility": "gm"
+        },
+        "withdraw_4": {
+          "weight": 2,
+          "stages": [
+            4
+          ],
+          "next_stage": 0,
+          "requires": {
+            "halcyon.cooling_reason": "yes"
+          },
+          "directive": "Withdraw from the current contest",
+          "visibility": "gm"
+        }
+      }
+    }
+  }
+}

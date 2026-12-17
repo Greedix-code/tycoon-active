@@ -108,13 +108,33 @@ class ApplyEffect:
                         effect_id=text(self.effect_id),source_id=str(self.source_id))
 
 
+def initial_values(package,actor_id):
+    """Resolve pinned per-actor overrides; validate before any initialization write."""
+    from collections.abc import Mapping
+    defs,_=definitions(package)
+    text(actor_id)
+    profiles=package.configuration["progression"].get("initial_values",{})
+    if not isinstance(profiles,Mapping):
+        raise StateError("invalid initial character profiles")
+    overrides=profiles.get(actor_id,{})
+    numeric={k:d for k,d in defs.items() if d["kind"] in NUMERIC}
+    if not isinstance(overrides,Mapping) or set(overrides)-set(numeric):
+        raise StateError("invalid initial character values")
+    values={}
+    for key,definition in numeric.items():
+        value=exact(overrides.get(key,definition["initial"]))
+        check_value(definition,value)
+        values[key]=str(value)
+    return values
+
+
 def initialize_character(conn,package,actor_id,name):
     """Administrative initialization only; no arbitrary runtime stat edits."""
-    defs,_=definitions(package)
+    values=initial_values(package,actor_id)
     conn.execute("INSERT INTO tycoon.character VALUES (%s,%s)",(text(actor_id),text(name)))
     with conn.cursor() as cur:
         cur.executemany("INSERT INTO tycoon.character_value VALUES (%s,%s,%s)",
-            [(actor_id,k,str(exact(d["initial"]))) for k,d in defs.items() if d["kind"] in NUMERIC])
+            [(actor_id,key,value) for key,value in values.items()])
 
 
 def read(conn,package,actor_id,tick):

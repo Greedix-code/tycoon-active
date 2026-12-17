@@ -1,0 +1,17 @@
+{
+  "epoch": "2026-12-07T17:40:00",
+  "opening_scene": {
+    "location": "loc.veylan.halcyon_hq",
+    "participants": [
+      "protagonist",
+      "npc.darren_voss"
+    ],
+    "objective": "Ordinary workplace reporting request; await the player's decision."
+  },
+  "enterprise_period": "enterprise_close",
+  "period_handlers": {
+    "enterprise_close": "enterprise",
+    "world_check": "world"
+  },
+  "activity_templates": {}
+}

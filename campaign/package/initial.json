@@ -1,0 +1,99 @@
+{
+  "characters": [
+    {
+      "id": "protagonist",
+      "name": "Adrian Vale"
+    },
+    {
+      "id": "npc.darren_voss",
+      "name": "Darren Voss"
+    },
+    {
+      "id": "npc.mira_chen",
+      "name": "Mira Chen"
+    },
+    {
+      "id": "npc.elias_hart",
+      "name": "Elias Hart"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "opening.issuer",
+      "owner_id": "world.opening",
+      "control_id": "world.opening",
+      "currency": "MRC",
+      "kind": "issuance"
+    },
+    {
+      "id": "protagonist.checking",
+      "owner_id": "protagonist",
+      "control_id": "protagonist",
+      "currency": "MRC",
+      "kind": "ordinary"
+    },
+    {
+      "id": "protagonist.cash",
+      "owner_id": "protagonist",
+      "control_id": "protagonist",
+      "currency": "MRC",
+      "kind": "ordinary"
+    }
+  ],
+  "openings": [
+    {
+      "payer": "opening.issuer",
+      "recipient": "protagonist.checking",
+      "currency": "MRC",
+      "amount_minor": 43000
+    },
+    {
+      "payer": "opening.issuer",
+      "recipient": "protagonist.cash",
+      "currency": "MRC",
+      "amount_minor": 3500
+    }
+  ],
+  "assets": [
+    {
+      "id": "protagonist.deposit",
+      "owner_id": "protagonist",
+      "name": "Refundable rental deposit",
+      "category": "contractual_claim"
+    }
+  ],
+  "periods": [
+    {
+      "id": "enterprise_close",
+      "next_tick": 34940,
+      "cadence": "monthly",
+      "interval_ticks": 0
+    },
+    {
+      "id": "world_check",
+      "next_tick": 10080,
+      "cadence": "fixed",
+      "interval_ticks": 10080
+    }
+  ],
+  "appointments": [],
+  "agendas": [],
+  "tensions": [
+    {
+      "id": "halcyon.status_defense",
+      "actor_id": "npc.darren_voss",
+      "target_id": "protagonist",
+      "profile": "status_defense",
+      "grievance": 2,
+      "stage": 1
+    }
+  ],
+  "beliefs": [
+    {
+      "actor_id": "npc.darren_voss",
+      "fact_id": "halcyon.feasible_threat",
+      "belief": "yes",
+      "provenance": "approved initial workplace history"
+    }
+  ]
+}

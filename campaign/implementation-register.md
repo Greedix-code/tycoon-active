@@ -1,6 +1,6 @@
 # Tycoon III — integrated implementation and acceptance register
 
-Status: planned, not started. No implementation, validation run, deployment or launch authorized by assembly. Dependencies define logical order; group complete gameplay objectives, not individual tool calls. Use independent copied engine and actual local module designs. Preserve source-linked evidence and a compact per-target status. Each target must have reviewed concrete design, code evidence, relevant tests and closure; do not claim acceptance from inherited baseline tests alone.
+Status: implementation authorized and in progress, 2026-12-17. Isolated development tests authorized; integrated runtime validation, deployment and launch remain unauthorized. See implementation-evidence.md. Dependencies define logical order; group complete gameplay objectives, not individual tool calls. Use independent copied engine and actual local module designs. Preserve source-linked evidence and a compact per-target status. Each target must have reviewed concrete design, code evidence, relevant tests and closure; do not claim acceptance from inherited baseline tests alone.
 
 | Target | Objective and deliverable | Dependencies | Acceptance gate |
 |---|---|---|---|

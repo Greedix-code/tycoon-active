@@ -1,0 +1,14 @@
+{
+  "currency": "MRC",
+  "precision": 2,
+  "currencies": {
+    "MRC": 2
+  },
+  "initial_asset_valuations": {
+    "protagonist.deposit": {
+      "currency": "MRC",
+      "amount_minor": 105000,
+      "source": "approved refundable lease deposit claim"
+    }
+  }
+}

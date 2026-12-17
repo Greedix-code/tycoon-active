@@ -2,7 +2,7 @@
 
 ## Current lifecycle
 
-Assembled under explicit owner authority. Integrated implementation, runtime validation, deployment and gameplay each require separate authorization. No active live binding. [Workspace status](workspace-status.json).
+Assembled under explicit owner authority; integrated implementation and isolated development testing authorized 2026-12-17. Integrated runtime validation, deployment and gameplay each require separate authorization. No active live binding. [Workspace status](workspace-status.json).
 
 ## Authoritative references
 
@@ -31,4 +31,4 @@ Assembled under explicit owner authority. Integrated implementation, runtime val
 
 The approved local modules and assembly bindings are authoritative for Tycoon III, subject to prior owner decisions. Shared engine code in this repository is the local editable baseline once implementation is authorized. No changes to original engine, Library, archived campaigns, or infrastructure without appropriate distinct authority. Synthetic test fixtures are not canon. Use fresh campaign identifiers, verified principal binding and disposable validation databases; never load historical campaign state or credentials. Existing infrastructure is unbound; reuse only following explicit deployment authorization and suitability checks.
 
-No live initialization or campaign runtime manifest exists yet. Do not start gameplay from this document. Maintain concise handoffs, actual evidence, separate approval gates and discovery preservation.
+A restricted development package exists; no live initialization or launch-ready runtime package exists. See [implementation evidence](campaign/implementation-evidence.md). Do not start gameplay from this document. Maintain concise handoffs, actual evidence, separate approval gates and discovery preservation.

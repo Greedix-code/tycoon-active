@@ -1,0 +1,515 @@
+{
+  "definitions": {
+    "STR": {
+      "kind": "attribute",
+      "initial": "100",
+      "min": "0"
+    },
+    "AGI": {
+      "kind": "attribute",
+      "initial": "100",
+      "min": "0"
+    },
+    "END": {
+      "kind": "attribute",
+      "initial": "100",
+      "min": "0"
+    },
+    "INT": {
+      "kind": "attribute",
+      "initial": "100",
+      "min": "0"
+    },
+    "PER": {
+      "kind": "attribute",
+      "initial": "100",
+      "min": "0"
+    },
+    "WILL": {
+      "kind": "attribute",
+      "initial": "100",
+      "min": "0"
+    },
+    "PRE": {
+      "kind": "attribute",
+      "initial": "100",
+      "min": "0"
+    },
+    "LUCK": {
+      "kind": "attribute",
+      "initial": "100",
+      "min": "1"
+    },
+    "business_finance": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "financial_reconciliation": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "spreadsheet_analysis": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "business_writing": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "research_quantitative": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "general_computer": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "financial_operations": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "managerial_administration": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "financial_analysis": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "spreadsheet_methods": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "financial_oversight": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "untrained",
+          "at": "0"
+        },
+        {
+          "id": "novice",
+          "at": "100"
+        },
+        {
+          "id": "practitioner",
+          "at": "500"
+        },
+        {
+          "id": "proficient",
+          "at": "2000"
+        },
+        {
+          "id": "expert",
+          "at": "10000"
+        },
+        {
+          "id": "master",
+          "at": "50000"
+        },
+        {
+          "id": "grandmaster",
+          "at": "250000"
+        },
+        {
+          "id": "transcendent_mastery",
+          "at": "1250000"
+        }
+      ]
+    },
+    "cultivation_refinement": {
+      "kind": "resource",
+      "initial": "0",
+      "min": "0"
+    },
+    "spiritual_reserve": {
+      "kind": "resource",
+      "initial": "0",
+      "min": "0"
+    }
+  },
+  "effects": {},
+  "methods": {},
+  "initial_values": {
+    "protagonist": {
+      "STR": "80",
+      "AGI": "90",
+      "END": "70",
+      "INT": "180",
+      "PER": "105",
+      "WILL": "100",
+      "PRE": "130",
+      "LUCK": "100",
+      "business_finance": "650",
+      "financial_reconciliation": "500",
+      "spreadsheet_analysis": "550",
+      "business_writing": "240",
+      "research_quantitative": "420",
+      "general_computer": "300"
+    },
+    "npc.darren_voss": {
+      "financial_operations": "3000",
+      "managerial_administration": "2200"
+    },
+    "npc.mira_chen": {
+      "financial_analysis": "3000",
+      "spreadsheet_methods": "2200"
+    },
+    "npc.elias_hart": {
+      "financial_oversight": "12000",
+      "managerial_administration": "6000"
+    }
+  }
+}

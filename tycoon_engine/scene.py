@@ -112,6 +112,22 @@ def appointment(row,calendar):
             "required":row["required"],"status":row["status"]}
 
 
+def opening_anchor(package):
+    """Pinned initial scene, superseded by the first actual scene operation."""
+    from collections.abc import Mapping
+    anchor=package.configuration.get("time",{}).get("opening_scene")
+    if anchor is None:
+        return None
+    if not isinstance(anchor,Mapping) or set(anchor)!={"location","participants","objective"}:
+        raise StateError("invalid opening scene")
+    participants=identities(anchor["participants"])
+    if "world" in package.capabilities and any(
+        a not in package.configuration["world"]["actors"] for a in participants):
+        raise StateError("unknown opening scene participant")
+    return {"location":short(anchor["location"],200),"participants":participants,
+            "objective":short(anchor["objective"],500)}
+
+
 def build(conn,binding,package,visibility="gm",limit=10,*,compact=False):
     if visibility not in ("gm","player") or type(limit) is not int or not 1<=limit<=30:
         raise StateError("invalid scene view")
@@ -120,6 +136,8 @@ def build(conn,binding,package,visibility="gm",limit=10,*,compact=False):
     gm=visibility=="gm"
     tick=binding["tick"]
     anchor=conn.execute("SELECT location,participants,objective FROM tycoon.scene_anchor").fetchone()
+    if anchor is None:
+        anchor=opening_anchor(package)
     result={"campaign_id":str(binding["campaign_id"]),"generation":binding["generation"],
             "revision":binding["revision"],"tick":tick,"module_id":binding["module_id"],
             "location":anchor["location"] if anchor else None,

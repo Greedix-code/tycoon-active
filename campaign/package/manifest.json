@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "module_id": "tycoon-iii",
+  "module_version": "0.1.0-dev",
+  "supported_engine_versions": [
+    "0.1.0-dev"
+  ],
+  "enabled_capabilities": [
+    "economy",
+    "time",
+    "progression",
+    "world"
+  ],
+  "configuration": {
+    "economy": "economy.json",
+    "time": "time.json",
+    "progression": "progression.json",
+    "world": "world.json"
+  },
+  "content": {
+    "opening": "opening.txt"
+  },
+  "initial_state": "initial.json"
+}

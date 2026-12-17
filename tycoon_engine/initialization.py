@@ -45,7 +45,13 @@ def populate(conn,campaign_id,package):
             if ("completion_effect" in template and template["completion_effect"] not in effects
                 or "method" in template and template["method"] not in configured_methods):
                 raise StateError("invalid pinned activity reference")
-    for r in rows(state,"characters","id name"):
+    characters=list(rows(state,"characters","id name"))
+    if "progression" in package.capabilities:
+        from collections.abc import Mapping
+        profiles=package.configuration["progression"].get("initial_values",{})
+        if not isinstance(profiles,Mapping) or set(profiles)-{r["id"] for r in characters}:
+            raise StateError("initial profile references unknown character")
+    for r in characters:
         initialize_character(conn,package,r["id"],r["name"])
     allowed=currencies(package) if "economy" in package.capabilities else {}
     for r in rows(state,"accounts","id owner_id control_id currency kind"):
@@ -55,9 +61,22 @@ def populate(conn,campaign_id,package):
                      tuple(_text(r[k]) for k in ("id","owner_id","control_id","currency","kind")))
     for r in rows(state,"openings","payer recipient currency amount_minor"):
         open_account(conn,uuid5(campaign_id,"opening:"+r["recipient"]),r["payer"],r["recipient"],r["currency"],r["amount_minor"])
-    for r in rows(state,"assets","id owner_id name category"):
+    valuations=package.configuration.get("economy",{}).get("initial_asset_valuations",{})
+    assets=list(rows(state,"assets","id owner_id name category"))
+    if not isinstance(valuations,Mapping) or set(valuations)-{r["id"] for r in assets}:
+        raise StateError("initial valuation references unknown asset")
+    for r in assets:
         conn.execute("INSERT INTO tycoon.asset(id,owner_id,name,category) VALUES (%s,%s,%s,%s)",
                      tuple(_text(r[k]) for k in ("id","owner_id","name","category")))
+        if r["id"] in valuations:
+            v=valuations[r["id"]]
+            if (not isinstance(v,Mapping) or set(v)!={"currency","amount_minor","source"}
+                or v["currency"] not in allowed or type(v["amount_minor"]) is not int
+                or v["amount_minor"]<0):
+                raise StateError("invalid initial asset valuation")
+            conn.execute("""UPDATE tycoon.asset SET valuation_currency=%s,valuation_minor=%s,
+                valuation_tick=0,valuation_source=%s WHERE id=%s""",
+                (v["currency"],v["amount_minor"],_text(v["source"]),r["id"]))
     periods=[]
     for r in rows(state,"periods","id next_tick cadence interval_ticks"):
         p=Period(_text(r["id"]),r["next_tick"],r["cadence"],r["interval_ticks"])
@@ -77,6 +96,8 @@ def populate(conn,campaign_id,package):
         conn.execute("INSERT INTO tycoon.appointment VALUES (%s,%s,%s,%s,'upcoming')",
                      (_text(r["id"]),r["start_tick"],r["end_tick"],r["required"]))
     if "time" in package.capabilities:
+        from .scene import opening_anchor
+        opening_anchor(package)
         read_state(conn,0)
     if "world" in package.capabilities:
         package.require("time")

@@ -9,7 +9,7 @@
     "ultimate_scale": "Multiversal",
     "protagonist": "Adrian Vale"
   },
-  "lifecycle": "assembled_pending_implementation",
+  "lifecycle": "implementation_in_progress",
   "gameplay_authorized": false,
   "deployment_authorized": false,
   "engine_copy": {
@@ -34,11 +34,12 @@
   },
   "assembly_authorized": true,
   "assembly_complete": true,
-  "implementation_authorized": false,
+  "implementation_authorized": true,
   "validation_authorized": false,
   "design_library_copy": {
     "repository": "Greedix-code/tycoon-design-library",
     "commit": "4374443360bd6a8370698f880064075f35e8ceed",
     "modules": 10
-  }
+  },
+  "isolated_development_testing_authorized": true
 }
