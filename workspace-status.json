@@ -41,5 +41,23 @@
     "commit": "4374443360bd6a8370698f880064075f35e8ceed",
     "modules": 10
   },
-  "isolated_development_testing_authorized": true
+  "isolated_development_testing_authorized": true,
+  "implementation_complete": false,
+  "implementation_progress": {
+    "targets_closed": 0,
+    "total_targets": 9,
+    "latest_verified_development_test": {
+      "commit": "f076b78584db82e1a02394f54de1d399b24b067e",
+      "run": 50164239261,
+      "passed": 143,
+      "total": 143
+    },
+    "latest_source_commit": "ea2769f798c9672e58281700ed3a06688c80b4c4",
+    "latest_source_test": {
+      "run": 50164849265,
+      "status": "in_progress",
+      "conclusion": null
+    },
+    "integrated_runtime_validation": false
+  }
 }
