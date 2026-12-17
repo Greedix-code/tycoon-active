@@ -99,6 +99,36 @@ class PersistenceTest(unittest.TestCase):
             initialize_campaign(self.owner,self.identity,self.package)
         self.store=CampaignStore(self.runtime,self.identity,self.package)
 
+    def test_module_initialization_tycoon_iii_opening(self):
+        # setUp deliberately leaves this disposable database empty.
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package)
+        store=CampaignStore(self.runtime,self.identity,package)
+        scene=store.scene_context(visibility="gm")
+        self.assertEqual(scene["tick"],0)
+        self.assertEqual(scene["location"],"loc.veylan.halcyon_hq")
+        player=store.scene_context(visibility="player")
+        self.assertIsNone(player["scene_objective"])
+        self.assertNotIn("actor_beliefs",player)
+        self.assertNotIn("pending_rewards",player)
+        from tycoon_engine.economy import holdings
+        from tycoon_engine.progression import read
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            wealth=holdings(c,package,"protagonist")
+            self.assertEqual(wealth["cash_minor"],{"MRC":"46500"})
+            self.assertEqual(wealth["known_asset_value_minor"],{"MRC":"105000"})
+            self.assertEqual(read(c,package,"protagonist",0)[0]["INT"],"180")
+            self.assertEqual(read(c,package,"npc.darren_voss",0)[0]["INT"],"100")
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.reward").fetchone()["n"],0)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_evolution").fetchone()["n"],0)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.operation").fetchone()["n"],0)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.world_check").fetchone()["n"],0)
+        with self.assertRaises(psycopg.Error):
+            initialize_campaign(self.owner,self.identity,package)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(holdings(c,package,"protagonist")["cash_minor"],{"MRC":"46500"})
+
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
             c.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(self.db)))
