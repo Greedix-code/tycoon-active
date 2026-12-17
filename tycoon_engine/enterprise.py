@@ -33,7 +33,7 @@ def _fingerprint(closes,settlements,postings,balances,cursors):
     }))
 
 
-def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_balances=None):
+def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_balances=None,scheduled_credits=()):
     """Plan every enterprise in one objective. Unsupported funding fails closed.
 
     Each close is a real balanced fictional settlement, not a forecast.
@@ -101,7 +101,18 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
         postings.extend([{"settlement_id":source,"account_id":payer,"delta":str(-amount)},
                          {"settlement_id":source,"account_id":recipient,"delta":str(amount)}])
 
+    # Credits from an independent domain are applied to the same projected
+    # account balances at their real boundaries. Same-tick closes precede credits.
+    from collections import deque
+    deposits=deque(sorted((t,k,v) for t,k,v in scheduled_credits if k in balances))
+    credit_totals=defaultdict(int)
+    def deposit_until(tick=None):
+        while deposits and (tick is None or deposits[0][0]<tick):
+            _,account,value=deposits.popleft()
+            balances[account]+=value
+            credit_totals[account]+=value
     for tick in sorted(set(ticks)):
+        deposit_until(tick)
         for e in enterprises:
             cursor=cursors[e["id"]]
             start=cursor["last_tick"]
@@ -130,6 +141,7 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
             total=totals[accounts[cash]["currency"]]
             for k,v in (("revenue",revenue),("costs",costs),("distributed",distributed)):
                 total[k]=str(int(total[k])+v)
+    deposit_until()
     change_result=None
     if change is not None:
         e=enterprises[0]
@@ -176,7 +188,7 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
                 cur.executemany("INSERT INTO tycoon.posting VALUES (%s,%s,%s)",
                     [(UUID(p["settlement_id"]),p["account_id"],int(p["delta"])) for p in postings])
                 cur.executemany("UPDATE tycoon.account SET balance=%s WHERE id=%s",
-                    [(int(v),k) for k,v in balances.items() if int(v)!=int(accounts[k]["balance"])])
+                    [(int(v),k) for k,v in balances.items() if int(v)!=int(accounts[k]["balance"])+credit_totals[k]])
             if closes:
                 cur.executemany("""INSERT INTO tycoon.enterprise_close
                     (enterprise_id,start_tick,end_tick,request_id,revenue,costs,distributed)

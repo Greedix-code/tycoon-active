@@ -59,6 +59,8 @@ def initialize(conn,package):
     if not conn.execute("SELECT 1 FROM tycoon.character WHERE id=%s",(c["actor_id"],)).fetchone():
         raise StateError("unknown initial host")
     host_accounts(conn,c)
+    from .host_daily import config as daily_config
+    daily_config(package)
     conn.execute("INSERT INTO tycoon.system_host(actor_id,status) VALUES (%s,'dormant')",(c["actor_id"],))
 
 
@@ -144,6 +146,9 @@ def plan(conn,binding,request,package):
         raise StateError("host already awakened")
     evidence(conn,binding,request.cause_request,request.context.revision)
     accounts=host_accounts(conn,c)
+    from .host_daily import PERIOD,INTERVAL
+    if binding["tick"]+INTERVAL>2**63-1:
+        raise StateError("host day outside supported time range")
     cash,credits=grant_rows(binding,c,request.context.request_id)
     balances={k:int(v["balance"]) for k,v in accounts.items()}
     balances[cash["payer"]]-=cash["amount"]
@@ -153,6 +158,8 @@ def plan(conn,binding,request,package):
              "cause_request":str(request.cause_request),"credit_ids":[str(r["id"]) for r in credits]}
     def apply():
         _settle(conn,cash,balances)
+        conn.execute("INSERT INTO tycoon.period VALUES (%s,%s,'fixed',%s)",
+                     (PERIOD,binding["tick"]+INTERVAL,INTERVAL))
         conn.execute("""UPDATE tycoon.system_host SET status='active',awakening_tick=%s,
             awakening_request=%s,cause_request=%s,level=%s,evolution=%s,sp=%s WHERE actor_id=%s""",
             (binding["tick"],request.context.request_id,request.cause_request,c["level"],c["evolution"],c["sp"],c["actor_id"]))
@@ -192,5 +199,9 @@ def verify(conn,binding,op,data,package):
         ORDER BY source_ordinal""",(c["actor_id"],)).fetchall()
     if actual!=credits or receipt["credit_ids"]!=[str(r["id"]) for r in credits]:
         raise StateError("awakening entitlement verification failed")
+    from .host_daily import PERIOD,INTERVAL
+    period=conn.execute("SELECT * FROM tycoon.period WHERE id=%s",(PERIOD,)).fetchone()
+    if not period or period["next_tick"]!=binding["tick"]+INTERVAL or period["cadence"]!="fixed" or period["interval_ticks"]!=INTERVAL:
+        raise StateError("awakening daily cursor verification failed")
     if conn.execute("SELECT 1 FROM tycoon.rng_draw WHERE request_id=%s",(op["request_id"],)).fetchone():
         raise StateError("awakening must not generate an undiscovered award")

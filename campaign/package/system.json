@@ -137,5 +137,11 @@
     ],
     "luck_baseline": 100,
     "weight_scale": 1000000000
+  },
+  "daily": {
+    "interval": 1440,
+    "reference_minor": 100,
+    "dividend_u": 10000,
+    "points": 10
   }
 }

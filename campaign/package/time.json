@@ -11,7 +11,8 @@
   "enterprise_period": "enterprise_close",
   "period_handlers": {
     "enterprise_close": "enterprise",
-    "world_check": "world"
+    "world_check": "world",
+    "system_day": "host_daily"
   },
   "activity_templates": {
     "practice_business_finance": {

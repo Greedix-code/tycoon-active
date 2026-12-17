@@ -137,7 +137,7 @@ def verify(conn,binding,op,package,source,owner):
     adjustment=conn.execute("SELECT * FROM tycoon.benefit_adjustment WHERE source_id=%s",
                             (source["id"],)).fetchone()
     children=conn.execute("""SELECT * FROM tycoon.settlement WHERE request_id=%s
-        AND kind IN ('system_credit','system_debit')""",(op["request_id"],)).fetchall()
+        AND kind IN ('system_credit','system_debit') AND purpose='spending_benefit'""",(op["request_id"],)).fetchall()
     if entitlement is None:
         if adjustment or children or "benefit" in receipt or (source["kind"]=="purchase" and frozen(conn,source["id"])):
             raise StateError("unexpected spending benefit")

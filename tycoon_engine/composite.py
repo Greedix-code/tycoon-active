@@ -69,7 +69,7 @@ def verify(conn,binding,op,data,package):
                 {**data,"kind":"advance_time"},package)
     deltas={r["account_id"]:int(r["delta"]) for r in conn.execute("""SELECT p.account_id,sum(p.delta) AS delta
         FROM tycoon.posting p JOIN tycoon.settlement s ON s.id=p.settlement_id
-        WHERE s.request_id=%s AND s.kind='enterprise' GROUP BY p.account_id""",
+        WHERE s.request_id=%s AND (s.kind='enterprise' OR s.purpose='host_daily_dividend') GROUP BY p.account_id""",
         (op["request_id"],)).fetchall()}
     verify_economy(conn,{**binding,"tick":opening},op,{**data,"kind":"payment"},
                    package,later_deltas=deltas)

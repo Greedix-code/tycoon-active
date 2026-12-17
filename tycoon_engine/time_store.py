@@ -67,8 +67,12 @@ def period_handlers(package, periods):
     handlers=dict(cfg.get("period_handlers",{}))
     enterprise=cfg.get("enterprise_period")
     world=package.configuration["world"]["period"] if "world" in package.capabilities else None
-    if enterprise and enterprise==world:
-        raise StateError("enterprise and world period identities must differ")
+    from .host_daily import PERIOD
+    from .host import config as host_config
+    host=PERIOD if host_config(package) is not None else None
+    identities=[x for x in (enterprise,world,host) if x is not None]
+    if len(set(identities))!=len(identities):
+        raise StateError("period identities must differ")
     for identity,handler in handlers.items():
         if not isinstance(identity,str) or not identity.strip():
             raise StateError("invalid period identity")
@@ -76,11 +80,13 @@ def period_handlers(package, periods):
             raise StateError("invalid enterprise period binding")
         if handler=="world" and identity!=world:
             raise StateError("invalid world period binding")
-        if handler not in ("enterprise","world","synthetic_receipt"):
+        if handler=="host_daily" and identity!=host:
+            raise StateError("invalid host daily period binding")
+        if handler not in ("enterprise","world","host_daily","synthetic_receipt"):
             raise StateError("unsupported period handler")
         if handler=="synthetic_receipt" and cfg.get("period_mode")!="synthetic_receipt":
             raise StateError("synthetic period not enabled")
-    for identity,expected in ((enterprise,"enterprise"),(world,"world")):
+    for identity,expected in ((enterprise,"enterprise"),(world,"world"),(host,"host_daily")):
         if identity is not None and handlers.get(identity)!=expected:
             raise StateError("missing configured period handler")
     if any(p.id not in handlers for p in periods):
@@ -130,13 +136,19 @@ def plan(conn, binding, request, package, *, opening_balances=None):
         details["progression"]=progression_summary
         if timeline.milestones.changed:
             details["milestone_progress"]=timeline.milestones.summary()
+    from .host_daily import plan as plan_daily
+    daily_ticks=[e["tick"] for e in events if e["kind"]=="period_due" and handlers.get(e["source"])=="host_daily"]
+    daily_summary,daily_apply,scheduled_credits=plan_daily(conn,binding,package,request.context.request_id,daily_ticks,after.tick)
+    if daily_summary is not None:
+        details["host_daily"]=daily_summary
     enterprise_apply=None
     close_ticks=[e["tick"] for e in events if e["kind"]=="period_due"
                  and handlers.get(e["source"])=="enterprise"]
     if close_ticks:
         from .economy import currencies
         from .enterprise import plan_closes
-        summary,enterprise_apply=plan_closes(conn,binding['campaign_id'],request.context.request_id,close_ticks,currencies(package),opening_balances=opening_balances)
+        summary,enterprise_apply=plan_closes(conn,binding['campaign_id'],request.context.request_id,close_ticks,currencies(package),opening_balances=opening_balances,
+            scheduled_credits=scheduled_credits)
         details["enterprise"]=summary
     world_apply=None
     if world is not None:
@@ -146,6 +158,8 @@ def plan(conn, binding, request, package, *, opening_balances=None):
     def apply():
         if progression_apply is not None:
             progression_apply()
+        if daily_apply is not None:
+            daily_apply()
         if enterprise_apply is not None:
             enterprise_apply()
         if world_apply is not None:
@@ -197,6 +211,9 @@ def verify_time(conn,binding,op,data,package):
                       (op["request_id"],)).fetchone():
         raise StateError("unexpected activity progression")
     handlers=period_handlers(package,state.periods)
+    from .host_daily import verify as verify_daily
+    daily_ticks=[e["tick"] for e in rows if e["kind"]=="period_due" and handlers.get(e["source"])=="host_daily"]
+    verify_daily(conn,binding,op,package,daily_ticks)
     close_ticks=[e["tick"] for e in rows if e["kind"]=="period_due"
                  and handlers.get(e["source"])=="enterprise"]
     if close_ticks:
