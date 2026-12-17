@@ -173,6 +173,23 @@ class Gameplay:
         return self._execute(ref,lambda c:Payment(c,"transfer",payer,recipient,currency,
             amount_minor(self.package,currency,amount),purpose,authority_ref),self.store.settle_payment)
 
+    def exchange(self,ref,customer_from,dealer_from,dealer_to,customer_to,
+                 from_currency,to_currency,amount,rate,fee,minimum_received,quote_ref,expires_tick,authority_ref):
+        from .exchange import Exchange
+        def nonnegative_major(currency,value):
+            # Reuse the ordinary exact decimal parser; allow explicit zero for quote terms.
+            if isinstance(value,str) and value and all(c in "0." for c in value):
+                parts=value.split(".")
+                if len(parts)<=2 and all(parts) and len(value)<=100:
+                    precision=currencies(self.package).get(currency)
+                    if precision is not None and (len(parts)==1 or len(parts[1])<=precision):
+                        return 0
+            return amount_minor(self.package,currency,value)
+        return self._execute(ref,lambda c:Exchange(c,customer_from,dealer_from,dealer_to,customer_to,
+            from_currency,to_currency,amount_minor(self.package,from_currency,amount),rate,
+            nonnegative_major(to_currency,fee),nonnegative_major(to_currency,minimum_received),
+            quote_ref,expires_tick,authority_ref),self.store.exchange)
+
     def refund(self,ref,original_id,currency,amount,authority_ref):
         # Resolve currency from the original settlement, not caller-supplied
         # currency alone. Reject discrepancies before applying any settlement.

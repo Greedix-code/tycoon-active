@@ -311,6 +311,64 @@ class PersistenceTest(unittest.TestCase):
                 VALUES ('watch','merchant','Synthetic watch','personal','CR',2500,0,'fixture'),
                        ('jade','merchant','Synthetic jade','collectible',NULL,NULL,NULL,NULL)""")
 
+    def seed_exchange(self):
+        self.seed_economy()
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind)
+                VALUES ('issue_alt','world','world','ALT','issuance'),
+                ('player_alt','hero','hero','ALT','ordinary'),
+                ('dealer_alt','merchant','merchant','ALT','ordinary')""")
+            open_account(c,uuid4(),"issue_alt","dealer_alt","ALT",10000)
+
+    def test_exchange_atomic_and_replay(self):
+        from tycoon_engine.exchange import Exchange
+        self.seed_exchange()
+        request=Exchange(Context(self.identity,1,0,uuid4()),"player","seller","dealer_alt",
+                         "player_alt","CR","ALT",1001,"5/2",3,2499,"fixture.quote.1",0,"synthetic-authority")
+        result=self.store.exchange(request)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(result["receipt"]["exchange"]["received_minor"],"2499")
+        self.assertEqual(result["receipt"]["exchange"]["fee_minor"],"3")
+        self.assertEqual(self.store.exchange(request),result)
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"8999","ALT":"2499"})
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.settlement WHERE request_id=%s",
+                                      (request.context.request_id,)).fetchone()["n"],2)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.spending_benefit").fetchone()["n"],0)
+            self.assertTrue(all(r["total"]==0 for r in c.execute(
+                "SELECT currency,sum(balance) AS total FROM tycoon.account GROUP BY currency").fetchall()))
+        from dataclasses import replace
+        with self.assertRaisesRegex(StateError,"already consumed"):
+            self.store.exchange(replace(request,context=Context(self.identity,1,1,uuid4())))
+
+    def test_exchange_rejects_unfunded_or_expired_quote(self):
+        from tycoon_engine.exchange import Exchange
+        from dataclasses import replace
+        self.seed_exchange()
+        request=Exchange(Context(self.identity,1,0,uuid4()),"player","seller","dealer_alt",
+                         "player_alt","CR","ALT",10000,"2",0,0,"fixture.quote.2",0,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"reserves"):
+            self.store.exchange(request)
+        self.assertEqual(self.store.load()["revision"],0)
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000","ALT":"0"})
+        self.store.advance_time(AdvanceTime(Context(self.identity,1,0,uuid4()),1,"synthetic-authority"))
+        with self.assertRaisesRegex(StateError,"expired"):
+            self.store.exchange(replace(request,context=Context(self.identity,1,1,uuid4()),amount_minor=100))
+
+    def test_exchange_rejects_slippage_and_wrong_owner(self):
+        from tycoon_engine.exchange import Exchange
+        from dataclasses import replace
+        self.seed_exchange()
+        request=Exchange(Context(self.identity,1,0,uuid4()),"player","seller","dealer_alt",
+                         "player_alt","CR","ALT",100,"2",1,200,"fixture.quote.3",0,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"minimum"):
+            self.store.exchange(request)
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.account SET owner_id='unrelated' WHERE id='player_alt'")
+        with self.assertRaisesRegex(StateError,"ownership"):
+            self.store.exchange(replace(request,minimum_minor=0))
+        self.assertEqual(self.store.load()["revision"],0)
+
     def payment(self,revision,amount=2000,kind="purchase",recipient="seller",asset=None):
         return Payment(Context(self.identity,1,revision,uuid4()),kind,"player",recipient,
                        "CR",amount,"personal","synthetic-authority",asset)

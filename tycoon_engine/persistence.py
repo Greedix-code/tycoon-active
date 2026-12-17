@@ -232,6 +232,13 @@ class CampaignStore:
         self._commit_payment(request)
         return self.verify(request.context.request_id)
 
+    def exchange(self,request):
+        from .exchange import Exchange,plan
+        if not isinstance(request,Exchange):
+            raise StateError("unsupported exchange")
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
     def purchase_and_advance(self,request):
         from .composite import PurchaseAndAdvance,plan
         if not isinstance(request,PurchaseAndAdvance):
@@ -442,6 +449,9 @@ class CampaignStore:
             elif data["kind"] in ("payment","refund"):
                 from .economy import verify_economy
                 verify_economy(conn,s,op,data,self._package)
+            elif data["kind"]=="exchange":
+                from .exchange import verify
+                verify(conn,s,op,data,self._package)
             elif data["kind"]=="form_enterprise":
                 from .formation import verify
                 verify(conn,s,op,data,self._package)

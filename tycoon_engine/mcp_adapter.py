@@ -89,7 +89,22 @@ class Refund(Objective):
     currency: Label
     amount: Numeric
 
-CommerceAction=Annotated[Purchase | PurchaseAndAdvance | Transfer | Refund,Field(discriminator="kind")]
+class CurrencyExchange(Objective):
+    kind: Literal["exchange"]
+    customer_from: Label
+    dealer_from: Label
+    dealer_to: Label
+    customer_to: Label
+    from_currency: Label
+    to_currency: Label
+    amount: Numeric
+    rate: Numeric
+    fee: Numeric
+    minimum_received: Numeric
+    quote_ref: Label
+    expires_tick: Tick
+
+CommerceAction=Annotated[Purchase | PurchaseAndAdvance | Transfer | Refund | CurrencyExchange,Field(discriminator="kind")]
 
 class Formation(Objective):
     kind: Literal["form"]
@@ -224,8 +239,8 @@ def build_test_server(game: Gameplay):
 
     @server.tool(annotations=write)
     def commerce(ref: Reference,action: CommerceAction) -> dict:
-        """Settle a fictional purchase, transfer or refund, optionally with explicitly bounded purchase time. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Purchase:game.purchase,PurchaseAndAdvance:game.purchase_and_advance,Transfer:game.transfer,Refund:game.refund})
+        """Settle a fictional purchase, transfer, refund or accepted currency exchange quote, optionally with explicitly bounded purchase time. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Purchase:game.purchase,PurchaseAndAdvance:game.purchase_and_advance,Transfer:game.transfer,Refund:game.refund,CurrencyExchange:game.exchange})
 
     @server.tool(annotations=write)
     def enterprise(ref: Reference,action: EnterpriseAction) -> dict:
