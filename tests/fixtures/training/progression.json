@@ -1,0 +1,90 @@
+{
+  "attribute": "focus",
+  "initial": "10",
+  "definitions": {
+    "focus": {
+      "kind": "attribute",
+      "initial": "10",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "trained",
+          "at": "12"
+        },
+        {
+          "id": "expert",
+          "at": "20"
+        }
+      ]
+    },
+    "craft": {
+      "kind": "skill",
+      "initial": "0",
+      "min": "0"
+    },
+    "energy": {
+      "kind": "resource",
+      "initial": "5",
+      "min": "0",
+      "max": "5"
+    },
+    "fatigue": {
+      "kind": "condition",
+      "initial": "0",
+      "min": "0"
+    },
+    "manual": {
+      "kind": "knowledge"
+    },
+    "insight": {
+      "kind": "ability"
+    }
+  },
+  "effects": {
+    "practice": [
+      {
+        "action": "delta",
+        "definition": "focus",
+        "amount": "5/2"
+      },
+      {
+        "action": "delta",
+        "definition": "energy",
+        "amount": "-2"
+      },
+      {
+        "action": "delta",
+        "definition": "fatigue",
+        "amount": "1/2"
+      }
+    ],
+    "boost": [
+      {
+        "action": "modifier",
+        "definition": "focus",
+        "amount": "3/2",
+        "slot": "concentration",
+        "duration": 5
+      }
+    ],
+    "study": [
+      {
+        "action": "grant",
+        "definition": "manual"
+      }
+    ],
+    "unlock": [
+      {
+        "action": "grant",
+        "definition": "insight"
+      }
+    ],
+    "recover": [
+      {
+        "action": "delta",
+        "definition": "fatigue",
+        "amount": "-1/2"
+      }
+    ]
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "progression_rewards": {
+    "practice_reward": {
+      "effect": "reward_practice",
+      "outcomes": {
+        "gain": {
+          "kind": "effect",
+          "effect": "reward_gain",
+          "weight": 3
+        },
+        "mystery": {
+          "kind": "creative",
+          "weight": 1,
+          "allowed_effects": [
+            "reward_gain"
+          ]
+        }
+      }
+    },
+    "fixed_reward": {
+      "effect": "fixed_practice",
+      "outcomes": {
+        "gain": {
+          "kind": "effect",
+          "effect": "reward_gain",
+          "weight": 1
+        }
+      }
+    },
+    "creative_reward": {
+      "effect": "creative_practice",
+      "outcomes": {
+        "mystery": {
+          "kind": "creative",
+          "weight": 1,
+          "allowed_effects": [
+            "reward_gain"
+          ]
+        }
+      }
+    },
+    "automatic_reward": {
+      "effect": "automatic_practice",
+      "outcomes": {
+        "gain": {
+          "kind": "effect",
+          "weight": 1,
+          "effect": "reward_gain",
+          "delivery": "automatic"
+        }
+      }
+    }
+  },
+  "spending_benefits": {
+    "fixture_rebate": {
+      "owner": "hero",
+      "currency": "CR",
+      "purpose": "eligible_fixture",
+      "issuer": "issue",
+      "rate": "1/3"
+    }
+  },
+  "milestones": {
+    "training_mission": {
+      "kind": "mission",
+      "trigger": "mission_practice",
+      "count": 2,
+      "reward": "mission_gain"
+    },
+    "training_achievement": {
+      "kind": "achievement",
+      "trigger": "mission_practice",
+      "count": 3,
+      "reward": "achievement_gain"
+    },
+    "evolution_achievement": {
+      "kind": "achievement",
+      "trigger": "evolution_practice",
+      "count": 1,
+      "reward": "evolution_award"
+    },
+    "evolution_later": {
+      "kind": "achievement",
+      "trigger": "later_practice",
+      "count": 1,
+      "reward": "evolution_award"
+    }
+  },
+  "evolution": {
+    "points": {
+      "evolution_achievement": 5,
+      "evolution_later": 2
+    },
+    "stages": [
+      {
+        "id": "stage_one",
+        "threshold": 2,
+        "effect": "stage_one_gain"
+      },
+      {
+        "id": "stage_two",
+        "threshold": 4,
+        "effect": "stage_two_gain"
+      },
+      {
+        "id": "stage_three",
+        "threshold": 7,
+        "effect": "stage_three_gain"
+      }
+    ]
+  }
+}

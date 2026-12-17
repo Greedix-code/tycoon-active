@@ -1,0 +1,255 @@
+"""MCP gameplay contract for an already trusted, bound GM service.
+
+This factory does not authenticate users or start a listener. It is for
+isolated development and protocol tests until deployment authorization is
+implemented. No administration, arbitrary SQL or real-world transactions.
+"""
+from typing import Annotated,Literal
+from mcp.server import MCPServer
+from mcp.types import ToolAnnotations
+from pydantic import BaseModel,ConfigDict,Field
+from .gameplay import Gameplay
+
+Label=Annotated[str,Field(min_length=1,max_length=200)]
+Narrative=Annotated[str,Field(min_length=1,max_length=4000)]
+Numeric=Annotated[str,Field(min_length=1,max_length=100)]
+Tick=Annotated[int,Field(ge=0,le=2**63-1)]
+Positive=Annotated[int,Field(gt=0,le=2**63-1)]
+Actors=Annotated[list[Label],Field(max_length=20)]
+Limit=Annotated[int,Field(ge=1,le=30)]
+
+class StrictModel(BaseModel):
+    model_config=ConfigDict(strict=True,extra="forbid")
+
+class Reference(StrictModel):
+    campaign_id: Label
+    module_digest: Annotated[str,Field(pattern=r"^[0-9a-f]{64}$")]
+    generation: Positive
+    revision: Tick
+    request_id: Label
+
+class Objective(StrictModel):
+    authority_ref: Label
+
+class Advance(Objective):
+    kind: Literal["advance"]
+    target: Tick
+
+class Continue(Objective):
+    kind: Literal["continue"]
+    pending_id: Label
+    decision: Literal['start','continue']
+
+class ScheduleActivity(Objective):
+    kind: Literal["schedule_activity"]
+    template_id: Label
+    actor_id: Label
+    start: Tick
+    duration: Positive
+
+class ScheduleAppointment(Objective):
+    kind: Literal["schedule_appointment"]
+    label: Label
+    start: Tick
+    duration: Positive
+    required: bool
+
+TimeAction=Annotated[Advance | Continue | ScheduleActivity | ScheduleAppointment,Field(discriminator="kind")]
+
+class Purchase(Objective):
+    kind: Literal["purchase"]
+    payer: Label
+    recipient: Label
+    currency: Label
+    amount: Numeric
+    purpose: Label
+    asset_id: Label | None = None
+
+class PurchaseAndAdvance(Objective):
+    kind: Literal["purchase_and_advance"]
+    payer: Label
+    recipient: Label
+    currency: Label
+    amount: Numeric
+    purpose: Label
+    target: Tick
+    asset_id: Label | None = None
+
+class Transfer(Objective):
+    kind: Literal["transfer"]
+    payer: Label
+    recipient: Label
+    currency: Label
+    amount: Numeric
+    purpose: Label
+
+class Refund(Objective):
+    kind: Literal["refund"]
+    original_id: Label
+    currency: Label
+    amount: Numeric
+
+CommerceAction=Annotated[Purchase | PurchaseAndAdvance | Transfer | Refund,Field(discriminator="kind")]
+
+class Formation(Objective):
+    kind: Literal["form"]
+    enterprise_id: Label
+    founder_account: Label
+    market_account: Label
+    manager_id: Label
+    capital: Numeric
+    revenue_minor_per_tick: Numeric
+    cost_minor_per_tick: Numeric
+    distribution: Numeric
+
+class Acquisition(Objective):
+    kind: Literal["acquire_equity"]
+    enterprise_id: Label
+    buyer: Label
+    seller: Label
+    share: Numeric
+    amount: Numeric
+
+class Strategy(Objective):
+    kind: Literal["change_strategy"]
+    enterprise_id: Label
+    revenue_minor_per_tick: Numeric
+    cost_minor_per_tick: Numeric
+    distribution: Numeric
+
+EnterpriseAction=Annotated[Formation | Acquisition | Strategy,Field(discriminator="kind")]
+
+class Progression(Objective):
+    kind: Literal["progression"]
+    actor_id: Label
+    effect_id: Label
+
+class Breakthrough(Objective):
+    kind: Literal["breakthrough"]
+    actor_id: Label
+    rule_id: Label
+    decision: Literal['offer','accept','decline']
+
+CharacterAction=Annotated[Progression | Breakthrough,Field(discriminator="kind")]
+
+class Mission(Objective):
+    kind: Literal["mission"]
+    actor_id: Label
+    rule_id: Label
+    decision: Literal['offer','accept','decline']
+
+class Activate(Objective):
+    kind: Literal["activate_reward"]
+    reward_id: Label
+
+class Specify(Objective):
+    kind: Literal["specify_reward"]
+    reward_id: Label
+    title: Label
+    description: Narrative
+    effect_id: Label
+
+SystemAction=Annotated[Mission | Activate | Specify,Field(discriminator="kind")]
+
+class Develop(Objective):
+    kind: Literal["develop"]
+    tension_id: Label
+    fact: Narrative
+    visibility: Literal['gm','player']
+    fact_key: Label | None = None
+    belief: Narrative | None = None
+    grievance: Tick | None = None
+
+class Manifest(Objective):
+    kind: Literal["manifest"]
+    directive_id: Label
+    fact: Narrative
+
+WorldAction=Annotated[Develop | Manifest,Field(discriminator="kind")]
+
+class Fact(Objective):
+    kind: Literal["record_fact"]
+    fact: Narrative
+    visibility: Literal['gm','player']
+
+class Scene(Objective):
+    kind: Literal["set_scene"]
+    location: Label
+    participants: Actors
+    objective: Narrative
+
+class Thread(Objective):
+    kind: Literal["record_thread"]
+    thread_id: Label
+    location: Label
+    entities: Actors
+    summary: Narrative
+    visibility: Literal['gm','player']
+    status: Literal['open','closed']
+
+NarrativeAction=Annotated[Fact | Scene | Thread,Field(discriminator="kind")]
+
+def build_test_server(game: Gameplay):
+    """Create an in-process-only development adapter; no production entrypoint."""
+    if not isinstance(game,Gameplay):
+        raise TypeError("bound gameplay service required")
+    server=MCPServer("Tycoon Engine — isolated development")
+    read=ToolAnnotations(readOnlyHint=True,openWorldHint=False)
+    write=ToolAnnotations(readOnlyHint=False,destructiveHint=True,idempotentHint=True,openWorldHint=False)
+
+    @server.tool(annotations=read)
+    def load() -> dict:
+        """Load the current verified GM scene and next operation reference."""
+        return game.load()
+
+    @server.tool(annotations=read)
+    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards"],
+                subject: Label,limit: Limit=10,offset: Tick=0) -> dict:
+        """Retrieve targeted GM campaign detail without changing state."""
+        return game.inspect(topic,subject,limit,offset)
+
+    @server.tool(annotations=read)
+    def operation_status(request_id: Label) -> dict:
+        """Check the original request identity without retrying or mutating it."""
+        return game.status(request_id)
+
+    def dispatch(ref,action,handlers):
+        # Only exact, declared objective types map to methods.
+        return handlers[type(action)](ref.model_dump(),**action.model_dump(exclude={"kind"}))
+
+    @server.tool(annotations=write)
+    def time(ref: Reference,action: TimeAction) -> dict:
+        """Schedule or advance fictional activities and appointments, or continue a recorded time decision. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Advance:game.advance,Continue:game.continue_time,ScheduleActivity:game.schedule_activity,ScheduleAppointment:game.schedule_appointment})
+
+    @server.tool(annotations=write)
+    def commerce(ref: Reference,action: CommerceAction) -> dict:
+        """Settle a fictional purchase, transfer or refund, optionally with explicitly bounded purchase time. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Purchase:game.purchase,PurchaseAndAdvance:game.purchase_and_advance,Transfer:game.transfer,Refund:game.refund})
+
+    @server.tool(annotations=write)
+    def enterprise(ref: Reference,action: EnterpriseAction) -> dict:
+        """Form or acquire fictional enterprises and change authorized aggregate strategy. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Formation:game.form_enterprise,Acquisition:game.acquire_equity,Strategy:game.change_strategy})
+
+    @server.tool(annotations=write)
+    def character(ref: Reference,action: CharacterAction) -> dict:
+        """Resolve a configured character effect or an explicit breakthrough decision. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Progression:game.progression,Breakthrough:game.breakthrough})
+
+    @server.tool(annotations=write)
+    def system(ref: Reference,action: SystemAction) -> dict:
+        """Resolve mission decisions, reward specifications and reward activation. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward})
+
+    @server.tool(annotations=write)
+    def world(ref: Reference,action: WorldAction) -> dict:
+        """Establish a world development or manifest a persisted directive. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Develop:game.develop_world,Manifest:game.manifest})
+
+    @server.tool(annotations=write)
+    def narrative(ref: Reference,action: NarrativeAction) -> dict:
+        """Record consequential facts, scene anchors and narrative threads. All actions affect only the bound fictional campaign."""
+        return dispatch(ref,action,{Fact:game.record_fact,Scene:game.set_scene,Thread:game.record_thread})
+
+    return server

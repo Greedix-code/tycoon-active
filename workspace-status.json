@@ -1,11 +1,24 @@
 {
   "format_version": 1,
   "workspace": "tycoon-active",
-  "campaign": null,
-  "lifecycle": "empty",
+  "campaign": {
+    "id": "tycoon-iii",
+    "name": "Tycoon III",
+    "primary_theme": "Tycoon",
+    "secondary_theme": "Cultivation",
+    "ultimate_scale": "Multiversal",
+    "protagonist": "Adrian Vale"
+  },
+  "lifecycle": "assembled_pending_implementation",
   "gameplay_authorized": false,
   "deployment_authorized": false,
-  "engine_copy": null,
+  "engine_copy": {
+    "repository": "Greedix-code/tycoon-engine",
+    "version": "0.1.0-dev",
+    "tested_source_commit": "6ed5798d8a6cf97e757b7a3acae801bf2d7e094e",
+    "guidance_commit": "d56a94adca6a16b6ed06400776d071f0afa75b68",
+    "source_files_verified": 57
+  },
   "live_binding": null,
   "archive": {
     "repository": "Greedix-code/tycoon-archive",
@@ -13,10 +26,19 @@
     "retired_campaign": "tycoon-II",
     "source_commit": "f1187dfaeaa582fb2930df1db671e63c046df6c9"
   },
-  "infrastructure_disposition": "Existing Supabase and Drive resources retained; obsolete campaign database schemas removed and verified; no new installation.",
+  "infrastructure_disposition": "Existing infrastructure remains unbound and untouched. No installation, reset, migration, deployment or gameplay authorized.",
   "infrastructure": {
     "supabase_project": "exfhctmfpdmgegauczga",
     "drive_folder": "1eb-1SM4mqQyyXT1NCtvAwt6wp2JXgJKm",
     "status": "unbound"
+  },
+  "assembly_authorized": true,
+  "assembly_complete": true,
+  "implementation_authorized": false,
+  "validation_authorized": false,
+  "design_library_copy": {
+    "repository": "Greedix-code/tycoon-design-library",
+    "commit": "4374443360bd6a8370698f880064075f35e8ceed",
+    "modules": 10
   }
 }

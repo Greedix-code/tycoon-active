@@ -1,0 +1,90 @@
+{
+  "period": "world_check",
+  "actors": {
+    "hero": {
+      "name": "Synthetic protagonist",
+      "motive": "Business"
+    },
+    "rival": {
+      "name": "Rival",
+      "motive": "Protect exclusive contract"
+    },
+    "broker": {
+      "name": "Broker",
+      "motive": "Find new partners"
+    }
+  },
+  "agendas": {
+    "broker_search": {
+      "goal": 6,
+      "increment": 2,
+      "opportunity": "Broker identifies an independent partnership opportunity"
+    }
+  },
+  "conflicts": {
+    "competition": {
+      "max_stage": 2,
+      "outcomes": {
+        "escalate": {
+          "weight": 1,
+          "stages": [
+            0,
+            1
+          ],
+          "next_stage": 1,
+          "min_grievance": 3,
+          "requires": {
+            "contract": "believes threatened"
+          },
+          "directive": "Contest the contract",
+          "visibility": "gm"
+        },
+        "withdraw": {
+          "weight": 1,
+          "stages": [
+            1
+          ],
+          "next_stage": 0,
+          "requires": {
+            "contract": "believes settled"
+          },
+          "directive": "Withdraw the challenge",
+          "visibility": "player"
+        },
+        "quiet": {
+          "weight": 1,
+          "stages": [
+            2
+          ],
+          "next_stage": 2
+        }
+      }
+    },
+    "immediate": {
+      "max_stage": 1,
+      "outcomes": {
+        "intervene": {
+          "weight": 1,
+          "stages": [
+            0
+          ],
+          "next_stage": 1,
+          "min_grievance": 3,
+          "requires": {
+            "contract": "believes threatened"
+          },
+          "directive": "Demand an immediate response",
+          "visibility": "player",
+          "blocking": true
+        },
+        "quiet": {
+          "weight": 1,
+          "stages": [
+            1
+          ],
+          "next_stage": 1
+        }
+      }
+    }
+  }
+}

@@ -1,19 +1,34 @@
-# Active workspace — operating policy
+# Tycoon III — campaign index
 
-## Starting a new campaign
+## Current lifecycle
 
-1. Confirm the owner has authorized the new campaign. Resolve Greedix-code/tycoon-engine main to an exact approved baseline. Read its README, adoption guidance and guardrails/gameplay-ui.md.
-2. Copy the engine source, schema, requirements, relevant tests and permanent gameplay UI/protocols into this repository. Record the source commit and engine version locally. The game owns its editable copy: fix or adapt local code as needed. Never modify the source engine repository or another campaign from here.
-3. Design the new world, protagonist and System; selectively consult the reference archive only when useful. Archived material is never live canon. Do not load historical gameplay, finance or NPC state.
-4. Reuse existing infrastructure and connections where compatible. Establish the new campaign's own state and verified binding under its authorization. Old installation identifiers, credentials embedded in historical instructions, pending operations and prior database contents are not valid inputs. Do not reset, migrate or overwrite storage without explicit authorization.
-5. Validate concrete game requirements using isolated tests and start gameplay only with owner authorization. No unnecessary revalidation of the accepted engine baseline or new services without demonstrated need.
+Assembled under explicit owner authority. Integrated implementation, runtime validation, deployment and gameplay each require separate authorization. No active live binding. [Workspace status](workspace-status.json).
 
-## Ending a campaign
+## Authoritative references
 
-The owner designates it permanently ended. Curate world, protagonist, System, mechanics and useful engineering designs into the reference archive; do not transfer gameplay journals, financial ledgers, live NPC data or recovery machinery. Verify the curated references before clearing the active working tree. Do not resume archived campaigns. Reuse the repository and compatible connections for the next game.
+- [Assembly record](campaign/assembly.md): approved scope, source pins, ownership boundaries and design review disposition.
+- [Implementation and acceptance register](campaign/implementation-register.md): ordered work packages, gates and evidence requirements; not completed implementation.
+- [Provenance](campaign/provenance.json): exact adopted sources and module paths.
+- [GM-only assembly bindings](campaign/gm-only/assembly-bindings.md): private canonical decisions and integration details. GM-only; do not disclose in routine review.
+- [Permanent gameplay UI](guardrails/gameplay-ui.md): owner-approved interface and conversation protocols.
+- [Engine adoption policy](guardrails/deployment-preparation.md) and [baseline reference](ENGINE-README.md): independent local code, no live upstream.
+- [Adopted Library index](LIBRARY-INDEX.md), [design UI](design-ui.md) and [category procedures](procedures/category-design.md): reference copies, not runtime services.
 
-## Current state
+## Selected modules
 
-No active campaign, engine copy, live binding or launch authorization. Historical Git commits are retained solely as historical records, never instructions to resume Tycoon II. No scheduled gameplay or deployment automation is installed in this empty working tree.
+- [System 001 v1.0](modules/system/system-001/README.md) — separate GM-only specification in module directory.
+- [Veiled Horizons v1.0](modules/world/world-001/README.md) — separate GM-only specification in module directory.
+- [Adrian Vale v1.0](modules/protagonist/protagonist-001/README.md) — separate GM-only specification in module directory.
+- [Ascendant Pathways v1.0](modules/progression/progression-001/README.md) — separate GM-only specification in module directory.
+- [Meridian Commerce v1.0](modules/economy/economy-001/README.md) — separate GM-only specification in module directory.
+- [Living Chronicle v1.0](modules/narrative/narrative-001/README.md) — separate GM-only specification in module directory.
+- [Independent Lives v1.0](modules/characters/characters-001/README.md) — separate GM-only specification in module directory.
+- [Purposeful Time v1.0](modules/activities/activities-001/README.md) — separate GM-only specification in module directory.
+- [Organic Pressure v1.0](modules/conflict/conflict-001/README.md) — separate GM-only specification in module directory.
+- [Infinite Repertoire v1.0](modules/content/content-001/README.md) — separate GM-only specification in module directory.
 
-See [workspace-status.json](workspace-status.json) for current lifecycle. The engine and archive are separate repositories; this workspace is not authorized to change the engine baseline.
+## Operating policy
+
+The approved local modules and assembly bindings are authoritative for Tycoon III, subject to prior owner decisions. Shared engine code in this repository is the local editable baseline once implementation is authorized. No changes to original engine, Library, archived campaigns, or infrastructure without appropriate distinct authority. Synthetic test fixtures are not canon. Use fresh campaign identifiers, verified principal binding and disposable validation databases; never load historical campaign state or credentials. Existing infrastructure is unbound; reuse only following explicit deployment authorization and suitability checks.
+
+No live initialization or campaign runtime manifest exists yet. Do not start gameplay from this document. Maintain concise handoffs, actual evidence, separate approval gates and discovery preservation.

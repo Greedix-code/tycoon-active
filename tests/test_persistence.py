@@ -1,0 +1,1858 @@
+"""Integration tests against disposable CI databases, never production."""
+import os
+from pathlib import Path
+import unittest
+from uuid import uuid4
+from concurrent.futures import ThreadPoolExecutor
+from time import perf_counter
+import json
+
+import psycopg
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
+from tycoon_engine.modules import load_package
+from tycoon_engine.time_store import AdvanceTime, ResumeTime
+from tycoon_engine.economy import Payment, Refund, open_account
+from tycoon_engine.enterprise_changes import EquityPurchase, RateChange
+from tycoon_engine.progression import ApplyEffect, initialize_character
+from tycoon_engine.breakthrough import ReserveBreakthrough, ResolveBreakthrough
+from tycoon_engine.rewards import ActivateReward, SpecifyReward
+from tycoon_engine.milestones import MissionDecision
+from psycopg.rows import dict_row
+from tycoon_engine.persistence import CampaignStore, Context, RecordFact, StateError, initialize_campaign
+
+ROOT=Path(__file__).resolve().parents[1]
+ADMIN=os.environ.get("TYCOON_TEST_ADMIN_DSN")
+
+@unittest.skipUnless(ADMIN,"disposable PostgreSQL required")
+class PersistenceTest(unittest.TestCase):
+    def setUp(self):
+        self.db=self.role="tycoon_ci_"+uuid4().hex
+        secret=uuid4().hex
+        self.addCleanup(self.cleanup_db)
+        with psycopg.connect(ADMIN,autocommit=True) as c:
+            c.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(sql.Identifier(self.role),sql.Literal(secret)))
+            c.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(self.db)))
+            c.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(self.db)))
+            c.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(self.db),sql.Identifier(self.role)))
+        self.owner=make_conninfo(ADMIN,dbname=self.db)
+        self.runtime=make_conninfo(self.owner,user=self.role,password=secret)
+        with psycopg.connect(self.owner) as c:
+            c.execute((ROOT/"sql/001_foundation.sql").read_text())
+            c.execute((ROOT/"sql/002_time.sql").read_text())
+            c.execute((ROOT/"sql/003_economy.sql").read_text())
+            c.execute((ROOT/"sql/004_enterprises.sql").read_text())
+            c.execute((ROOT/"sql/005_progression.sql").read_text())
+            c.execute((ROOT/"sql/006_system.sql").read_text())
+            c.execute((ROOT/"sql/007_world.sql").read_text())
+            c.execute((ROOT/"sql/008_context.sql").read_text())
+            c.execute((ROOT/"sql/009_authority.sql").read_text())
+            if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
+                c.execute((ROOT/"sql/010_generation.sql").read_text())
+            for grant in ["GRANT USAGE ON SCHEMA tycoon TO {}",
+                "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
+                "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
+                "GRANT UPDATE(revision,verification_required,tick) ON tycoon.campaign TO {}",
+                "GRANT INSERT ON tycoon.activity,tycoon.appointment,tycoon.activity_progression,tycoon.continuous_progression TO {}",
+                "GRANT UPDATE(progress_n,progress_d,halted) ON tycoon.activity TO {}",
+                "GRANT UPDATE(status) ON tycoon.appointment TO {}",
+                "GRANT UPDATE(next_tick) ON tycoon.period TO {}",
+                "GRANT INSERT,UPDATE,DELETE ON tycoon.time_pending TO {}",
+                "GRANT INSERT ON tycoon.time_occurrence TO {}",
+                "GRANT INSERT ON tycoon.settlement,tycoon.posting TO {}",
+                "GRANT INSERT ON tycoon.account,tycoon.enterprise,tycoon.period TO {}",
+                "GRANT UPDATE(balance) ON tycoon.account TO {}",
+                "GRANT INSERT ON tycoon.enterprise_close TO {}",
+                "GRANT UPDATE(last_tick,revenue_remainder,cost_remainder,revenue_n,revenue_d,cost_n,cost_d,distribution_n,distribution_d) ON tycoon.enterprise TO {}",
+                "GRANT INSERT,DELETE ON tycoon.equity TO {}",
+                "GRANT UPDATE(owner_id) ON tycoon.asset TO {}",
+                "GRANT INSERT ON tycoon.progression_application,tycoon.character_grant,tycoon.breakthrough TO {}",
+                "GRANT UPDATE(status,resolved_request) ON tycoon.breakthrough TO {}",
+                "GRANT INSERT,UPDATE ON tycoon.character_modifier TO {}",
+                "GRANT UPDATE(value) ON tycoon.character_value TO {}",
+                "GRANT INSERT ON tycoon.spending_benefit,tycoon.benefit_adjustment,tycoon.rng_stream,tycoon.rng_draw,tycoon.reward TO {}",
+                "GRANT UPDATE(next_counter) ON tycoon.rng_stream TO {}",
+                "GRANT UPDATE(status,delivered_request,specified_request,effect_id,specification) ON tycoon.reward TO {}",
+                "GRANT INSERT ON tycoon.milestone,tycoon.milestone_evidence,tycoon.system_evolution TO {}",
+                "GRANT UPDATE(status,progress,updated_request,reward_source) ON tycoon.milestone TO {}",
+                "GRANT INSERT ON tycoon.world_check TO {}",
+                "GRANT UPDATE(manifestation,resolved_request) ON tycoon.world_check TO {}",
+                "GRANT UPDATE(progress) ON tycoon.world_agenda TO {}",
+                "GRANT UPDATE(stage,last_check,grievance) ON tycoon.world_tension TO {}",
+                "GRANT INSERT,UPDATE ON tycoon.actor_belief TO {}",
+                "GRANT INSERT,UPDATE ON tycoon.scene_anchor,tycoon.narrative_thread TO {}",
+                "GRANT INSERT ON tycoon.operation_principal TO {}",
+                "GRANT UPDATE(verified) ON tycoon.operation TO {}"]:
+                c.execute(sql.SQL(grant).format(sql.Identifier(self.role)))
+        self.package=load_package(ROOT/"tests/fixtures/trade")
+        self.identity=uuid4()
+        if self._testMethodName=="test_schema_v1_upgrade_preserves_existing_state":
+            from tycoon_engine import ENGINE_VERSION
+            from secrets import token_bytes
+            with psycopg.connect(self.owner) as c:
+                c.execute("""INSERT INTO tycoon.campaign
+                    (campaign_id,module_id,module_version,module_digest,engine_version,schema_version)
+                    VALUES (%s,%s,%s,%s,%s,1)""",
+                    (self.identity,self.package.module_id,self.package.module_version,self.package.digest,ENGINE_VERSION))
+                c.execute("INSERT INTO tycoon.rng_seed VALUES (%s,'hmac-sha256-v1',%s)",(self.identity,token_bytes(32)))
+        elif not self._testMethodName.startswith("test_module_initialization_"):
+            initialize_campaign(self.owner,self.identity,self.package)
+        self.store=CampaignStore(self.runtime,self.identity,self.package)
+
+    def cleanup_db(self):
+        with psycopg.connect(ADMIN,autocommit=True) as c:
+            c.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(self.db)))
+            c.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(self.role)))
+
+    def request(self,revision=0,fact="Synthetic event",visibility="player",request_id=None):
+        return RecordFact(Context(self.identity,1,revision,request_id or uuid4()),fact,visibility,"synthetic-authority")
+
+    def test_verified_persistence_and_replay(self):
+        r=self.request()
+        result=self.store.record_fact(r)
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        v=fresh.load()
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual((v["revision"],v["tick"],v["verification_pending"]),(1,0,False))
+        self.assertEqual(v["facts"][0]["fact"],r.fact)
+        self.assertEqual(fresh.record_fact(r),result)
+        self.assertEqual(len(fresh.load()["facts"]),1)
+
+    def test_stale_conflict_historical(self):
+        r=self.request()
+        self.store.record_fact(r)
+        with self.assertRaisesRegex(StateError,"stale"):
+            self.store.record_fact(self.request())
+        with self.assertRaisesRegex(StateError,"identity conflict"):
+            self.store.record_fact(self.request(fact="Different",request_id=r.context.request_id))
+        self.store.record_fact(self.request(revision=1))
+        self.assertEqual(self.store.record_fact(r)["status"],"historical")
+
+    def test_crash_gate_and_reconcile(self):
+        r=self.request()
+        self.store._commit_fact(r)
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        self.assertTrue(fresh.load()["verification_pending"])
+        self.assertEqual(fresh.load()["facts"],[])
+        with self.assertRaisesRegex(StateError,"verification required"):
+            fresh.record_fact(self.request(revision=1))
+        self.assertEqual(fresh.verify(r.context.request_id)["status"],"verified")
+        self.assertEqual(fresh.record_fact(r)["status"],"verified")
+
+    def test_corruption_gate(self):
+        r=self.request()
+        self.store._commit_fact(r)
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.narrative_fact SET fact='Injected discrepancy'")
+        with self.assertRaisesRegex(StateError,"verification failed"):
+            self.store.verify(r.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_binding(self):
+        with self.assertRaisesRegex(StateError,"binding mismatch"):
+            CampaignStore(self.runtime,uuid4(),self.package).load()
+        with self.assertRaisesRegex(StateError,"binding mismatch"):
+            CampaignStore(self.runtime,self.identity,load_package(ROOT/"tests/fixtures/training")).load()
+
+    def test_visibility_and_limit(self):
+        self.store.record_fact(self.request(visibility="gm"))
+        self.store.record_fact(self.request(revision=1))
+        self.assertEqual(len(self.store.load(visibility="player")["facts"]),1)
+        self.assertTrue(self.store.load(limit=1)["truncated"])
+
+    def test_permissions(self):
+        for statement in ["UPDATE tycoon.campaign SET generation=999","DELETE FROM tycoon.operation",
+                          "CREATE TABLE tycoon.unapproved(id int)"]:
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                with psycopg.connect(self.runtime) as c:
+                    c.execute(statement)
+
+    def test_rollback(self):
+        with psycopg.connect(self.owner) as c:
+            c.execute("""CREATE FUNCTION tycoon.fail_fact() RETURNS trigger LANGUAGE plpgsql
+                         AS $$ BEGIN RAISE EXCEPTION 'synthetic failure'; END; $$""")
+            c.execute("CREATE TRIGGER fail_fact BEFORE INSERT ON tycoon.narrative_fact FOR EACH ROW EXECUTE FUNCTION tycoon.fail_fact()")
+        r=self.request()
+        with self.assertRaises(psycopg.Error):
+            self.store.record_fact(r)
+        self.assertEqual(self.store.load()["revision"],0)
+        self.assertFalse(self.store.load()["verification_pending"])
+        with self.assertRaisesRegex(StateError,"unknown operation"):
+            self.store.verify(r.context.request_id)
+
+    def test_concurrent_revision(self):
+        def attempt(r):
+            try:
+                return self.store.record_fact(r)["status"]
+            except StateError:
+                return "rejected"
+        with ThreadPoolExecutor(2) as pool:
+            outcomes=list(pool.map(attempt,[self.request(),self.request()]))
+        self.assertCountEqual(outcomes,["verified","rejected"])
+        self.assertEqual(self.store.load()["revision"],1)
+
+    def seed_time(self):
+        # Administrative fixture creation, not an exposed gameplay write path.
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.activity(id,start_tick,end_tick,exclusive_resources,rate_n,rate_d)
+                VALUES ('work',0,20,ARRAY['actor'],1,3),('passive',0,20,ARRAY[]::text[],1,7)""")
+            c.execute("INSERT INTO tycoon.appointment VALUES ('meeting',5,8,true,'upcoming')")
+            c.execute("INSERT INTO tycoon.period VALUES ('pulse',4,'fixed',4)")
+
+    def time_request(self,revision,target):
+        return AdvanceTime(Context(self.identity,1,revision,uuid4()),target,"synthetic-authority")
+
+    def test_time_persistence_continuation_and_replay(self):
+        self.seed_time()
+        request=self.time_request(0,12)
+        result=self.store.advance_time(request)
+        self.assertEqual((result["receipt"]["tick"],result["receipt"]["remaining"]),(5,7))
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        view=fresh.time_view()
+        self.assertEqual(view["pending"]["appointment_id"],"meeting")
+        self.assertEqual({a["id"]:a["progress"] for a in view["activities"]},
+                         {"work":"5/3","passive":"5/7"})
+        self.assertEqual(fresh.advance_time(request),result)
+        with self.assertRaisesRegex(StateError,"pending"):
+            fresh.record_fact(self.request(revision=1))
+        with self.assertRaisesRegex(StateError,"pending"):
+            fresh.advance_time(self.time_request(1,20))
+        resume=ResumeTime(Context(self.identity,1,1,uuid4()),view["pending"]["id"],"start","synthetic-entry")
+        end=fresh.advance_time(resume)
+        self.assertEqual(end["receipt"]["tick"],12)
+        self.assertEqual(end["receipt"]["remaining"],0)
+        self.assertEqual(fresh.time_view()["appointments"][0]["status"],"completed")
+        self.assertEqual(fresh.time_view()["activities"][1]["progress"],"4")
+        self.assertEqual(fresh.advance_time(resume),end)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.time_occurrence").fetchone()[0],4)
+
+    def test_time_interrupted_verification(self):
+        self.seed_time()
+        request=self.time_request(0,12)
+        self.store._commit_time(request)
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        with self.assertRaisesRegex(StateError,"verification required"):
+            fresh.time_view()
+        self.assertEqual(fresh.verify(request.context.request_id)["status"],"verified")
+        self.assertEqual(fresh.time_view()["tick"],5)
+
+    def test_time_verification_detects_drift(self):
+        self.seed_time()
+        request=self.time_request(0,12)
+        self.store._commit_time(request)
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.activity SET progress_n=0 WHERE id='work'")
+        with self.assertRaisesRegex(StateError,"verification failed"):
+            self.store.verify(request.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_time_noop_does_not_increment_revision(self):
+        request=self.time_request(0,0)
+        result=self.store.advance_time(request)
+        self.assertEqual(result["receipt"]["revision"],0)
+        self.assertEqual(self.store.advance_time(request),result)
+        self.assertEqual(self.store.record_fact(self.request())["receipt"]["revision"],1)
+
+    def test_time_rollback_on_due_failure(self):
+        self.seed_time()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""CREATE FUNCTION tycoon.fail_due() RETURNS trigger LANGUAGE plpgsql
+                AS $$ BEGIN RAISE EXCEPTION 'synthetic failure'; END; $$""")
+            c.execute("CREATE TRIGGER fail_due BEFORE INSERT ON tycoon.time_occurrence FOR EACH ROW EXECUTE FUNCTION tycoon.fail_due()")
+        with self.assertRaises(psycopg.Error):
+            self.store.advance_time(self.time_request(0,12))
+        view=self.store.time_view()
+        self.assertEqual((view["tick"],view["revision"],view["pending"]),(0,0,None))
+        self.assertEqual(view["activities"][0]["progress"],"0")
+        self.assertEqual(view["periods"][0]["next_tick"],4)
+
+    def seed_economy(self):
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind)
+               VALUES ('issue','world','world','CR','issuance'),
+               ('player','hero','hero','CR','ordinary'),
+               ('wallet','hero','hero','CR','ordinary'),
+               ('seller','merchant','merchant','CR','ordinary')""")
+            open_account(c,uuid4(),"issue","player","CR",10000)
+            open_account(c,uuid4(),"issue","seller","CR",1000)
+            c.execute("""INSERT INTO tycoon.asset(id,owner_id,name,category,valuation_currency,
+                valuation_minor,valuation_tick,valuation_source)
+                VALUES ('watch','merchant','Synthetic watch','personal','CR',2500,0,'fixture'),
+                       ('jade','merchant','Synthetic jade','collectible',NULL,NULL,NULL,NULL)""")
+
+    def payment(self,revision,amount=2000,kind="purchase",recipient="seller",asset=None):
+        return Payment(Context(self.identity,1,revision,uuid4()),kind,"player",recipient,
+                       "CR",amount,"personal","synthetic-authority",asset)
+
+    def test_economic_purchase_replay_and_holdings(self):
+        self.seed_economy()
+        request=self.payment(0,asset="watch")
+        result=self.store.settle_payment(request)
+        self.assertEqual(result["receipt"]["balances"],{"player":"8000","seller":"3000"})
+        self.assertTrue(result["receipt"]["settlement"]["external"])
+        self.assertEqual(result["receipt"]["title_owner"],"hero")
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        self.assertEqual(fresh.settle_payment(request),result)
+        self.assertEqual(fresh.holdings("hero")["known_asset_value_minor"],{"CR":"2500"})
+        self.assertEqual(fresh.holdings("merchant")["unknown_valuation_count"],1)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT sum(balance) FROM tycoon.account").fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT sum(delta) FROM tycoon.posting").fetchone()[0],0)
+
+    def test_economic_internal_transfer_and_rejections(self):
+        self.seed_economy()
+        r=self.store.settle_payment(self.payment(0,kind="transfer",recipient="wallet"))
+        self.assertFalse(r["receipt"]["settlement"]["external"])
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+        with self.assertRaisesRegex(StateError,"insufficient"):
+            self.store.settle_payment(self.payment(1,amount=9000))
+        with self.assertRaisesRegex(StateError,"title"):
+            self.store.settle_payment(self.payment(1,asset="unknown"))
+        self.assertEqual(self.store.load()["revision"],1)
+
+    def test_economic_partial_refund(self):
+        self.seed_economy()
+        purchase=self.payment(0)
+        self.store.settle_payment(purchase)
+        refund=Refund(Context(self.identity,1,1,uuid4()),purchase.context.request_id,750,"synthetic-return")
+        result=self.store.settle_payment(refund)
+        self.assertEqual(result["receipt"]["balances"],{"player":"8750","seller":"2250"})
+        self.assertEqual(self.store.settle_payment(refund),result)
+        with self.assertRaisesRegex(StateError,"exceeds"):
+            self.store.settle_payment(Refund(Context(self.identity,1,2,uuid4()),
+                purchase.context.request_id,1251,"synthetic-return"))
+        self.assertEqual(self.store.load()["revision"],2)
+
+    def test_economic_verification_detects_drift(self):
+        self.seed_economy()
+        request=self.payment(0,asset="watch")
+        self.store._commit_payment(request)
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.asset SET owner_id='merchant' WHERE id='watch'")
+        with self.assertRaisesRegex(StateError,"title verification failed"):
+            self.store.verify(request.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_economic_rollback_on_posting_failure(self):
+        self.seed_economy()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""CREATE FUNCTION tycoon.fail_posting() RETURNS trigger LANGUAGE plpgsql
+                AS $$ BEGIN RAISE EXCEPTION 'synthetic failure'; END; $$""")
+            c.execute("CREATE TRIGGER fail_posting BEFORE INSERT ON tycoon.posting FOR EACH ROW EXECUTE FUNCTION tycoon.fail_posting()")
+        with self.assertRaises(psycopg.Error):
+            self.store.settle_payment(self.payment(0,asset="watch"))
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+        self.assertEqual(self.store.holdings("hero")["known_asset_value_minor"],{})
+        self.assertEqual(self.store.load()["revision"],0)
+
+    def seed_enterprise(self,funded=True):
+        self.seed_economy()
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind)
+                VALUES ('company','company','hero','CR','ordinary'),
+                       ('market','market','market','CR','ordinary')""")
+            if funded:
+                open_account(c,uuid4(),"issue","market","CR",10000)
+            c.execute("""INSERT INTO tycoon.enterprise(id,cash_account,market_account,manager_id,
+                mandate_ref,last_tick,revenue_n,revenue_d,cost_n,cost_d,distribution_n,distribution_d)
+                VALUES ('firm','company','market','manager','approved-fixture',0,10,3,1,2,1,2)""")
+            c.execute("INSERT INTO tycoon.equity VALUES ('firm','player',3,4),('firm','seller',1,4)")
+            c.execute("INSERT INTO tycoon.period VALUES ('enterprise_close',4,'fixed',4)")
+
+    def test_enterprise_close_and_replay(self):
+        self.seed_enterprise()
+        request=self.time_request(0,8)
+        r=self.store.advance_time(request)
+        self.assertEqual(r["receipt"]["enterprise"]["count"],2)
+        self.assertEqual(r["receipt"]["enterprise"]["totals_minor"],
+                         {"CR":{"revenue":"26","costs":"4","distributed":"10"}})
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10008"})
+        self.assertEqual(self.store.holdings("company")["cash_minor"],{"CR":"12"})
+        self.assertEqual(self.store.advance_time(request),r)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.enterprise_close").fetchone()[0],2)
+            self.assertEqual(c.execute("SELECT sum(delta) FROM tycoon.posting").fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT revenue_remainder FROM tycoon.enterprise").fetchone()[0],"2/3")
+
+    def test_enterprise_unfunded_rolls_back(self):
+        self.seed_enterprise(funded=False)
+        with self.assertRaisesRegex(StateError,"unfunded"):
+            self.store.advance_time(self.time_request(0,8))
+        self.assertEqual(self.store.time_view()["tick"],0)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.enterprise_close").fetchone()[0],0)
+
+    def test_enterprise_verification_detects_drift(self):
+        self.seed_enterprise()
+        req=self.time_request(0,4)
+        self.store._commit_time(req)
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.enterprise_close SET costs=0")
+        with self.assertRaisesRegex(StateError,"enterprise verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_asset_full_return(self):
+        self.seed_economy()
+        purchase=self.payment(0,asset="watch")
+        self.store.settle_payment(purchase)
+        with self.assertRaisesRegex(StateError,"full title return"):
+            self.store.settle_payment(Refund(Context(self.identity,1,1,uuid4()),
+                purchase.context.request_id,1000,"return"))
+        r=Refund(Context(self.identity,1,1,uuid4()),purchase.context.request_id,2000,"return")
+        result=self.store.settle_payment(r)
+        self.assertEqual(result["receipt"]["title_owner"],"merchant")
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+        self.assertEqual(self.store.holdings("hero")["known_asset_value_minor"],{})
+        self.assertEqual(self.store.settle_payment(r),result)
+
+    def test_attributable_wealth_no_double_count(self):
+        self.seed_enterprise()
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            c.execute("""UPDATE tycoon.enterprise SET valuation_currency='CR',
+                valuation_minor=10001,valuation_tick=0,valuation_source='fixture'
+                WHERE id='firm'""")
+            open_account(c,uuid4(),"issue","company","CR",3000)
+            c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind)
+                VALUES ('alt_issue','world','world','ALT','issuance'),
+                       ('alt_player','hero','hero','ALT','ordinary')""")
+            open_account(c,uuid4(),"alt_issue","alt_player","ALT",900)
+        hero=self.store.wealth("hero")
+        self.assertEqual(hero["known_attributable_equity_minor"],{"CR":"30003/4"})
+        self.assertEqual(hero["known_attributable_wealth_minor"],{"ALT":"900","CR":"70003/4"})
+        self.assertEqual(hero["controlled_full_equity_value_reference_minor"],{"CR":"10001"})
+        merchant=self.store.wealth("merchant")
+        self.assertEqual(merchant["known_attributable_equity_minor"],{"CR":"10001/4"})
+        self.assertEqual(merchant["unknown_direct_asset_count"],1)
+        self.assertFalse(merchant["valuation_complete"])
+
+    def test_unknown_equity_not_invented(self):
+        self.seed_enterprise()
+        r=self.store.wealth("hero")
+        self.assertEqual(r["known_attributable_equity_minor"],{})
+        self.assertEqual(r["unknown_equity_count"],1)
+        self.assertFalse(r["valuation_complete"])
+
+    def test_portfolio_workloads(self):
+        # One operation at each scale against a real disposable database.
+        # Grow a portfolio between closes using explicit administrative fixture setup.
+        self.seed_economy()
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind)
+                VALUES ('portfolio_market','market','market','CR','ordinary')""")
+            open_account(c,uuid4(),"issue","portfolio_market","CR",10000000)
+            c.execute("INSERT INTO tycoon.period VALUES ('enterprise_close',1,'fixed',1)")
+        previous=0
+        timings=[]
+        for revision,n in enumerate((10,100,1000,10000)):
+            with psycopg.connect(self.owner) as c:
+                c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind)
+                    SELECT 'company_'||i,'company_'||i,'hero','CR','ordinary'
+                    FROM generate_series(%s::integer,%s::integer) i""",(previous+1,n))
+                c.execute("""INSERT INTO tycoon.enterprise(id,cash_account,market_account,
+                    manager_id,mandate_ref,last_tick,revenue_n,revenue_d,cost_n,cost_d,
+                    distribution_n,distribution_d)
+                    SELECT 'firm_'||i,'company_'||i,'portfolio_market','manager','fixture',%s,10,1,2,1,1,2
+                    FROM generate_series(%s::integer,%s::integer) i""",(revision,previous+1,n))
+                c.execute("""INSERT INTO tycoon.equity
+                    SELECT 'firm_'||i,'player',1,1 FROM generate_series(%s::integer,%s::integer) i""",(previous+1,n))
+            request=self.time_request(revision,revision+1)
+            started=perf_counter()
+            result=self.store.advance_time(request)
+            elapsed=perf_counter()-started
+            self.assertEqual(result["receipt"]["enterprise"]["count"],n)
+            self.assertEqual(result["receipt"]["enterprise"]["totals_minor"],
+                {"CR":{"revenue":str(n*10),"costs":str(n*2),"distributed":str(n*4)}})
+            self.assertEqual(self.store.advance_time(request),result)
+            self.assertLess(len(json.dumps(result)),2000)
+            timings.append({"enterprises":n,"seconds":round(elapsed,3)})
+            previous=n
+        print("PORTFOLIO_BENCHMARK "+json.dumps(timings),flush=True)
+
+    def test_midperiod_equity_purchase(self):
+        self.seed_enterprise()
+        self.store.advance_time(self.time_request(0,3))
+        req=EquityPurchase(Context(self.identity,1,1,uuid4()),"firm","player","seller","1/4",1000,"fixture")
+        result=self.store.change_enterprise(req)
+        self.assertEqual(result["receipt"]["enterprise"]["change"]["shares_after"],{"player":"1"})
+        self.assertEqual(result["receipt"]["enterprise"]["totals_minor"],
+                         {"CR":{"revenue":"10","costs":"1","distributed":"4"}})
+        self.assertEqual(self.store.change_enterprise(req),result)
+        close=self.store.advance_time(self.time_request(2,4))
+        self.assertEqual(close["receipt"]["enterprise"]["totals_minor"],
+                         {"CR":{"revenue":"3","costs":"1","distributed":"1"}})
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT start_tick,end_tick FROM tycoon.enterprise_close ORDER BY end_tick").fetchall(),[(0,3),(3,4)])
+            self.assertEqual(c.execute("SELECT sum(delta) FROM tycoon.posting").fetchone()[0],0)
+
+    def test_midperiod_rate_change(self):
+        self.seed_enterprise()
+        self.store.advance_time(self.time_request(0,3))
+        req=RateChange(Context(self.identity,1,1,uuid4()),"firm","20","2","0","fixture")
+        result=self.store.change_enterprise(req)
+        self.assertEqual(result["receipt"]["enterprise"]["totals_minor"]["CR"]["revenue"],"10")
+        close=self.store.advance_time(self.time_request(2,4))
+        self.assertEqual(close["receipt"]["enterprise"]["totals_minor"],
+                         {"CR":{"revenue":"20","costs":"2","distributed":"0"}})
+
+    def test_equity_purchase_unfunded_rollback(self):
+        self.seed_enterprise()
+        self.store.advance_time(self.time_request(0,3))
+        req=EquityPurchase(Context(self.identity,1,1,uuid4()),"firm","player","seller","1/4",99999,"fixture")
+        with self.assertRaisesRegex(StateError,"insufficient acquisition"):
+            self.store.change_enterprise(req)
+        self.assertEqual(self.store.time_view()["revision"],1)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.enterprise_close").fetchone()[0],0)
+
+    def seed_character(self,training=False):
+        if training:
+            # Rebind only the newly created, empty disposable fixture database.
+            self.package=load_package(ROOT/"tests/fixtures/training")
+            with psycopg.connect(self.owner) as c:
+                c.execute("DELETE FROM tycoon.campaign")
+            initialize_campaign(self.owner,self.identity,self.package)
+            self.store=CampaignStore(self.runtime,self.identity,self.package)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            initialize_character(c,self.package,"hero","Synthetic protagonist")
+
+    def effect(self,revision,effect,source=None):
+        return ApplyEffect(Context(self.identity,1,revision,uuid4()),"hero",effect,source or uuid4(),"fixture")
+
+    def test_progression_distinct_configuration_and_rank(self):
+        self.seed_character()
+        req=self.effect(0,"practice")
+        r=self.store.apply_progression(req)
+        self.assertEqual(r["receipt"]["rank_changes"],
+                         [{"definition":"negotiation","before":None,"after":"adept"}])
+        self.assertEqual(self.store.character_view("hero")["base"],{"negotiation":"3","stamina":"3"})
+        self.assertEqual(self.store.apply_progression(req),r)
+        with self.assertRaisesRegex(StateError,"already applied"):
+            self.store.apply_progression(self.effect(1,"practice",req.source_id))
+
+    def test_progression_modifier_replacement_and_expiry(self):
+        self.seed_character()
+        self.store.apply_progression(self.effect(0,"boost"))
+        self.assertEqual(self.store.character_view("hero")["effective"]["negotiation"],"2")
+        self.store.advance_time(self.time_request(1,3))
+        self.store.apply_progression(self.effect(2,"boost"))
+        self.assertEqual(self.store.character_view("hero")["effective"]["negotiation"],"2")
+        self.store.advance_time(self.time_request(3,5))
+        self.assertEqual(self.store.character_view("hero")["effective"]["negotiation"],"2")
+        self.store.advance_time(self.time_request(4,8))
+        v=self.store.character_view("hero")
+        self.assertEqual(v["effective"]["negotiation"],"1")
+        self.assertEqual(v["base"]["negotiation"],"1")
+
+    def test_progression_training_resources_and_knowledge(self):
+        self.seed_character(training=True)
+        self.store.apply_progression(self.effect(0,"practice"))
+        self.store.apply_progression(self.effect(1,"practice"))
+        v=self.store.character_view("hero")
+        self.assertEqual(v["base"]["focus"],"15")
+        self.assertEqual(v["base"]["energy"],"1")
+        self.assertEqual(v["base"]["fatigue"],"1")
+        with self.assertRaisesRegex(StateError,"configured range"):
+            self.store.apply_progression(self.effect(2,"practice"))
+        self.assertEqual(self.store.character_view("hero"),v)
+        self.store.apply_progression(self.effect(2,"study"))
+        self.store.apply_progression(self.effect(3,"unlock"))
+        self.store.apply_progression(self.effect(4,"recover"))
+        v=self.store.character_view("hero")
+        self.assertEqual(v["knowledge"],["manual"])
+        self.assertEqual(v["abilities"],["insight"])
+        self.assertEqual(v["base"]["craft"],"0")
+        self.assertEqual(v["base"]["fatigue"],"1/2")
+
+    def test_progression_verification_drift(self):
+        from tycoon_engine.progression import plan
+        self.seed_character()
+        req=self.effect(0,"practice")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.character_value SET value='99' WHERE definition_id='negotiation'")
+        with self.assertRaisesRegex(StateError,"progression verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def seed_training_activities(self):
+        self.seed_character()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.activity(id,start_tick,end_tick,exclusive_resources,rate_n,rate_d)
+                VALUES ('training_a',0,4,ARRAY['actor'],1,1),
+                       ('training_b',4,8,ARRAY['actor'],1,1),
+                       ('training_passive',0,6,ARRAY[]::text[],1,2)""")
+            c.execute("""INSERT INTO tycoon.activity_progression VALUES
+                ('training_a','hero','practice'),('training_b','hero','practice'),
+                ('training_passive','hero','boost')""")
+
+    def test_activity_progression_completion_and_replay(self):
+        self.seed_training_activities()
+        self.store.advance_time(self.time_request(0,2))
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"1")
+        request=self.time_request(1,8)
+        result=self.store.advance_time(request)
+        self.assertEqual([r["tick"] for r in result["receipt"]["progression"]["applications"]],[4,6,8])
+        self.assertEqual(self.store.character_view("hero")["base"],{"negotiation":"5","stamina":"2"})
+        self.assertEqual(self.store.character_view("hero")["effective"]["negotiation"],"6")
+        self.assertEqual(self.store.advance_time(request),result)
+        self.store.advance_time(self.time_request(2,11))
+        self.assertEqual(self.store.character_view("hero")["effective"]["negotiation"],"5")
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.progression_application").fetchone()[0],3)
+
+    def test_activity_progression_resource_failure_rolls_back(self):
+        self.seed_training_activities()
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.character_value SET value='1' WHERE definition_id='stamina'")
+        with self.assertRaisesRegex(StateError,"configured range"):
+            self.store.advance_time(self.time_request(0,8))
+        self.assertEqual(self.store.time_view()["tick"],0)
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"1")
+
+    def test_activity_progression_verification_detects_drift(self):
+        self.seed_training_activities()
+        request=self.time_request(0,8)
+        self.store._commit_time(request)
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.character_value SET value='99' WHERE definition_id='negotiation'")
+        with self.assertRaisesRegex(StateError,"activity progression verification failed"):
+            self.store.verify(request.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_breakthrough_reserved_then_accepted(self):
+        self.seed_character()
+        with self.assertRaisesRegex(StateError,"prerequisites"):
+            self.store.breakthrough(ReserveBreakthrough(Context(self.identity,1,0,uuid4()),"hero","mastery","fixture"))
+        self.store.apply_progression(self.effect(0,"practice"))
+        self.assertEqual(self.store.character_view("hero")["breakthroughs"],
+                         [{"rule_id":"mastery","status":"eligible","eligible":True}])
+        with self.assertRaisesRegex(StateError,"reserved consent"):
+            self.store.apply_progression(self.effect(1,"advance"))
+        offer=ReserveBreakthrough(Context(self.identity,1,1,uuid4()),"hero","mastery","fixture")
+        result=self.store.breakthrough(offer)
+        self.assertEqual(result["receipt"]["status"],"offered")
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        self.assertEqual(fresh.character_view("hero")["base"]["negotiation"],"3")
+        self.assertEqual(fresh.breakthrough(offer),result)
+        fresh.record_fact(self.request(revision=2))
+        accept=ResolveBreakthrough(Context(self.identity,1,3,uuid4()),"hero","mastery","accept","fixture-consent")
+        result=fresh.breakthrough(accept)
+        self.assertEqual(result["receipt"]["status"],"accepted")
+        self.assertEqual(fresh.character_view("hero")["base"]["negotiation"],"10")
+        self.assertEqual(fresh.breakthrough(accept),result)
+        with self.assertRaisesRegex(StateError,"no unresolved"):
+            fresh.breakthrough(ResolveBreakthrough(Context(self.identity,1,4,uuid4()),"hero","mastery","accept","fixture"))
+
+    def test_breakthrough_decline_does_not_apply(self):
+        self.seed_character()
+        self.store.apply_progression(self.effect(0,"practice"))
+        self.store.breakthrough(ReserveBreakthrough(Context(self.identity,1,1,uuid4()),"hero","mastery","fixture"))
+        self.store.breakthrough(ResolveBreakthrough(Context(self.identity,1,2,uuid4()),"hero","mastery","decline","fixture"))
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"3")
+        self.assertEqual(self.store.character_view("hero")["breakthroughs"][0]["status"],"declined")
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.progression_application").fetchone()[0],1)
+
+    def test_breakthrough_verification_detects_drift(self):
+        from tycoon_engine.breakthrough import plan
+        self.seed_character()
+        self.store.apply_progression(self.effect(0,"practice"))
+        req=ReserveBreakthrough(Context(self.identity,1,1,uuid4()),"hero","mastery","fixture")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("DELETE FROM tycoon.breakthrough")
+        with self.assertRaisesRegex(StateError,"breakthrough verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def seed_continuous(self,method="training"):
+        self.seed_character()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.activity(id,start_tick,end_tick,rate_n,rate_d)
+                VALUES ('continuous',0,10,1,1),('passive',0,10,1,1)""")
+            c.execute("INSERT INTO tycoon.continuous_progression VALUES ('continuous','hero',%s)",(method,))
+
+    def test_continuous_progression_threshold_and_depletion(self):
+        self.seed_continuous()
+        request=self.time_request(0,10)
+        result=self.store.advance_time(request)
+        self.assertEqual(result["receipt"]["tick"],6)
+        self.assertEqual(result["receipt"]["pending"]["kind"],"resource_limit")
+        self.assertEqual(result["receipt"]["remaining"],4)
+        self.assertEqual(self.store.character_view("hero")["base"],{"negotiation":"5","stamina":"0"})
+        self.assertEqual([i["end"] for i in result["receipt"]["progression"]["intervals"]],[4,6])
+        self.assertEqual(self.store.advance_time(request),result)
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        resume=ResumeTime(Context(self.identity,1,1,uuid4()),result["receipt"]["pending"]["id"],
+                          "continue","fixture")
+        final=fresh.advance_time(resume)
+        self.assertEqual(final["receipt"]["tick"],10)
+        self.assertEqual(final["receipt"]["occurrences"],[{"kind":"activity_completed","source":"passive","tick":10}])
+        acts={a["id"]:a for a in fresh.time_view()["activities"]}
+        self.assertTrue(acts["continuous"]["halted"])
+        self.assertEqual(acts["continuous"]["progress"],"6")
+        self.assertEqual(acts["passive"]["progress"],"10")
+        self.assertEqual(fresh.character_view("hero")["base"]["negotiation"],"5")
+
+    def test_continuous_segmented_and_modifier_expiry(self):
+        self.seed_continuous("study")
+        self.store.apply_progression(self.effect(0,"temporary_focus"))
+        self.store.advance_time(self.time_request(1,1))
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"3/2")
+        self.store.advance_time(self.time_request(2,6))
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"3")
+        self.assertEqual(self.store.character_view("hero")["effective"]["negotiation"],"3")
+
+    def test_continuous_shared_resource_constraint(self):
+        self.seed_continuous()
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.continuous_progression VALUES ('passive','hero','training')")
+        result=self.store.advance_time(self.time_request(0,10))
+        self.assertEqual(result["receipt"]["tick"],3)
+        self.assertEqual(self.store.character_view("hero")["base"],{"negotiation":"5","stamina":"0"})
+        self.assertEqual([e["source"] for e in result["receipt"]["occurrences"] if e["kind"]=="activity_halted"],
+                         ["continuous","passive"])
+
+    def test_fixed_reward_selection_and_activation(self):
+        self.seed_character()
+        req=self.effect(0,"fixed_practice")
+        result=self.store.apply_progression(req)
+        reward=result["receipt"]["rewards"][0]
+        self.assertEqual(reward["status"],"pending_activation")
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"2")
+        self.assertEqual(self.store.apply_progression(req),result)
+        from uuid import UUID
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        self.assertEqual(fresh.reward_view("hero")["rewards"],[reward])
+        activation=ActivateReward(Context(self.identity,1,1,uuid4()),UUID(reward["reward_id"]),"fixture-consent")
+        delivered=fresh.activate_reward(activation)
+        self.assertEqual(delivered["receipt"]["reward"]["status"],"delivered")
+        self.assertEqual(fresh.character_view("hero")["base"]["negotiation"],"7")
+        self.assertEqual(fresh.activate_reward(activation),delivered)
+        with self.assertRaisesRegex(StateError,"not awaiting"):
+            fresh.activate_reward(ActivateReward(Context(self.identity,1,2,uuid4()),activation.reward_id,"fixture"))
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT next_counter FROM tycoon.rng_stream").fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.rng_draw").fetchone()[0],1)
+
+    def test_weighted_reward_atomic_rollback_and_replay(self):
+        self.seed_character()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""CREATE FUNCTION tycoon.fail_reward() RETURNS trigger LANGUAGE plpgsql
+                AS $$ BEGIN RAISE EXCEPTION 'fixture failure'; END; $$""")
+            c.execute("CREATE TRIGGER fail_reward BEFORE INSERT ON tycoon.reward FOR EACH ROW EXECUTE FUNCTION tycoon.fail_reward()")
+        request=self.effect(0,"reward_practice")
+        with self.assertRaises(psycopg.Error):
+            self.store.apply_progression(request)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.rng_draw").fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.rng_stream").fetchone()[0],0)
+            c.execute("DROP TRIGGER fail_reward ON tycoon.reward")
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"1")
+        result=self.store.apply_progression(request)
+        self.assertEqual(self.store.apply_progression(request),result)
+        reward=result["receipt"]["rewards"][0]
+        self.assertIn(reward["outcome_id"],("gain","mystery"))
+        self.assertNotIn("choices",reward)
+        self.assertNotIn("seed",reward)
+        self.assertEqual(reward["status"],"pending_activation" if reward["outcome_id"]=="gain" else "pending_specification")
+
+    def test_rng_verification_detects_cursor_drift(self):
+        from tycoon_engine.progression import plan
+        self.seed_character()
+        req=self.effect(0,"fixed_practice")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.rng_stream SET next_counter=9")
+        with self.assertRaisesRegex(StateError,"random cursor verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_automatic_reward_atomic_delivery(self):
+        self.seed_character()
+        request=self.effect(0,"automatic_practice")
+        result=self.store.apply_progression(request)
+        reward=result["receipt"]["rewards"][0]
+        self.assertEqual(reward["status"],"delivered")
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"7")
+        self.assertEqual(self.store.apply_progression(request),result)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.progression_application").fetchone()[0],2)
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.rng_draw").fetchone()[0],1)
+
+    def test_creative_reward_frozen_specification_and_activation(self):
+        from uuid import UUID
+        self.seed_character()
+        request=self.effect(0,"creative_practice")
+        reward=self.store.apply_progression(request)["receipt"]["rewards"][0]
+        identity=UUID(reward["reward_id"])
+        self.assertEqual(reward["status"],"pending_specification")
+        self.assertEqual(reward["constraints"],{"allowed_effects":["reward_gain"]})
+        with self.assertRaisesRegex(StateError,"outside frozen constraints"):
+            self.store.specify_reward(SpecifyReward(Context(self.identity,1,1,uuid4()),identity,
+                "Fixture","Invalid effect","advance","fixture"))
+        with self.assertRaisesRegex(StateError,"not awaiting"):
+            self.store.activate_reward(ActivateReward(Context(self.identity,1,1,uuid4()),identity,"fixture"))
+        self.store.record_fact(self.request(revision=1))
+        req=SpecifyReward(Context(self.identity,1,2,uuid4()),identity,
+            "Negotiator's insight","A configured improvement in negotiation.","reward_gain","fixture")
+        result=self.store.specify_reward(req)
+        self.assertEqual(result["receipt"]["reward"]["status"],"pending_activation")
+        self.assertEqual(self.store.specify_reward(req),result)
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"2")
+        with self.assertRaisesRegex(StateError,"not awaiting specification"):
+            self.store.specify_reward(SpecifyReward(Context(self.identity,1,3,uuid4()),identity,
+                "Replacement","Cannot replace accepted specification.","reward_gain","fixture"))
+        self.store.activate_reward(ActivateReward(Context(self.identity,1,3,uuid4()),identity,"fixture-consent"))
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"7")
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.rng_draw").fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT next_counter FROM tycoon.rng_stream").fetchone()[0],1)
+
+    def benefit_purchase(self,revision,amount=2000,recipient="seller",asset=None):
+        return Payment(Context(self.identity,1,revision,uuid4()),"purchase","player",recipient,
+                       "CR",amount,"eligible_fixture","fixture",asset)
+
+    def test_spending_benefit_purchase_title_and_refund(self):
+        self.seed_economy()
+        request=self.benefit_purchase(0,asset="watch")
+        r=self.store.settle_payment(request)
+        self.assertEqual(r["receipt"]["benefit"]["delta_minor"],"666")
+        self.assertEqual(r["receipt"]["title_owner"],"hero")
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"8666"})
+        self.assertEqual(self.store.settle_payment(request),r)
+        refund=Refund(Context(self.identity,1,1,uuid4()),request.context.request_id,2000,"fixture")
+        r=self.store.settle_payment(refund)
+        self.assertEqual(r["receipt"]["benefit"]["delta_minor"],"-666")
+        self.assertEqual(r["receipt"]["title_owner"],"merchant")
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT sum(delta) FROM tycoon.posting").fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT sum(amount_minor) FROM tycoon.benefit_adjustment").fetchone()[0],0)
+
+    def test_spending_benefit_partial_rounding_and_internal_exclusion(self):
+        self.seed_economy()
+        request=self.benefit_purchase(0,amount=10)
+        self.store.settle_payment(request)
+        for i,amount in enumerate((1,1,8),1):
+            refund=Refund(Context(self.identity,1,i,uuid4()),request.context.request_id,amount,"fixture")
+            r=self.store.settle_payment(refund)
+            self.assertEqual(r["receipt"]["benefit"]["delta_minor"],("0","-1","-2")[i-1])
+        r=self.store.settle_payment(self.benefit_purchase(4,amount=10,recipient="wallet"))
+        self.assertNotIn("benefit",r["receipt"])
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+
+    def test_spending_benefit_cannot_prefund_and_rolls_back(self):
+        self.seed_economy()
+        with self.assertRaisesRegex(StateError,"insufficient funds"):
+            self.store.settle_payment(self.benefit_purchase(0,amount=11000))
+        with psycopg.connect(self.owner) as c:
+            c.execute("""CREATE FUNCTION tycoon.fail_benefit() RETURNS trigger LANGUAGE plpgsql
+                AS $$ BEGIN RAISE EXCEPTION 'fixture failure'; END; $$""")
+            c.execute("CREATE TRIGGER fail_benefit BEFORE INSERT ON tycoon.benefit_adjustment FOR EACH ROW EXECUTE FUNCTION tycoon.fail_benefit()")
+        with self.assertRaises(psycopg.Error):
+            self.store.settle_payment(self.benefit_purchase(0,asset="watch"))
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+        self.assertEqual(self.store.holdings("hero")["known_asset_value_minor"],{})
+        self.assertEqual(self.store.load()["revision"],0)
+
+    def test_spending_benefit_verification_detects_drift(self):
+        self.seed_economy()
+        request=self.benefit_purchase(0)
+        self.store._commit_payment(request)
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.benefit_adjustment SET amount_minor=665")
+        with self.assertRaisesRegex(StateError,"spending benefit verification failed"):
+            self.store.verify(request.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_mission_and_achievement_source_progress(self):
+        self.seed_character()
+        self.store.mission(MissionDecision(Context(self.identity,1,0,uuid4()),"hero","training_mission","offer","fixture"))
+        self.store.apply_progression(self.effect(1,"mission_practice"))
+        self.store.mission(MissionDecision(Context(self.identity,1,2,uuid4()),"hero","training_mission","accept","fixture-consent"))
+        self.store.apply_progression(self.effect(3,"mission_practice"))
+        request=self.effect(4,"mission_practice")
+        result=self.store.apply_progression(request)
+        self.assertEqual(len(result["receipt"]["milestone_progress"]["children"]),2)
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"19")
+        self.assertEqual(self.store.apply_progression(request),result)
+        self.store.apply_progression(self.effect(5,"mission_practice"))
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"20")
+        rows={r["rule_id"]:r for r in self.store.milestone_view("hero")["milestones"]}
+        self.assertEqual((rows["training_mission"]["progress"],rows["training_achievement"]["progress"]),(2,3))
+        self.assertTrue(all(r["status"]=="completed" for r in rows.values()))
+
+    def test_mission_activity_completion(self):
+        self.seed_character()
+        self.store.mission(MissionDecision(Context(self.identity,1,0,uuid4()),"hero","training_mission","offer","fixture"))
+        self.store.mission(MissionDecision(Context(self.identity,1,1,uuid4()),"hero","training_mission","accept","fixture-consent"))
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.activity(id,start_tick,end_tick,rate_n,rate_d)
+                VALUES ('delegate_a',0,2,1,1),('delegate_b',0,3,1,1)""")
+            c.execute("""INSERT INTO tycoon.activity_progression VALUES
+                ('delegate_a','hero','mission_practice'),('delegate_b','hero','mission_practice')""")
+        request=self.time_request(2,5)
+        r=self.store.advance_time(request)
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"8")
+        self.assertEqual(r["receipt"]["milestone_progress"]["children"][0]["tick"],3)
+        self.assertEqual(self.store.advance_time(request),r)
+
+    def test_milestone_verification_detects_drift(self):
+        from tycoon_engine.progression import plan
+        self.seed_character()
+        req=self.effect(0,"mission_practice")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.milestone SET progress=9")
+        with self.assertRaisesRegex(StateError,"milestone verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_evolution_multiple_crossed_thresholds_and_replay(self):
+        self.seed_character()
+        req=self.effect(0,"evolution_practice")
+        result=self.store.apply_progression(req)
+        stages=result["receipt"]["milestone_progress"]["evolution"]
+        self.assertEqual([s["stage_id"] for s in stages],["stage_one","stage_two"])
+        self.assertEqual([s["points"] for s in stages],[5,5])
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"11")
+        self.assertEqual(self.store.apply_progression(req),result)
+        self.store.apply_progression(self.effect(1,"evolution_practice"))
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"12")
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        self.assertEqual(fresh.milestone_view("hero")["evolution"],
+                         {"points":5,"stages":["stage_one","stage_two"],"next_threshold":7})
+        r=fresh.apply_progression(self.effect(2,"later_practice"))
+        self.assertEqual([s["stage_id"] for s in r["receipt"]["milestone_progress"]["evolution"]],["stage_three"])
+        self.assertEqual(fresh.character_view("hero")["base"]["negotiation"],"20")
+        self.assertEqual(fresh.milestone_view("hero")["evolution"],
+                         {"points":7,"stages":["stage_one","stage_two","stage_three"],"next_threshold":None})
+
+    def test_evolution_activity_boundaries(self):
+        self.seed_character()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.activity(id,start_tick,end_tick,rate_n,rate_d)
+                VALUES ('evolution_a',0,2,1,1),('evolution_b',2,4,1,1)""")
+            c.execute("""INSERT INTO tycoon.activity_progression VALUES
+                ('evolution_a','hero','evolution_practice'),('evolution_b','hero','later_practice')""")
+        req=self.time_request(0,6)
+        result=self.store.advance_time(req)
+        stages=result["receipt"]["milestone_progress"]["evolution"]
+        self.assertEqual([s["tick"] for s in stages],[2,2,4])
+        self.assertEqual(self.store.character_view("hero")["base"]["negotiation"],"19")
+        self.assertEqual(self.store.advance_time(req),result)
+
+    def test_evolution_verification_detects_drift(self):
+        from tycoon_engine.progression import plan
+        self.seed_character()
+        req=self.effect(0,"evolution_practice")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("DELETE FROM tycoon.system_evolution WHERE stage_id='stage_one'")
+        with self.assertRaisesRegex(StateError,"evolution verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def seed_world(self,belief=None,stage=0):
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.period VALUES ('world_check',2,'fixed',2)")
+            c.execute("INSERT INTO tycoon.world_agenda VALUES ('search','broker','broker_search',0)")
+            c.execute("""INSERT INTO tycoon.world_tension(id,actor_id,target_id,profile,grievance,stage)
+                VALUES ('rival_contract','rival','hero','competition',5,%s)""",(stage,))
+            if belief:
+                c.execute("INSERT INTO tycoon.actor_belief VALUES ('rival','contract',%s,'fixture rumor')",(belief,))
+
+    def test_world_independent_agenda_without_justified_conflict(self):
+        self.seed_world()
+        request=self.time_request(0,6)
+        result=self.store.advance_time(request)
+        world=result["receipt"]["world"]
+        self.assertEqual([r["outcome"] for r in world["checks"]],["@none"]*3)
+        self.assertEqual(world["agendas"][0]["completed_tick"],6)
+        self.assertTrue(world["agendas"][0]["opportunity"])
+        self.assertEqual(self.store.world_view("player")["directives"],[])
+        self.assertEqual(self.store.advance_time(request),result)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.rng_draw").fetchone()[0],0)
+
+    def test_world_directive_persistence_and_withdrawal(self):
+        from uuid import UUID
+        from tycoon_engine.world import ManifestDirective
+        self.seed_world("believes threatened")
+        request=self.time_request(0,6)
+        result=self.store.advance_time(request)
+        checks=result["receipt"]["world"]["checks"]
+        self.assertEqual([r["outcome"] for r in checks],["escalate","@pending","@pending"])
+        self.assertEqual(self.store.advance_time(request),result)
+        self.assertEqual(self.store.world_view("player")["directives"],[])
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        self.assertEqual(len(fresh.world_view()["directives"]),1)
+        manifestation=ManifestDirective(Context(self.identity,1,1,uuid4()),
+            UUID(checks[0]["id"]),"The rival files a contract objection.","fixture")
+        r=fresh.manifest_directive(manifestation)
+        self.assertEqual(fresh.manifest_directive(manifestation),r)
+        # Explicit administrative synthetic fact change, not yet a gameplay operation.
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.actor_belief SET belief='believes settled'")
+        result=fresh.advance_time(self.time_request(2,8))
+        self.assertEqual(result["receipt"]["world"]["checks"][0]["outcome"],"withdraw")
+        self.assertEqual(len(fresh.world_view("player")["directives"]),1)
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT next_counter FROM tycoon.rng_stream WHERE stream='world.conflict'").fetchone()[0],2)
+
+    def test_world_verification_detects_directive_drift(self):
+        self.seed_world("believes threatened")
+        req=self.time_request(0,2)
+        self.store._commit_time(req)
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.world_check SET stage_after=0")
+        with self.assertRaisesRegex(StateError,"world check verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_world_reactive_disclosure_and_private_truth(self):
+        from tycoon_engine.world_development import WorldDevelopment
+        self.seed_world()
+        hidden=WorldDevelopment(Context(self.identity,1,0,uuid4()),"rival_contract",
+            "The contract is under negotiation, unknown to the rival.","gm","fixture")
+        self.assertFalse(self.store.world_development(hidden)["receipt"]["reactive_check"])
+        self.assertEqual(self.store.load(visibility="player")["facts"],[])
+        req=WorldDevelopment(Context(self.identity,1,1,uuid4()),"rival_contract",
+            "The rival hears an inaccurate rumor.","gm","fixture","contract","believes threatened")
+        r=self.store.world_development(req)
+        self.assertEqual(r["receipt"]["world"]["checks"][0]["outcome"],"escalate")
+        self.assertEqual(self.store.world_development(req),r)
+        same=WorldDevelopment(Context(self.identity,1,2,uuid4()),"rival_contract",
+            "The rumor is repeated.","gm","fixture","contract","believes threatened")
+        self.assertFalse(self.store.world_development(same)["receipt"]["reactive_check"])
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT progress FROM tycoon.world_agenda").fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.rng_draw").fetchone()[0],1)
+
+    def test_world_reactive_grievance_change_and_same_tick_guard(self):
+        from tycoon_engine.world_development import WorldDevelopment
+        self.seed_world("believes threatened")
+        quiet=WorldDevelopment(Context(self.identity,1,0,uuid4()),"rival_contract",
+            "A concession reduces grievance.","player","fixture",grievance=1)
+        r=self.store.world_development(quiet)
+        self.assertEqual(r["receipt"]["world"]["checks"][0]["outcome"],"@none")
+        aggravated=WorldDevelopment(Context(self.identity,1,1,uuid4()),"rival_contract",
+            "The rival disputes the concession.","player","fixture",grievance=5)
+        self.assertFalse(self.store.world_development(aggravated)["receipt"]["reactive_check"])
+        r=self.store.advance_time(self.time_request(2,2))
+        self.assertEqual(r["receipt"]["world"]["checks"][0]["outcome"],"escalate")
+        self.assertEqual(len(self.store.load(visibility="player")["facts"]),2)
+
+    def test_world_disclosure_verification_detects_drift(self):
+        from tycoon_engine.world_development import WorldDevelopment,plan
+        self.seed_world()
+        req=WorldDevelopment(Context(self.identity,1,0,uuid4()),"rival_contract",
+            "The rival hears a rumor.","gm","fixture","contract","believes threatened")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.actor_belief SET provenance='altered'")
+        with self.assertRaisesRegex(StateError,"world disclosure verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_world_blocking_directive_preserves_authorized_time(self):
+        from uuid import UUID
+        from tycoon_engine.world import ManifestDirective
+        self.seed_world("believes threatened")
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.world_tension SET profile='immediate'")
+            c.execute("INSERT INTO tycoon.activity(id,start_tick,end_tick,rate_n,rate_d) VALUES ('work',0,8,1,1)")
+        req=self.time_request(0,8)
+        result=self.store.advance_time(req)
+        r=result["receipt"]
+        self.assertEqual((r["tick"],r["remaining"]),(2,6))
+        self.assertEqual(r["pending"]["kind"],"world")
+        self.assertEqual(self.store.time_view()["activities"][0]["progress"],"2")
+        self.assertEqual(self.store.advance_time(req),result)
+        identity=UUID(r["world"]["checks"][0]["id"])
+        with self.assertRaisesRegex(StateError,"requires manifestation"):
+            self.store.advance_time(ResumeTime(Context(self.identity,1,1,uuid4()),r["pending"]["id"],"continue","fixture"))
+        with self.assertRaisesRegex(StateError,"resolve pending"):
+            self.store.record_fact(self.request(revision=1))
+        manifest=ManifestDirective(Context(self.identity,1,1,uuid4()),identity,
+                                  "The rival presents the demand; the player responds.","fixture")
+        self.store.manifest_directive(manifest)
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        resume=ResumeTime(Context(self.identity,1,2,uuid4()),r["pending"]["id"],"continue","fixture")
+        final=fresh.advance_time(resume)
+        self.assertEqual(final["receipt"]["tick"],8)
+        self.assertIsNone(final["receipt"]["pending"])
+        self.assertEqual(fresh.time_view()["activities"][0]["progress"],"8")
+        self.assertEqual(fresh.advance_time(resume),final)
+
+    def test_world_blocking_at_exact_target(self):
+        self.seed_world("believes threatened")
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.world_tension SET profile='immediate'")
+        result=self.store.advance_time(self.time_request(0,2))
+        self.assertEqual(result["receipt"]["remaining"],0)
+        self.assertEqual(result["receipt"]["pending"]["kind"],"world")
+
+    def test_world_reactive_blocking_before_time_advances(self):
+        from tycoon_engine.world_development import WorldDevelopment
+        self.seed_world()
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.world_tension SET profile='immediate'")
+        self.store.world_development(WorldDevelopment(Context(self.identity,1,0,uuid4()),"rival_contract",
+            "Rival hears a rumor.","gm","fixture","contract","believes threatened"))
+        r=self.store.advance_time(self.time_request(1,8))["receipt"]
+        self.assertEqual(r["tick"],0)
+        self.assertEqual(r["pending"]["kind"],"world")
+        self.assertEqual(r["occurrences"],[])
+
+    def test_scene_fresh_session_relevance_and_visibility(self):
+        from tycoon_engine.scene import SetScene,RecordThread
+        req=SetScene(Context(self.identity,1,0,uuid4()),"office",("hero","rival"),"Discuss contract","fixture")
+        self.store.update_scene(req)
+        self.store.update_scene(RecordThread(Context(self.identity,1,1,uuid4()),"contract","office",
+            ("rival",),"Visible negotiation","player","open","fixture"))
+        self.store.update_scene(RecordThread(Context(self.identity,1,2,uuid4()),"remote","elsewhere",
+            ("broker",),"Unrelated story","gm","open","fixture"))
+        self.store.update_scene(RecordThread(Context(self.identity,1,3,uuid4()),"secret","office",
+            ("rival",),"Hidden motive","gm","open","fixture"))
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        gm=fresh.scene_context()
+        self.assertEqual(gm["location"],"office")
+        self.assertEqual({r["id"] for r in gm["threads"]},{"contract","secret"})
+        self.assertEqual(gm["actor_profiles"][1]["id"],"rival")
+        player=fresh.scene_context("player")
+        self.assertEqual([r["id"] for r in player["threads"]],["contract"])
+        self.assertNotIn("actor_profiles",player)
+        self.assertIsNone(player["scene_objective"])
+        self.assertLess(len(json.dumps(gm)),5000)
+        self.assertTrue(fresh.scene_context(limit=1)["threads_truncated"])
+
+    def test_scene_schedule_excludes_entered_appointment(self):
+        from tycoon_engine.scene import SetScene
+        self.store.update_scene(SetScene(Context(self.identity,1,0,uuid4()),"office",("hero",),"Meet","fixture"))
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.appointment VALUES
+                ('first',2,4,true,'upcoming'),('next',6,8,true,'upcoming')""")
+        r=self.store.advance_time(self.time_request(1,8))["receipt"]
+        self.assertEqual(self.store.scene_context()["next_today"]["id"],"first")
+        self.store.advance_time(ResumeTime(Context(self.identity,1,2,uuid4()),r["pending"]["id"],"start","fixture"))
+        scene=self.store.scene_context()
+        self.assertEqual(scene["tick"],6)
+        self.assertEqual(scene["next_today"]["id"],"next")
+        self.assertEqual(scene["current_appointments"],[])
+        self.assertEqual(scene["date_time"],"2030-01-01T00:06")
+
+    def test_scene_required_directive_ignores_ordinary_limit(self):
+        from tycoon_engine.scene import SetScene
+        self.seed_world("believes threatened")
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.world_tension SET profile='immediate'")
+        self.store.update_scene(SetScene(Context(self.identity,1,0,uuid4()),"office",("hero","rival"),"Work","fixture"))
+        self.store.advance_time(self.time_request(1,8))
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        gm=fresh.scene_context(limit=1)
+        self.assertEqual(len(gm["required_directives"]),1)
+        self.assertTrue(gm["required_directives"][0]["blocking"])
+        player=fresh.scene_context("player",limit=1)
+        self.assertEqual(player["pending"],{"kind":"world","tick":2})
+        self.assertEqual(player["manifested_events"],[])
+        self.assertNotIn("required_directives",player)
+
+    def test_scene_verification_detects_anchor_drift(self):
+        from tycoon_engine.scene import SetScene,plan
+        req=SetScene(Context(self.identity,1,0,uuid4()),"office",("hero",),"Work","fixture")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.scene_anchor SET location='wrong'")
+        with self.assertRaisesRegex(StateError,"scene continuity verification failed"):
+            self.store.verify(req.context.request_id)
+        with self.assertRaisesRegex(StateError,"verification required"):
+            self.store.scene_context()
+
+    def test_operation_context_verified_outcome_and_fresh_scene(self):
+        from tycoon_engine.scene import SetScene
+        self.seed_economy()
+        self.store.update_scene(SetScene(Context(self.identity,1,0,uuid4()),"shop",("hero",),"Purchase","fixture"))
+        req=self.benefit_purchase(1,amount=2000,asset="watch")
+        self.store.settle_payment(req)
+        result=self.store.operation_context(req.context.request_id)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(result["outcome"]["benefit_delta_minor"],"666")
+        self.assertEqual(result["outcome"]["title_owner"],"hero")
+        self.assertEqual({r["account_id"]:r["delta"] for r in result["outcome"]["cash_changes"]},
+                         {"issue":"-666","player":"-1334","seller":"2000"})
+        self.assertEqual(result["scene"]["location"],"shop")
+        self.store.advance_time(self.time_request(2,3))
+        old=self.store.operation_context(req.context.request_id)
+        self.assertEqual(old["status"],"historical")
+        self.assertEqual(old["outcome"]["ending_tick"],0)
+        self.assertEqual(old["scene"]["tick"],3)
+        self.assertEqual(old["current_revision"],3)
+        self.assertEqual(old["outcome"],result["outcome"])
+
+    def test_scene_detail_targeted_capabilities_and_private_thread(self):
+        from tycoon_engine.scene import RecordThread
+        self.seed_character()
+        self.store.apply_progression(self.effect(0,"practice"))
+        req=RecordThread(Context(self.identity,1,1,uuid4()),"secret","office",("hero",),
+                         "Hidden motive","gm","open","fixture")
+        self.store.update_scene(req)
+        actor=self.store.scene_detail("actor","hero")["detail"]
+        self.assertEqual(actor["capabilities"]["base"]["negotiation"],"3")
+        self.assertEqual(actor["capabilities"]["ranks"]["negotiation"],"adept")
+        self.assertEqual(self.store.scene_detail("thread","secret")["detail"]["summary"],"Hidden motive")
+        with self.assertRaisesRegex(StateError,"thread not available"):
+            self.store.scene_detail("thread","secret","player")
+        with self.assertRaisesRegex(StateError,"detail not available"):
+            self.store.scene_detail("actor","hero","player")
+        self.assertIn("Synthetic trade",self.store.scene_detail("topic","setting")["detail"]["text"])
+
+    def test_operation_context_rejects_unverified_receipt(self):
+        req=self.request()
+        self.store._commit_fact(req)
+        with self.assertRaisesRegex(StateError,"verification required"):
+            self.store.operation_context(req.context.request_id)
+        self.store.verify(req.context.request_id)
+        result=self.store.operation_context(req.context.request_id)
+        self.assertEqual(result["outcome"]["fact"],req.fact)
+        self.assertEqual(result["outcome"]["opening_tick"],0)
+
+    def test_gameplay_purchase_single_objective_and_replay(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_economy()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        result=game.purchase(ref,"player","seller","CR","20.00","eligible_fixture","fixture","watch")
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(result["outcome"]["benefit_delta_minor"],"666")
+        self.assertEqual(result["outcome"]["title_owner"],"hero")
+        self.assertEqual(result["next_context"]["revision"],1)
+        fresh=Gameplay(CampaignStore(self.runtime,self.identity,self.package))
+        self.assertEqual(fresh.status(ref["request_id"])["status"],"verified")
+        replay=fresh.purchase(ref,"player","seller","CR","20.00","eligible_fixture","fixture","watch")
+        self.assertEqual(replay["outcome"],result["outcome"])
+        conflict=fresh.purchase(ref,"player","seller","CR","21.00","eligible_fixture","fixture","watch")
+        self.assertEqual(conflict["reason"],"request_identity_conflict")
+        self.assertEqual(self.store.load()["revision"],1)
+
+    def test_gameplay_time_decision_and_stale_context(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_time()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        stale=game.load()["next_context"]
+        r=game.advance(ref,12,"fixture")
+        self.assertEqual(r["status"],"blocked")
+        self.assertEqual(r["required_decision"]["choices"],["start"])
+        self.assertEqual(r["scene"]["tick"],5)
+        self.assertEqual(game.advance(stale,12,"fixture")["reason"],"stale_context")
+        final=game.continue_time(r["next_context"],r["required_decision"]["id"],"start","fixture-consent")
+        self.assertEqual(final["status"],"verified")
+        self.assertEqual(final["scene"]["tick"],12)
+        self.assertEqual(game.status(ref["request_id"])["status"],"historical")
+
+    def test_gameplay_unverified_status_is_read_only(self):
+        from tycoon_engine.gameplay import Gameplay
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        req=RecordFact(game._context(ref),"Verified later","player","fixture")
+        self.store._commit_fact(req)
+        self.assertEqual(game.status(ref["request_id"])["status"],"unverified")
+        self.assertTrue(self.store.load()["verification_pending"])
+        r=game.record_fact(ref,req.fact,req.visibility,req.authority_ref)
+        self.assertEqual(r["status"],"verified")
+        self.assertFalse(self.store.load()["verification_pending"])
+
+    def test_gameplay_rejects_imprecise_money_without_mutation(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_economy()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        for amount in ("0.001","1e2","0",20.0):
+            result=game.purchase(ref,"player","seller","CR",amount,"eligible_fixture","fixture")
+            self.assertEqual(result["status"],"rejected")
+        self.assertEqual(game.status(ref["request_id"])["status"],"not_found")
+        self.assertEqual(self.store.load()["revision"],0)
+
+    def test_gameplay_enterprise_objective_resolves_currency(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_enterprise()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        r=game.acquire_equity(ref,"firm","player","seller","1/4","5.00","fixture")
+        self.assertEqual(r["status"],"verified")
+        self.assertEqual(r["outcome"]["enterprise"]["change"]["shares_after"],{"player":"1"})
+        self.assertEqual({a["account_id"]:a["delta"] for a in r["outcome"]["cash_changes"]},
+                         {"player":"-500","seller":"500"})
+        change=game.change_strategy(r["next_context"],"firm","5/2","1/2","1/4","fixture")
+        self.assertEqual(change["status"],"verified")
+        self.assertEqual(change["outcome"]["enterprise"]["change"]["rates_after"],
+                         {"revenue":"5/2","cost":"1/2","distribution":"1/4"})
+        self.assertEqual(game.inspect("wealth","hero")["status"],"verified")
+
+    def test_gameplay_reward_and_breakthrough_objectives(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_character()
+        game=Gameplay(self.store)
+        r=game.progression(game.load()["next_context"],"hero","fixed_practice","fixture")
+        reward=r["outcome"]["rewards"][0]
+        r=game.activate_reward(r["next_context"],reward["reward_id"],"fixture-consent")
+        self.assertEqual(r["outcome"]["reward"]["status"],"delivered")
+        r=game.breakthrough(r["next_context"],"hero","mastery","offer","fixture")
+        self.assertEqual(r["outcome"]["breakthrough"]["status"],"offered")
+        r=game.breakthrough(r["next_context"],"hero","mastery","accept","fixture-consent")
+        self.assertEqual(r["outcome"]["breakthrough"]["status"],"accepted")
+        self.assertEqual(game.inspect("character","hero")["detail"]["base"]["negotiation"],"14")
+        self.assertEqual(self.store.load()["revision"],4)
+
+    def test_gameplay_world_and_thread_objectives(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_world()
+        game=Gameplay(self.store)
+        r=game.develop_world(game.load()["next_context"],"rival_contract",
+            "Rival hears a rumor.","gm","fixture","contract","believes threatened")
+        self.assertTrue(r["outcome"]["development"]["reactive_check"])
+        r=game.record_thread(r["next_context"],"rivalry","office",["rival"],
+            "Rival objects","gm","open","fixture")
+        self.assertEqual(r["outcome"]["thread"]["id"],"rivalry")
+        self.assertEqual(game.inspect("thread","rivalry")["detail"]["summary"],"Rival objects")
+        self.assertEqual(self.store.load()["revision"],2)
+
+    def test_gameplay_composite_purchase_and_enterprise_close(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_enterprise()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        r=game.purchase_and_advance(ref,"player","seller","CR","20.00","eligible_fixture",8,"fixture","watch")
+        self.assertEqual(r["status"],"verified")
+        self.assertEqual(r["outcome"]["purchase_completed"],True)
+        self.assertEqual(r["outcome"]["title_owner"],"hero")
+        self.assertEqual(r["outcome"]["benefit_delta_minor"],"666")
+        self.assertEqual(r["outcome"]["ending_tick"],8)
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"8674"})
+        self.assertEqual(r["outcome"]["enterprise"]["count"],2)
+        self.assertEqual(self.store.load()["revision"],1)
+        replay=game.purchase_and_advance(ref,"player","seller","CR","20.00","eligible_fixture",8,"fixture","watch")
+        self.assertEqual(replay["outcome"],r["outcome"])
+        refund=game.refund(r["next_context"],ref["request_id"],"CR","20.00","fixture")
+        self.assertEqual(refund["status"],"verified")
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10008"})
+
+    def test_gameplay_composite_purchase_and_interrupt(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_economy()
+        self.seed_time()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        r=game.purchase_and_advance(ref,"player","seller","CR","20.00","eligible_fixture",12,"fixture","watch")
+        self.assertEqual(r["status"],"blocked")
+        self.assertTrue(r["outcome"]["purchase_completed"])
+        self.assertEqual(r["scene"]["tick"],5)
+        self.assertEqual(r["outcome"]["remaining"],7)
+        final=game.continue_time(r["next_context"],r["required_decision"]["id"],"start","fixture-consent")
+        self.assertEqual(final["status"],"verified")
+        self.assertEqual(final["scene"]["tick"],12)
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"8666"})
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.settlement WHERE kind='purchase'").fetchone()[0],1)
+
+    def test_gameplay_composite_unfunded_rolls_back(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_enterprise(funded=False)
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        r=game.purchase_and_advance(ref,"player","seller","CR","20.00","eligible_fixture",8,"fixture","watch")
+        self.assertEqual(r["status"],"rejected")
+        self.assertEqual(self.store.load()["revision"],0)
+        self.assertEqual(self.store.time_view()["tick"],0)
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+        self.assertEqual(game.status(ref["request_id"])["status"],"not_found")
+
+    def test_gameplay_composite_opening_boundary_prevents_purchase(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_economy()
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.appointment VALUES ('immediate',0,2,true,'upcoming')")
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        r=game.purchase_and_advance(ref,"player","seller","CR","20.00","eligible_fixture",8,"fixture","watch")
+        self.assertEqual(r["status"],"rejected")
+        self.assertEqual(self.store.load()["revision"],0)
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+
+    def test_gameplay_schedule_configured_activity_and_completion(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_character()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        r=game.schedule_activity(ref,"negotiation_practice","hero",0,4,"fixture")
+        self.assertEqual(r["status"],"verified")
+        self.assertEqual(r["scene"]["tick"],0)
+        self.assertEqual(r["outcome"]["scheduled"]["completion_effect"],"practice")
+        replay=game.schedule_activity(ref,"negotiation_practice","hero",0,4,"fixture")
+        self.assertEqual(replay["outcome"],r["outcome"])
+        rejected=game.schedule_activity(r["next_context"],"negotiation_practice","hero",1,4,"fixture")
+        self.assertEqual(rejected["status"],"rejected")
+        r=game.schedule_activity(r["next_context"],"passive_study","hero",0,4,"fixture")
+        self.assertEqual(r["status"],"verified")
+        r=game.advance(r["next_context"],4,"fixture")
+        self.assertEqual(r["status"],"verified")
+        self.assertEqual(self.store.character_view("hero")["base"],{"negotiation":"4","stamina":"3"})
+        self.assertEqual(self.store.load()["revision"],3)
+
+    def test_gameplay_schedule_appointment_and_interrupt(self):
+        from tycoon_engine.gameplay import Gameplay
+        game=Gameplay(self.store)
+        r=game.schedule_appointment(game.load()["next_context"],"Meeting",2,3,True,"fixture")
+        self.assertEqual(r["status"],"verified")
+        identity=r["outcome"]["scheduled"]["id"]
+        self.assertEqual(r["scene"]["next_today"]["id"],identity)
+        rejected=game.schedule_appointment(r["next_context"],"Overlap",3,2,True,"fixture")
+        self.assertEqual(rejected["status"],"rejected")
+        r=game.advance(r["next_context"],7,"fixture")
+        self.assertEqual(r["status"],"blocked")
+        self.assertEqual(r["scene"]["tick"],2)
+        self.assertEqual(r["required_decision"]["choices"],["start"])
+        r=game.continue_time(r["next_context"],r["required_decision"]["id"],"start","fixture")
+        self.assertEqual(r["status"],"verified")
+        self.assertEqual(r["scene"]["tick"],7)
+
+    def test_schedule_verification_detects_binding_drift(self):
+        from tycoon_engine.scheduling import ScheduleActivity,plan
+        self.seed_character()
+        req=ScheduleActivity(Context(self.identity,1,0,uuid4()),"negotiation_practice","hero",0,4,"fixture")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.activity_progression SET effect_id='boost'")
+        with self.assertRaisesRegex(StateError,"schedule binding verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    def test_gameplay_form_enterprise_and_autonomous_close(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_economy()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        r=game.form_enterprise(ref,"newfirm","player","seller","manager","20.00","10","2","1/2","fixture")
+        self.assertEqual(r["status"],"verified")
+        f=r["outcome"]["formation"]
+        self.assertEqual(f["shares"],{"player":"1"})
+        self.assertIsNone(f["valuation"])
+        self.assertTrue(f["period_created"])
+        self.assertEqual(f["balances"],{"player":"8000","enterprise:newfirm":"2000"})
+        self.assertEqual(game.form_enterprise(ref,"newfirm","player","seller","manager","20.00","10","2","1/2","fixture")["outcome"],r["outcome"])
+        r=game.advance(r["next_context"],4,"fixture")
+        self.assertEqual(r["status"],"verified")
+        self.assertEqual(r["outcome"]["enterprise"]["totals_minor"],
+                         {"CR":{"revenue":"40","costs":"8","distributed":"16"}})
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"8016"})
+        self.assertEqual(self.store.holdings("newfirm")["cash_minor"],{"CR":"2016"})
+        self.assertEqual(self.store.wealth("hero")["unknown_equity_count"],1)
+
+    def test_gameplay_form_enterprise_reuses_cadence_and_rejects_shortfall(self):
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_enterprise()
+        game=Gameplay(self.store)
+        ref=game.load()["next_context"]
+        bad=game.form_enterprise(ref,"newfirm","player","market","manager","1000.00","10","2","1/2","fixture")
+        self.assertEqual(bad["status"],"rejected")
+        self.assertEqual(self.store.load()["revision"],0)
+        r=game.form_enterprise(ref,"newfirm","player","market","manager","10.00","10","2","1/2","fixture")
+        self.assertEqual(r["status"],"verified")
+        self.assertFalse(r["outcome"]["formation"]["period_created"])
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.period").fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.enterprise").fetchone()[0],2)
+
+    def test_formation_verification_detects_ownership_drift(self):
+        from tycoon_engine.formation import FormEnterprise,plan
+        self.seed_economy()
+        req=FormEnterprise(Context(self.identity,1,0,uuid4()),"newfirm","player","seller","manager",2000,"10","2","1/2","fixture")
+        self.store._commit(req,lambda c,s:plan(c,s,req,self.package))
+        with psycopg.connect(self.owner) as c:
+            c.execute("UPDATE tycoon.account SET control_id='incorrect' WHERE id='enterprise:newfirm'")
+        with self.assertRaisesRegex(StateError,"formation ownership verification failed"):
+            self.store.verify(req.context.request_id)
+        self.assertTrue(self.store.load()["verification_pending"])
+
+    async def mcp_result(self,client,name,arguments):
+        """Read the actual legacy MCP reply, including JSON text content.
+
+        An absent structuredContent field is permitted by the protocol.
+        An error, malformed payload or non-object response is not a pass.
+        """
+        result=await client.call_tool(name,arguments)
+        self.assertFalse(result.is_error,str(result.content))
+        data=result.structured_content
+        if data is None:
+            self.assertEqual(len(result.content),1)
+            content=result.content[0]
+            self.assertEqual(content.type,"text")
+            data=json.loads(content.text)
+        self.assertIsInstance(data,dict)
+        return data
+
+    def test_mcp_gameplay_purchase_replay_and_typed_contract(self):
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        self.seed_economy()
+        server=build_test_server(Gameplay(self.store))
+        async def run():
+            async with Client(server,mode="legacy") as client:
+                listing=await client.list_tools()
+                tools={t.name:t for t in listing.tools}
+                self.assertEqual(set(tools),{"load","inspect","operation_status","time","commerce",
+                                             "enterprise","character","system","world","narrative"})
+                # Read-only and mutation annotations reflect actual side effects.
+                self.assertTrue(tools["load"].annotations.read_only_hint)
+                self.assertFalse(tools["commerce"].annotations.read_only_hint)
+                initial=await self.mcp_result(client,"load",{})
+                ref=initial["next_context"]
+                action={"kind":"purchase","payer":"player","recipient":"seller","currency":"CR",
+                        "amount":"20.00","purpose":"eligible_fixture","authority_ref":"fixture","asset_id":"watch"}
+                result=await self.mcp_result(client,"commerce",{"ref":ref,"action":action})
+                self.assertEqual(result["status"],"verified")
+                self.assertEqual(result["outcome"]["benefit_delta_minor"],"666")
+                replay=await self.mcp_result(client,"commerce",{"ref":ref,"action":action})
+                self.assertEqual(replay["outcome"],result["outcome"])
+                status=await self.mcp_result(client,"operation_status",{"request_id":ref["request_id"]})
+                self.assertEqual(status["status"],"verified")
+                detail=await self.mcp_result(client,"inspect",{"topic":"holdings","subject":"hero"})
+                self.assertEqual(detail["detail"]["cash_minor"],{"CR":"8666"})
+        asyncio.run(run())
+        self.assertEqual(self.store.load()["revision"],1)
+
+    def test_mcp_time_decision_and_continuation(self):
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        self.seed_time()
+        async def run():
+            async with Client(build_test_server(Gameplay(self.store)),mode="legacy") as client:
+                ref=(await self.mcp_result(client,"load",{}))["next_context"]
+                result=await self.mcp_result(client,"time",{"ref":ref,"action":{"kind":"advance","target":12,
+                    "authority_ref":"fixture"}})
+                self.assertEqual(result["status"],"blocked")
+                final=await self.mcp_result(client,"time",{"ref":result["next_context"],
+                    "action":{"kind":"continue","pending_id":result["required_decision"]["id"],
+                              "decision":"start","authority_ref":"fixture-consent"}})
+                self.assertEqual(final["scene"]["tick"],12)
+                self.assertEqual(final["status"],"verified")
+        asyncio.run(run())
+
+    def test_mcp_typed_actions_reject_unknown_fields(self):
+        from pydantic import ValidationError,TypeAdapter
+        from tycoon_engine.mcp_adapter import CommerceAction,Reference
+        adapter=TypeAdapter(CommerceAction)
+        action={"kind":"purchase","payer":"player","recipient":"seller","currency":"CR",
+                "amount":"20.00","purpose":"fixture","authority_ref":"fixture"}
+        for invalid in ({**action,"amount":20.0},{**action,"sql":"SELECT 1"},
+                        {**action,"kind":"arbitrary"}):
+            with self.assertRaises(ValidationError):
+                adapter.validate_python(invalid)
+        with self.assertRaises(ValidationError):
+            Reference.model_validate({"campaign_id":str(self.identity),"module_digest":self.package.digest,
+                                      "generation":1,"revision":False,"request_id":str(uuid4())})
+        self.assertEqual(self.store.load()["revision"],0)
+
+    def bind_fixture_gm(self,principal="gm",kinds=("record_fact",)):
+        from tycoon_engine.authority import bind_gm
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds) VALUES (%s,%s,%s,%s)",
+                      (principal,self.role,self.identity,list(kinds)))
+        return bind_gm(self.runtime,self.identity,self.package,verified_principal=principal)
+
+    def test_authorized_gm_scope_and_revocation(self):
+        from tycoon_engine.authority import bind_gm
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_economy()
+        with self.assertRaisesRegex(StateError,"GM access denied"):
+            bind_gm(self.runtime,self.identity,self.package,verified_principal="unregistered")
+        store=self.bind_fixture_gm()
+        game=Gameplay(store)
+        ref=game.load()["next_context"]
+        result=game.purchase(ref,"player","seller","CR","20.00","eligible_fixture","fixture","watch")
+        self.assertEqual(result["status"],"rejected")
+        self.assertEqual(self.store.load()["revision"],0)
+        r=game.record_fact(ref,"Authorized fact","gm","fixture")
+        self.assertEqual(r["status"],"verified")
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT principal FROM tycoon.operation_principal").fetchone()[0],"gm")
+            c.execute("UPDATE tycoon.gm_grant SET enabled=false")
+        self.assertEqual(game.load()["status"],"unavailable")
+        with self.assertRaisesRegex(StateError,"GM access denied"):
+            store.record_fact(self.request(revision=1))
+        self.assertEqual(self.store.load()["revision"],1)
+
+    def test_authorized_replay_requires_original_principal(self):
+        a=self.bind_fixture_gm("alice")
+        b=self.bind_fixture_gm("bob")
+        req=self.request()
+        r=a.record_fact(req)
+        self.assertEqual(a.record_fact(req),r)
+        with self.assertRaisesRegex(StateError,"another principal"):
+            b.record_fact(req)
+        with self.assertRaisesRegex(StateError,"another principal"):
+            b.verify(req.context.request_id)
+        self.assertEqual(self.store.load()["revision"],1)
+
+    def test_runtime_cannot_grant_authority_or_change_audit(self):
+        store=self.bind_fixture_gm()
+        store.record_fact(self.request())
+        for statement in ("UPDATE tycoon.gm_grant SET allowed_kinds=ARRAY['payment']",
+                          "DELETE FROM tycoon.operation_principal",
+                          "UPDATE tycoon.operation_principal SET principal='other'"):
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                with psycopg.connect(self.runtime) as c:
+                    c.execute(statement)
+
+    def test_checkpoint_restore_rehearsal_preserves_rng_and_continuation(self):
+        from tempfile import TemporaryDirectory
+        from tycoon_engine.checkpoint import capture,restore_rehearsal
+        from tycoon_engine.authority import bind_gm
+        self.seed_character()
+        self.seed_time()
+        self.bind_fixture_gm("checkpoint-gm",("record_fact",))
+        reward=self.effect(0,"fixed_practice")
+        self.store.apply_progression(reward)
+        advance=self.time_request(1,12)
+        first=self.store.advance_time(advance)
+        self.assertEqual(first["receipt"]["tick"],5)
+        target="tycoon_restore_"+uuid4().hex
+        with psycopg.connect(ADMIN,autocommit=True) as c:
+            c.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target)))
+            c.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(target)))
+            c.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(target),sql.Identifier(self.role)))
+        def cleanup():
+            with psycopg.connect(ADMIN,autocommit=True) as c:
+                c.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(target)))
+        self.addCleanup(cleanup)
+        restored_owner=make_conninfo(self.owner,dbname=target)
+        restored_runtime=make_conninfo(self.runtime,dbname=target)
+        commit="a"*40
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"checkpoint"
+            m=capture(self.owner,path,expected_campaign=self.identity,source_commit=commit)
+            self.assertEqual(m["binding"]["revision"],2)
+            with self.assertRaisesRegex(StateError,"separate disposable"):
+                restore_rehearsal(self.owner,path,expected_campaign=self.identity,expected_source_commit=commit)
+            r=restore_rehearsal(restored_owner,path,expected_campaign=self.identity,expected_source_commit=commit)
+            self.assertEqual(r["status"],"verified_rehearsal")
+            with self.assertRaisesRegex(StateError,"not empty"):
+                restore_rehearsal(restored_owner,path,expected_campaign=self.identity,expected_source_commit=commit)
+        restored=CampaignStore(restored_runtime,self.identity,self.package)
+        self.assertEqual(restored.advance_time(advance),first)
+        resume=ResumeTime(Context(self.identity,1,2,uuid4()),first["receipt"]["pending"]["id"],"start","fixture")
+        self.assertEqual(restored.advance_time(resume),self.store.advance_time(resume))
+        second=self.effect(3,"fixed_practice")
+        self.assertEqual(restored.apply_progression(second),self.store.apply_progression(second))
+        with psycopg.connect(self.owner) as a,psycopg.connect(restored_owner) as b:
+            query="SELECT stream,counter,selected FROM tycoon.rng_draw ORDER BY stream,counter"
+            self.assertEqual(a.execute(query).fetchall(),b.execute(query).fetchall())
+        gm=bind_gm(restored_runtime,self.identity,self.package,verified_principal="checkpoint-gm")
+        self.assertEqual(gm.load()["revision"],4)
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            with psycopg.connect(restored_runtime) as c:
+                c.execute("UPDATE tycoon.gm_grant SET enabled=false")
+
+    def test_checkpoint_refuses_unverified_and_tampered_archive(self):
+        from tempfile import TemporaryDirectory
+        from tycoon_engine.checkpoint import capture,restore_rehearsal
+        req=self.request()
+        self.store._commit_fact(req)
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"checkpoint"
+            with self.assertRaisesRegex(StateError,"requires verified"):
+                capture(self.owner,path,expected_campaign=self.identity,source_commit="a"*40)
+            self.assertFalse(path.exists())
+            self.store.verify(req.context.request_id)
+            capture(self.owner,path,expected_campaign=self.identity,source_commit="a"*40)
+            with (path/"campaign.dump").open("ab") as f:
+                f.write(b"tampered")
+            with self.assertRaisesRegex(StateError,"archive mismatch"):
+                restore_rehearsal(self.owner,path,expected_campaign=self.identity,expected_source_commit="a"*40)
+
+    def test_schema_v1_upgrade_preserves_existing_state(self):
+        from tempfile import TemporaryDirectory
+        from tycoon_engine.checkpoint import capture
+        from tycoon_engine.migration import migrate_v1_rehearsal
+        self.seed_economy()
+        self.seed_character()
+        # A representative old-format verified fact and receipt.
+        from tycoon_engine.persistence import canonical,digest
+        from psycopg.types.json import Jsonb
+        req=self.request()
+        payload=req.payload()
+        receipt=self.store._receipt(self.identity,1,1,0,req.context.request_id,req.fact,req.visibility)
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.operation
+                (request_id,generation,base_revision,result_revision,payload,payload_hash,receipt,verified)
+                VALUES (%s,1,0,1,%s,%s,%s,true)""",
+                (req.context.request_id,payload,digest(payload),Jsonb(receipt)))
+            c.execute("INSERT INTO tycoon.narrative_fact VALUES (%s,0,%s,%s)",
+                      (req.context.request_id,req.fact,req.visibility))
+            c.execute("UPDATE tycoon.campaign SET revision=1")
+        with self.assertRaisesRegex(StateError,"binding mismatch"):
+            self.store.load()
+        with TemporaryDirectory() as tmp:
+            m=capture(self.owner,Path(tmp)/"old",expected_campaign=self.identity,source_commit="a"*40)
+            result=migrate_v1_rehearsal(self.owner,checkpoint_manifest=m)
+            self.assertEqual(result["binding"]["schema_version"],2)
+            with self.assertRaisesRegex(StateError,"binding mismatch"):
+                migrate_v1_rehearsal(self.owner,checkpoint_manifest=m)
+        self.assertEqual(self.store.load()["facts"][0]["fact"],req.fact)
+        self.assertEqual(self.store.holdings("hero")["cash_minor"],{"CR":"10000"})
+        self.assertEqual(self.store.record_fact(req)["status"],"verified")
+        self.assertEqual(self.store.record_fact(self.request(revision=1))["status"],"verified")
+
+    def test_generation_rehearsal_invalidates_old_references_and_keeps_opening_time(self):
+        from tempfile import TemporaryDirectory
+        from tycoon_engine.checkpoint import capture
+        from tycoon_engine.migration import invalidate_generation_rehearsal
+        from tycoon_engine.gameplay import Gameplay
+        self.seed_economy()
+        game=Gameplay(self.store)
+        old=game.advance(game.load()["next_context"],3,"fixture")
+        self.assertEqual(old["status"],"verified")
+        stale=old["next_context"]
+        with TemporaryDirectory() as tmp:
+            m=capture(self.owner,Path(tmp)/"checkpoint",expected_campaign=self.identity,source_commit="a"*40)
+            r=invalidate_generation_rehearsal(self.owner,checkpoint_manifest=m,reason="Synthetic restore cutover",
+                                             minimum_generation=5)
+            self.assertEqual(r["binding"]["generation"],6)
+            self.assertEqual(r["binding"]["revision"],1)
+            self.assertEqual(r["binding"]["tick"],3)
+        self.assertEqual(game.record_fact(stale,"Old context","player","fixture")["status"],"rejected")
+        self.assertEqual(game.status(old["request_id"])["status"],"previous_generation")
+        result=game.purchase_and_advance(game.load()["next_context"],"player","seller","CR","20.00",
+                                          "eligible_fixture",8,"fixture","watch")
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(result["outcome"]["opening_tick"],3)
+        self.assertEqual(result["outcome"]["ending_tick"],8)
+        self.assertEqual(result["outcome"]["benefit_delta_minor"],"666")
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT generation,previous_generation,tick FROM tycoon.generation_transition").fetchone(),(6,1,3))
+
+    def test_authorized_mcp_cross_domain_objective_and_replay(self):
+        import asyncio
+        from uuid import UUID
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        self.seed_enterprise()
+        self.seed_character()
+        self.seed_world()
+        gm=self.bind_fixture_gm("owner-gm",("schedule_activity","purchase_and_advance","progression_effect","activate_reward"))
+        other=self.bind_fixture_gm("other-gm",("purchase_and_advance",))
+        async def run():
+            async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
+                scene=await self.mcp_result(client,"load",{})
+                scheduled=await self.mcp_result(client,"time",{"ref":scene["next_context"],"action":{
+                    "kind":"schedule_activity","template_id":"negotiation_practice","actor_id":"hero",
+                    "start":0,"duration":4,"authority_ref":"fixture"}})
+                self.assertEqual(scheduled["status"],"verified")
+                ref=scheduled["next_context"]
+                action={"kind":"purchase_and_advance","payer":"player","recipient":"seller",
+                        "currency":"CR","amount":"20.00","purpose":"eligible_fixture","target":8,
+                        "authority_ref":"fixture","asset_id":"watch"}
+                result=await self.mcp_result(client,"commerce",{"ref":ref,"action":action})
+                self.assertEqual(result["status"],"verified")
+                self.assertEqual(result["outcome"]["ending_tick"],8)
+                self.assertEqual(result["outcome"]["benefit_delta_minor"],"666")
+                self.assertEqual(result["outcome"]["enterprise"]["count"],2)
+                self.assertEqual(result["outcome"]["world_check_count"],4)
+                self.assertEqual(result["outcome"]["applied_effects"],[{"actor_id":"hero","effect_id":"practice","count":1}])
+                self.assertEqual(result["scene"]["revision"],2)
+                self.assertLess(len(json.dumps(result)),15000)
+                # Lost response: same exact request, fresh client/service.
+                async with Client(build_test_server(Gameplay(other)),mode="legacy") as unauthorized:
+                    denied=await self.mcp_result(unauthorized,"commerce",{"ref":ref,"action":action})
+                    self.assertEqual(denied["status"],"denied")
+                    self.assertNotIn("outcome",denied)
+                    status=await self.mcp_result(unauthorized,"operation_status",{"request_id":ref["request_id"]})
+                    self.assertEqual(status["status"],"denied")
+                with self.assertRaisesRegex(StateError,"another principal"):
+                    other.operation_context(UUID(ref["request_id"]))
+            async with Client(build_test_server(Gameplay(gm)),mode="legacy") as restarted:
+                replay=await self.mcp_result(restarted,"commerce",{"ref":ref,"action":action})
+                self.assertEqual(replay["outcome"],result["outcome"])
+                self.assertEqual(replay["scene"]["revision"],2)
+                read=await self.mcp_result(restarted,"inspect",{"topic":"character","subject":"hero"})
+                self.assertEqual(read["detail"]["base"],{"negotiation":"3","stamina":"3"})
+                balance=await self.mcp_result(restarted,"inspect",{"topic":"holdings","subject":"hero"})
+                self.assertEqual(balance["detail"]["cash_minor"],{"CR":"8674"})
+        asyncio.run(run())
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT principal,count(*) FROM tycoon.operation_principal GROUP BY principal").fetchall(),[("owner-gm",2)])
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.settlement WHERE kind='purchase'").fetchone()[0],1)
+
+    def initialized_module(self, *, invalid=False, unknown_period=False):
+        import shutil
+        from tempfile import TemporaryDirectory
+        tmp=TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name)/"module"
+        shutil.copytree(ROOT/"tests/fixtures/trade",root)
+        cfg=json.loads((root/"time.json").read_text())
+        cfg.pop("period_mode",None)
+        cfg["period_handlers"]={"enterprise_close":"enterprise","world_check":"world"}
+        if invalid:
+            cfg["activity_templates"]["negotiation_practice"]["completion_effect"]="missing"
+        (root/"time.json").write_text(json.dumps(cfg))
+        initial={
+            "characters":[{"id":"hero","name":"Hero"}],
+            "accounts":[{"id":i,"owner_id":o,"control_id":o,"currency":"CR","kind":k}
+                for i,o,k in [("issue","world","issuance"),("player","hero","ordinary"),
+                              ("seller","merchant","ordinary"),("market","market","ordinary")]],
+            "openings":[{"payer":"issue","recipient":i,"currency":"CR","amount_minor":a}
+                for i,a in [("player",10000),("seller",1000),("market",10000)]],
+            "assets":[{"id":"watch","owner_id":"merchant","name":"Watch","category":"personal"}],
+            "periods":[{"id":"world_check","next_tick":2,"cadence":"fixed","interval_ticks":2}],
+            "agendas":[{"id":"search","actor_id":"broker","profile":"broker_search"}],
+            "tensions":[{"id":"rival_contract","actor_id":"rival","target_id":"hero",
+                         "profile":"competition","grievance":5,"stage":0}]}
+        if unknown_period:
+            initial["periods"].append({"id":"unknown","next_tick":1,"cadence":"fixed","interval_ticks":1})
+        (root/"initial.json").write_text(json.dumps(initial))
+        return load_package(root)
+
+    def test_module_initialization_and_real_handlers(self):
+        from tycoon_engine.persistence import initialize_campaign
+        from tycoon_engine.formation import FormEnterprise
+        package=self.initialized_module()
+        initialize_campaign(self.owner,self.identity,package)
+        store=CampaignStore(self.runtime,self.identity,package)
+        self.assertEqual(store.holdings("hero")["cash_minor"],{"CR":"10000"})
+        self.assertEqual(store.character_view("hero")["base"],{"negotiation":"1","stamina":"4"})
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT sum(balance) FROM tycoon.account").fetchone()[0],0)
+        result=store.form_enterprise(FormEnterprise(Context(self.identity,1,0,uuid4()),
+            "firm","player","market","hero",100,"10/3","1/2","1/2","fixture"))
+        self.assertEqual(result["status"],"verified")
+        request=self.time_request(1,8)
+        result=store.advance_time(request)
+        self.assertEqual(result["receipt"]["enterprise"]["count"],2)
+        self.assertEqual(len(result["receipt"]["world"]["checks"]),4)
+        self.assertEqual(result["receipt"]["world"]["agendas"][0]["completed_tick"],6)
+        self.assertEqual(store.advance_time(request),result)
+
+    def test_module_initialization_rejects_bad_reference(self):
+        from tycoon_engine.persistence import initialize_campaign
+        with self.assertRaisesRegex(StateError,"invalid pinned activity reference"):
+            initialize_campaign(self.owner,self.identity,self.initialized_module(invalid=True))
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.campaign").fetchone()[0],0)
+
+    def test_module_initialization_rejects_unknown_period_atomically(self):
+        from tycoon_engine.persistence import initialize_campaign
+        with self.assertRaisesRegex(StateError,"unconfigured period handler"):
+            initialize_campaign(self.owner,self.identity,self.initialized_module(unknown_period=True))
+        with psycopg.connect(self.owner) as c:
+            for table in ("campaign","account","posting","character","period"):
+                self.assertEqual(c.execute("SELECT count(*) FROM tycoon."+table).fetchone()[0],0)

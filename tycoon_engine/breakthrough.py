@@ -1,0 +1,131 @@
+"""Durable voluntary advancement offers, with configured prerequisites.
+
+Reservation never applies the effect. Explicit acceptance rechecks eligibility.
+Decline is final for this one-time rule; repeatable rules are not inferred.
+"""
+from dataclasses import dataclass
+from uuid import uuid5
+
+from .persistence import Context, StateError, canonical, digest
+from .time_store import _payload
+from .progression import definitions, exact, text, read, snapshot, transition, persist_transition
+
+
+@dataclass(frozen=True)
+class ReserveBreakthrough:
+    context: Context
+    actor_id: str
+    rule_id: str
+    authority_ref: str
+
+    def payload(self):
+        return _payload(self,"reserve_breakthrough",actor_id=text(self.actor_id),
+                        rule_id=text(self.rule_id))
+
+
+@dataclass(frozen=True)
+class ResolveBreakthrough:
+    context: Context
+    actor_id: str
+    rule_id: str
+    decision: str
+    authority_ref: str
+
+    def payload(self):
+        if self.decision not in ("accept","decline"):
+            raise StateError("explicit breakthrough decision required")
+        return _payload(self,"resolve_breakthrough",actor_id=text(self.actor_id),
+                        rule_id=text(self.rule_id),decision=self.decision)
+
+
+def rules(package):
+    definitions(package)
+    return package.configuration["progression"].get("breakthroughs",{})
+
+
+def eligible(state,rule):
+    return all(exact(state[0][k])>=exact(v) for k,v in rule["requires"].items())
+
+
+def view(conn,binding,package,actor_id):
+    state=read(conn,package,actor_id,binding["tick"])
+    existing={r["rule_id"]:r["status"] for r in conn.execute(
+        "SELECT rule_id,status FROM tycoon.breakthrough WHERE actor_id=%s",(actor_id,)).fetchall()}
+    return [{"rule_id":key,"status":existing.get(key,"eligible"),
+             "eligible":eligible(state,rule)}
+            for key,rule in sorted(rules(package).items())
+            if key in existing or eligible(state,rule)]
+
+
+def plan(conn,binding,request,package):
+    rule=rules(package).get(request.rule_id)
+    if not rule:
+        raise StateError("unknown breakthrough")
+    tick=binding["tick"]
+    actor=request.actor_id
+    source=uuid5(binding["campaign_id"],canonical(["breakthrough",actor,request.rule_id]))
+    existing=conn.execute("SELECT * FROM tycoon.breakthrough WHERE actor_id=%s AND rule_id=%s",
+                          (actor,request.rule_id)).fetchone()
+    before=read(conn,package,actor,tick)
+    after=before
+    changes=[]
+    if isinstance(request,ReserveBreakthrough):
+        if existing:
+            raise StateError("breakthrough already reserved or resolved")
+        if not eligible(before,rule):
+            raise StateError("breakthrough prerequisites not met")
+        status="offered"
+    else:
+        if not existing or existing["status"]!="offered" or existing["source_id"]!=source:
+            raise StateError("no unresolved breakthrough")
+        status="accepted" if request.decision=="accept" else "declined"
+        if status=="accepted":
+            if not eligible(before,rule):
+                raise StateError("breakthrough prerequisites no longer met")
+            after,changes=transition(package,before,rule["effect"],source,tick,reserved=True)
+    details={"kind":"breakthrough","actor_id":actor,"rule_id":request.rule_id,
+             "source_id":str(source),"status":status,"rank_changes":changes,
+             "state_digest":digest(canonical(snapshot(package,after,tick)))}
+    def apply():
+        if status=="offered":
+            conn.execute("""INSERT INTO tycoon.breakthrough
+                (actor_id,rule_id,source_id,offered_request,offered_tick,status)
+                VALUES (%s,%s,%s,%s,%s,'offered')""",
+                (actor,request.rule_id,source,request.context.request_id,tick))
+        else:
+            if status=="accepted":
+                persist_transition(conn,request.context.request_id,actor,rule["effect"],source,tick,before,after)
+            if conn.execute("""UPDATE tycoon.breakthrough SET status=%s,resolved_request=%s
+                WHERE actor_id=%s AND rule_id=%s AND status='offered'""",
+                (status,request.context.request_id,actor,request.rule_id)).rowcount!=1:
+                raise StateError("breakthrough resolution conflict")
+    return tick,True,details,apply
+
+
+def verify(conn,binding,op,data,package):
+    r=op["receipt"]
+    actor,rule_id=data["actor_id"],data["rule_id"]
+    rule=rules(package)[rule_id]
+    source=uuid5(binding["campaign_id"],canonical(["breakthrough",actor,rule_id]))
+    row=conn.execute("SELECT * FROM tycoon.breakthrough WHERE actor_id=%s AND rule_id=%s",
+                     (actor,rule_id)).fetchone()
+    status=("offered" if data["kind"]=="reserve_breakthrough" else
+            "accepted" if data["decision"]=="accept" else "declined")
+    if (not row or row["source_id"]!=source or row["status"]!=status
+        or r["source_id"]!=str(source) or r["status"]!=status
+        or r["actor_id"]!=actor or r["rule_id"]!=rule_id
+        or (status=="offered" and (row["offered_request"]!=op["request_id"]
+            or row["offered_tick"]!=binding["tick"]))
+        or (status!="offered" and row["resolved_request"]!=op["request_id"])):
+        raise StateError("breakthrough verification failed")
+    application=conn.execute("SELECT * FROM tycoon.progression_application WHERE source_id=%s",
+                             (source,)).fetchone()
+    if status=="accepted":
+        if (not application or application["actor_id"]!=actor or application["effect_id"]!=rule["effect"]
+            or application["request_id"]!=op["request_id"] or application["tick"]!=binding["tick"]):
+            raise StateError("breakthrough effect verification failed")
+    elif application:
+        raise StateError("unaccepted breakthrough applied")
+    state=read(conn,package,actor,binding["tick"])
+    if digest(canonical(snapshot(package,state,binding["tick"])))!=r["state_digest"]:
+        raise StateError("breakthrough state verification failed")

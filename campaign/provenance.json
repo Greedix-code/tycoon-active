@@ -1,0 +1,104 @@
+{
+  "campaign": "tycoon-iii",
+  "assembly_date": "2026-12-17",
+  "assembly_only": true,
+  "engine": {
+    "repository": "Greedix-code/tycoon-engine",
+    "version": "0.1.0-dev",
+    "tested_source_commit": "6ed5798d8a6cf97e757b7a3acae801bf2d7e094e",
+    "guidance_commit": "d56a94adca6a16b6ed06400776d071f0afa75b68",
+    "baseline_test_evidence": {
+      "passed": 129,
+      "total": 129,
+      "run": 50068056654
+    },
+    "source_paths": [
+      "tycoon_engine/",
+      "sql/",
+      "tests/",
+      "requirements.txt"
+    ],
+    "guidance_paths": [
+      "guardrails/",
+      "ENGINE-README.md",
+      ".gitignore"
+    ],
+    "workflow_installed": false
+  },
+  "library": {
+    "repository": "Greedix-code/tycoon-design-library",
+    "commit": "4374443360bd6a8370698f880064075f35e8ceed",
+    "selected_modules": [
+      {
+        "slug": "system",
+        "name": "System 001",
+        "version": "1.0",
+        "path": "modules/system/system-001/"
+      },
+      {
+        "slug": "world",
+        "name": "Veiled Horizons",
+        "version": "1.0",
+        "path": "modules/world/world-001/"
+      },
+      {
+        "slug": "protagonist",
+        "name": "Adrian Vale",
+        "version": "1.0",
+        "path": "modules/protagonist/protagonist-001/"
+      },
+      {
+        "slug": "progression",
+        "name": "Ascendant Pathways",
+        "version": "1.0",
+        "path": "modules/progression/progression-001/"
+      },
+      {
+        "slug": "economy",
+        "name": "Meridian Commerce",
+        "version": "1.0",
+        "path": "modules/economy/economy-001/"
+      },
+      {
+        "slug": "narrative",
+        "name": "Living Chronicle",
+        "version": "1.0",
+        "path": "modules/narrative/narrative-001/"
+      },
+      {
+        "slug": "characters",
+        "name": "Independent Lives",
+        "version": "1.0",
+        "path": "modules/characters/characters-001/"
+      },
+      {
+        "slug": "activities",
+        "name": "Purposeful Time",
+        "version": "1.0",
+        "path": "modules/activities/activities-001/"
+      },
+      {
+        "slug": "conflict",
+        "name": "Organic Pressure",
+        "version": "1.0",
+        "path": "modules/conflict/conflict-001/"
+      },
+      {
+        "slug": "content",
+        "name": "Infinite Repertoire",
+        "version": "1.0",
+        "path": "modules/content/content-001/"
+      }
+    ]
+  },
+  "copy_verification": {
+    "blob_matches": 99,
+    "engine_source_files": 57,
+    "library_module_files": 20
+  },
+  "runtime_package_created": false,
+  "live_binding": null,
+  "implementation_authorized": false,
+  "deployment_authorized": false,
+  "gameplay_authorized": false
+}

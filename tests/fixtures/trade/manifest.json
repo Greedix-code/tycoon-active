@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "module_id": "synthetic-trade",
+  "module_version": "1.0.0",
+  "supported_engine_versions": [
+    "0.1.0-dev"
+  ],
+  "enabled_capabilities": [
+    "economy",
+    "time",
+    "progression",
+    "system",
+    "world"
+  ],
+  "configuration": {
+    "economy": "economy.json",
+    "time": "time.json",
+    "progression": "progression.json",
+    "system": "system.json",
+    "world": "world.json"
+  },
+  "content": {
+    "setting": "setting.txt"
+  },
+  "initial_state": "initial.json"
+}

@@ -1,0 +1,25 @@
+{
+  "epoch": "2030-01-01T00:00:00",
+  "period_mode": "synthetic_receipt",
+  "enterprise_period": "enterprise_close",
+  "activity_templates": {
+    "negotiation_practice": {
+      "max_duration": 120,
+      "rate": "1",
+      "exclusive": true,
+      "completion_effect": "practice"
+    },
+    "passive_study": {
+      "max_duration": 120,
+      "rate": "1",
+      "exclusive": false,
+      "method": "study"
+    }
+  },
+  "enterprise_interval_ticks": 4,
+  "period_handlers": {
+    "enterprise_close": "enterprise",
+    "world_check": "world",
+    "pulse": "synthetic_receipt"
+  }
+}

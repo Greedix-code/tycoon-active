@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "module_id": "synthetic-training",
+  "module_version": "1.0.0",
+  "supported_engine_versions": [
+    "0.1.0-dev"
+  ],
+  "enabled_capabilities": [
+    "progression"
+  ],
+  "configuration": {
+    "progression": "progression.json"
+  },
+  "content": {
+    "setting": "setting.txt"
+  },
+  "initial_state": "initial.json"
+}

@@ -1,0 +1,193 @@
+{
+  "definitions": {
+    "negotiation": {
+      "kind": "skill",
+      "initial": "1",
+      "min": "0",
+      "ranks": [
+        {
+          "id": "adept",
+          "at": "3"
+        }
+      ]
+    },
+    "stamina": {
+      "kind": "resource",
+      "initial": "4",
+      "min": "0",
+      "max": "4"
+    }
+  },
+  "effects": {
+    "practice": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "2"
+      },
+      {
+        "action": "delta",
+        "definition": "stamina",
+        "amount": "-1"
+      }
+    ],
+    "boost": [
+      {
+        "action": "modifier",
+        "definition": "negotiation",
+        "amount": "1",
+        "slot": "confidence",
+        "duration": 5
+      }
+    ],
+    "advance": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "7"
+      }
+    ],
+    "temporary_focus": [
+      {
+        "action": "modifier",
+        "definition": "negotiation",
+        "amount": "10",
+        "slot": "study_focus",
+        "duration": 2
+      }
+    ],
+    "reward_practice": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "1"
+      }
+    ],
+    "fixed_practice": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "1"
+      }
+    ],
+    "reward_gain": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "5"
+      }
+    ],
+    "creative_practice": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "1"
+      }
+    ],
+    "automatic_practice": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "1"
+      }
+    ],
+    "mission_practice": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "1"
+      }
+    ],
+    "mission_gain": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "5"
+      }
+    ],
+    "achievement_gain": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "10"
+      }
+    ],
+    "evolution_practice": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "1"
+      }
+    ],
+    "later_practice": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "1"
+      }
+    ],
+    "evolution_award": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "2"
+      }
+    ],
+    "stage_one_gain": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "3"
+      }
+    ],
+    "stage_two_gain": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "4"
+      }
+    ],
+    "stage_three_gain": [
+      {
+        "action": "delta",
+        "definition": "negotiation",
+        "amount": "5"
+      }
+    ]
+  },
+  "breakthroughs": {
+    "mastery": {
+      "requires": {
+        "negotiation": "3"
+      },
+      "effect": "advance"
+    }
+  },
+  "methods": {
+    "training": {
+      "rates": {
+        "negotiation": "1/2",
+        "stamina": "-1/2"
+      },
+      "steps": [
+        {
+          "definition": "negotiation",
+          "at": "3",
+          "multiplier": "2"
+        }
+      ]
+    },
+    "study": {
+      "rates": {
+        "negotiation": "1/4"
+      },
+      "steps": [
+        {
+          "definition": "negotiation",
+          "at": "10",
+          "multiplier": "2"
+        }
+      ]
+    }
+  }
+}

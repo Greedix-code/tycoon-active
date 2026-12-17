@@ -1,0 +1,306 @@
+"""Internal GM objective service, not an authenticated transport.
+
+A context reference binds the intended revision and request identity before
+dispatch. It is not proof of authority. Only typed fictional objectives are
+exposed here; administration and arbitrary effect batches are not.
+"""
+from fractions import Fraction
+import json
+from uuid import UUID,uuid4
+
+import psycopg
+
+from .persistence import Context,RecordFact,StateError,AuthorityError,digest
+from .modules import PackageError
+from .economy import Payment,Refund,currencies
+from .time_store import AdvanceTime,ResumeTime
+from .scene import SetScene,RecordThread
+
+
+def identity(value):
+    if not isinstance(value,str):
+        raise StateError("invalid reference")
+    try:
+        return UUID(value)
+    except ValueError as exc:
+        raise StateError("invalid reference") from exc
+
+
+def amount_minor(package,currency,amount):
+    definitions=currencies(package)
+    if currency not in definitions or not isinstance(amount,str) or len(amount)>100:
+        raise StateError("invalid monetary terms")
+    # Major-unit decimal text only: no binary floats, exponents or implicit rounding.
+    parts=amount.split(".")
+    if len(parts)>2 or any(not p or not p.isascii() or not p.isdigit() for p in parts):
+        raise StateError("invalid monetary terms")
+    value=Fraction(amount)*10**definitions[currency]
+    if value<=0 or value.denominator!=1:
+        raise StateError("amount exceeds currency precision or is nonpositive")
+    return value.numerator
+
+
+def reference(package,scene):
+    return {"campaign_id":scene["campaign_id"],"module_digest":package.digest,
+            "generation":scene["generation"],"revision":scene["revision"],"request_id":str(uuid4())}
+
+
+class Gameplay:
+    """Trusted internal GM service; authorization and MCP binding follow separately."""
+    def __init__(self,store):
+        self.store=store
+        self.package=store._package
+
+    def _context(self,ref):
+        if not isinstance(ref,dict) or set(ref)!={"campaign_id","module_digest","generation","revision","request_id"}:
+            raise StateError("invalid context reference")
+        if (identity(ref["campaign_id"])!=self.store._campaign or ref["module_digest"]!=self.package.digest
+            or type(ref["generation"]) is not int or ref["generation"]<1
+            or type(ref["revision"]) is not int or ref["revision"]<0):
+            raise StateError("context binding mismatch")
+        return Context(self.store._campaign,ref["generation"],ref["revision"],identity(ref["request_id"]))
+
+    def _envelope(self,result):
+        scene=result["scene"]
+        result["next_context"]=reference(self.package,scene)
+        pending=scene.get("pending")
+        if pending:
+            result["required_decision"]={"id":pending["id"],"kind":pending["kind"],
+                "choices":["start"] if pending["kind"]=="appointment" else
+                          ["manifest","continue"] if pending["kind"]=="world" else ["continue"]}
+            if result["status"]=="verified":
+                result["status"]="blocked"
+        return result
+
+    def load(self):
+        try:
+            scene=self.store.scene_context()
+            return self._envelope({"status":"verified","scene":scene})
+        except (StateError,PackageError,psycopg.Error):
+            return {"status":"unavailable","next_action":"Inspect operation status or reconcile campaign binding."}
+
+    def status(self,request_id):
+        """Read-only reconciliation. Never acknowledges or retries an operation."""
+        try:
+            rid=identity(request_id)
+            with self.store._connect() as conn:
+                self.store._readonly(conn)
+                s=self.store._binding(conn)
+                op=conn.execute("SELECT request_id,generation,result_revision,verified,payload FROM tycoon.operation WHERE request_id=%s",(rid,)).fetchone()
+                if not op:
+                    return {"status":"not_found","request_id":request_id}
+                self.store._authorize_verification(conn,op,json.loads(op["payload"]))
+                if op["generation"]!=s["generation"]:
+                    return {"status":"previous_generation","request_id":request_id}
+                status=("unverified" if not op["verified"] else
+                    "verified" if op["result_revision"]==s["revision"] else "historical")
+                return {"status":status,"request_id":request_id,"result_revision":op["result_revision"],
+                        "current_revision":s["revision"]}
+        except AuthorityError:
+            return {"status":"denied","request_id":request_id}
+        except (StateError,PackageError,psycopg.Error):
+            return {"status":"unknown","request_id":request_id}
+
+    def _execute(self,ref,make,perform):
+        request=None
+        try:
+            ctx=self._context(ref)
+            request=make(ctx)
+            request.payload()
+        except psycopg.Error:
+            return {"status":"unknown","next_action":"Inspect campaign availability before dispatch."}
+        except (StateError,PackageError,TypeError,ValueError):
+            return {"status":"rejected","reason":"invalid_objective_or_context",
+                    "next_action":"Correct the explicit terms; do not invent authority."}
+        rid=str(ctx.request_id)
+        try:
+            perform(request)
+        except AuthorityError:
+            observed=self.status(rid)
+            return {"status":"rejected" if observed["status"]=="not_found" else "denied",
+                    "request_id":rid,"reason":"authority_denied",
+                    "next_action":"No outcome is authorized for this principal; reconcile using authorized access."}
+        except (StateError,PackageError,psycopg.Error) as exc:
+            # Distinguish a failed precondition from a committed but unverified
+            # operation and a conflicting use of an existing request ID.
+            observed=self.status(rid)
+            if observed["status"]=="not_found" and isinstance(exc,(StateError,PackageError)):
+                message=str(exc)
+                reason=next((code for phrase,code in (
+                    ("stale context","stale_context"),("insufficient funds","insufficient_funds"),
+                    ("resolve pending","pending_decision"),("verification required","verification_required"),
+                    ("binding mismatch","binding_mismatch"),("capability not enabled","disabled_capability"))
+                    if phrase in message),"precondition_failed")
+                return {"status":"rejected","request_id":rid,"reason":reason,
+                        "next_action":"Inspect current context and correct the precondition.",
+                        "current":self.load()}
+            if observed["status"] in ("verified","historical","unverified"):
+                try:
+                    with self.store._connect() as conn:
+                        self.store._readonly(conn)
+                        self.store._binding(conn)
+                        self.store._authorize_replay(conn,ctx.request_id)
+                        row=conn.execute("SELECT payload_hash,payload FROM tycoon.operation WHERE request_id=%s",(ctx.request_id,)).fetchone()
+                        if not row or row["payload"]!=request.payload() or row["payload_hash"]!=digest(request.payload()):
+                            return {"status":"rejected","request_id":rid,"reason":"request_identity_conflict",
+                                    "next_action":"Inspect the original operation; never reuse its identity."}
+                except (StateError,psycopg.Error):
+                    return {"status":"unknown","request_id":rid,"next_action":"Inspect original operation status."}
+            return {**observed,"next_action":"Inspect the original request; reconcile before further actions."}
+        try:
+            return self._envelope(self.store.operation_context(ctx.request_id))
+        except (StateError,PackageError,psycopg.Error):
+            return {**self.status(rid),"context_available":False,
+                    "next_action":"Inspect the original verified operation and refresh context."}
+
+    def advance(self,ref,target,authority_ref):
+        return self._execute(ref,lambda c:AdvanceTime(c,target,authority_ref),self.store.advance_time)
+
+    def continue_time(self,ref,pending_id,decision,authority_ref):
+        return self._execute(ref,lambda c:ResumeTime(c,pending_id,decision,authority_ref),self.store.advance_time)
+
+    def purchase(self,ref,payer,recipient,currency,amount,purpose,authority_ref,asset_id=None):
+        return self._execute(ref,lambda c:Payment(c,"purchase",payer,recipient,currency,
+            amount_minor(self.package,currency,amount),purpose,authority_ref,asset_id),self.store.settle_payment)
+
+    def purchase_and_advance(self,ref,payer,recipient,currency,amount,purpose,target,authority_ref,asset_id=None):
+        from .composite import PurchaseAndAdvance
+        return self._execute(ref,lambda c:PurchaseAndAdvance(c,payer,recipient,currency,
+            amount_minor(self.package,currency,amount),purpose,authority_ref,target,asset_id),
+            self.store.purchase_and_advance)
+
+    def transfer(self,ref,payer,recipient,currency,amount,purpose,authority_ref):
+        return self._execute(ref,lambda c:Payment(c,"transfer",payer,recipient,currency,
+            amount_minor(self.package,currency,amount),purpose,authority_ref),self.store.settle_payment)
+
+    def refund(self,ref,original_id,currency,amount,authority_ref):
+        # Resolve currency from the original settlement, not caller-supplied
+        # currency alone. Reject discrepancies before applying any settlement.
+        def make(c):
+            original=identity(original_id)
+            with self.store._connect() as conn:
+                self.store._readonly(conn)
+                self.store._binding(conn)
+                row=conn.execute("SELECT currency FROM tycoon.settlement WHERE id=%s AND kind='purchase'",(original,)).fetchone()
+            if not row or row["currency"]!=currency:
+                raise StateError("invalid original currency")
+            return Refund(c,original,amount_minor(self.package,currency,amount),authority_ref)
+        return self._execute(ref,make,self.store.settle_payment)
+
+    def record_fact(self,ref,fact,visibility,authority_ref):
+        return self._execute(ref,lambda c:RecordFact(c,fact,visibility,authority_ref),self.store.record_fact)
+
+    def set_scene(self,ref,location,participants,objective,authority_ref):
+        return self._execute(ref,lambda c:SetScene(c,location,tuple(participants),objective,authority_ref),self.store.update_scene)
+
+    def manifest(self,ref,directive_id,fact,authority_ref):
+        from .world import ManifestDirective
+        return self._execute(ref,lambda c:ManifestDirective(c,identity(directive_id),fact,authority_ref),self.store.manifest_directive)
+
+
+    def inspect(self,topic,subject=None,limit=10,offset=0):
+        """Read-only targeted inspection, never consumes an operation identity."""
+        try:
+            if type(limit) is not int or not 1<=limit<=30 or type(offset) is not int or offset<0:
+                raise StateError("invalid inspection bounds")
+            if topic in ("actor","thread","topic"):
+                return {"status":"verified",**self.store.scene_detail(topic,subject,offset=offset,limit=limit)}
+            if not isinstance(subject,str) or not subject.strip():
+                raise StateError("inspection subject required")
+            readers={"holdings":self.store.holdings,"wealth":self.store.wealth,
+                     "character":self.store.character_view,"milestones":self.store.milestone_view}
+            if topic=="rewards":
+                result=self.store.reward_view(subject,limit)
+            elif topic in readers:
+                result=readers[topic](subject)
+            else:
+                raise StateError("unsupported inspection")
+            return {"status":"verified","detail":result}
+        except (StateError,PackageError,TypeError,ValueError):
+            return {"status":"rejected","reason":"inspection_not_available"}
+        except psycopg.Error:
+            return {"status":"unknown","next_action":"Refresh campaign availability."}
+
+    def acquire_equity(self,ref,enterprise_id,buyer,seller,share,amount,authority_ref):
+        from .enterprise_changes import EquityPurchase
+        def make(c):
+            with self.store._connect() as conn:
+                self.store._readonly(conn)
+                self.store._binding(conn)
+                row=conn.execute("""SELECT a.currency FROM tycoon.enterprise e
+                    JOIN tycoon.account a ON a.id=e.cash_account WHERE e.id=%s""",(enterprise_id,)).fetchone()
+            if not row:
+                raise StateError("unknown enterprise")
+            return EquityPurchase(c,enterprise_id,buyer,seller,share,
+                                  amount_minor(self.package,row["currency"],amount),authority_ref)
+        return self._execute(ref,make,self.store.change_enterprise)
+
+    def change_strategy(self,ref,enterprise_id,revenue_minor_per_tick,cost_minor_per_tick,distribution,authority_ref):
+        from .enterprise_changes import RateChange
+        return self._execute(ref,lambda c:RateChange(c,enterprise_id,revenue_minor_per_tick,
+            cost_minor_per_tick,distribution,authority_ref),self.store.change_enterprise)
+
+    def progression(self,ref,actor_id,effect_id,authority_ref):
+        """Apply one configured direct effect, not an arbitrary stat edit."""
+        from .progression import ApplyEffect
+        return self._execute(ref,lambda c:ApplyEffect(c,actor_id,effect_id,c.request_id,authority_ref),
+                             self.store.apply_progression)
+
+    def breakthrough(self,ref,actor_id,rule_id,decision,authority_ref):
+        from .breakthrough import ReserveBreakthrough,ResolveBreakthrough
+        def make(c):
+            if decision=="offer":
+                return ReserveBreakthrough(c,actor_id,rule_id,authority_ref)
+            return ResolveBreakthrough(c,actor_id,rule_id,decision,authority_ref)
+        return self._execute(ref,make,self.store.breakthrough)
+
+    def mission(self,ref,actor_id,rule_id,decision,authority_ref):
+        from .milestones import MissionDecision
+        return self._execute(ref,lambda c:MissionDecision(c,actor_id,rule_id,decision,authority_ref),
+                             self.store.mission)
+
+    def activate_reward(self,ref,reward_id,authority_ref):
+        from .rewards import ActivateReward
+        return self._execute(ref,lambda c:ActivateReward(c,identity(reward_id),authority_ref),
+                             self.store.activate_reward)
+
+    def specify_reward(self,ref,reward_id,title,description,effect_id,authority_ref):
+        from .rewards import SpecifyReward
+        return self._execute(ref,lambda c:SpecifyReward(c,identity(reward_id),title,description,effect_id,authority_ref),
+                             self.store.specify_reward)
+
+    def develop_world(self,ref,tension_id,fact,visibility,authority_ref,fact_key=None,belief=None,grievance=None):
+        from .world_development import WorldDevelopment
+        return self._execute(ref,lambda c:WorldDevelopment(c,tension_id,fact,visibility,authority_ref,
+            fact_key,belief,grievance),self.store.world_development)
+
+    def record_thread(self,ref,thread_id,location,entities,summary,visibility,status,authority_ref):
+        return self._execute(ref,lambda c:RecordThread(c,thread_id,location,tuple(entities),summary,
+            visibility,status,authority_ref),self.store.update_scene)
+
+
+    def schedule_activity(self,ref,template_id,actor_id,start,duration,authority_ref):
+        from .scheduling import ScheduleActivity
+        return self._execute(ref,lambda c:ScheduleActivity(c,template_id,actor_id,start,duration,authority_ref),
+                             self.store.schedule)
+
+    def schedule_appointment(self,ref,label,start,duration,required,authority_ref):
+        from .scheduling import ScheduleAppointment
+        return self._execute(ref,lambda c:ScheduleAppointment(c,label,start,duration,required,authority_ref),
+                             self.store.schedule)
+
+
+    def form_enterprise(self,ref,enterprise_id,founder_account,market_account,manager_id,
+                        capital,revenue_minor_per_tick,cost_minor_per_tick,distribution,authority_ref):
+        from .formation import FormEnterprise
+        def make(c):
+            with self.store._connect() as conn:
+                self.store._readonly(conn)
+                self.store._binding(conn)
+                row=conn.execute("SELECT currency FROM tycoon.account WHERE id=%s",(founder_account,)).fetchone()
+            if not row:
+                raise StateError("unknown founder account")
+            return FormEnterprise(c,enterprise_id,founder_account,market_account,manager_id,
+                amount_minor(self.package,row["currency"],capital),revenue_minor_per_tick,
+                cost_minor_per_tick,distribution,authority_ref)
+        return self._execute(ref,make,self.store.form_enterprise)

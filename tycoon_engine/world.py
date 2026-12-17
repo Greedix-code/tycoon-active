@@ -1,0 +1,336 @@
+"""Independent agenda and conflict checks at configured fictional boundaries.
+
+Only persistent actor beliefs, grievances and campaign profiles determine
+eligible developments. No character power, assets or player-relative scaling.
+Creative directives are durable; configured immediate obligations stop time.
+"""
+from dataclasses import dataclass
+from uuid import UUID,uuid5
+
+from psycopg.types.json import Jsonb
+
+from .persistence import Context,StateError,canonical
+from .rng import RandomPlan,verify_draws,validate_choices
+from .time_store import _payload
+
+
+def text(value):
+    if not isinstance(value,str) or not value.strip():
+        raise StateError("invalid world identity or fact")
+    return value
+
+
+def integer(value):
+    if type(value) is not int or not 0<=value<=2**63-1:
+        raise StateError("invalid world integer")
+    return value
+
+
+def config(package):
+    package.require("world")
+    cfg=package.configuration["world"]
+    text(cfg["period"])
+    actors=cfg["actors"]
+    for identity,actor in actors.items():
+        text(identity)
+        text(actor["name"])
+        text(actor["motive"])
+    for key,p in cfg.get("agendas",{}).items():
+        text(key)
+        if not integer(p["goal"]) or not integer(p["increment"]):
+            raise StateError("invalid agenda terms")
+        text(p["opportunity"])
+    for key,p in cfg.get("conflicts",{}).items():
+        text(key)
+        maximum=integer(p["max_stage"])
+        choices=[]
+        for outcome,o in sorted(p["outcomes"].items()):
+            if outcome in ("@none","@pending"):
+                raise StateError("reserved director outcome")
+            choices.append([outcome,o["weight"]])
+            allowed=o["stages"]
+            if (not allowed or len(set(allowed))!=len(allowed)
+                or any(integer(v)>maximum for v in allowed)
+                or integer(o["next_stage"])>maximum
+                or o.get("visibility","gm") not in ("gm","player")):
+                raise StateError("invalid conflict stage or visibility")
+            integer(o.get("min_grievance",0))
+            for k,v in o.get("requires",{}).items():
+                text(k)
+                text(v)
+            if type(o.get("blocking",False)) is not bool or (o.get("blocking") and "directive" not in o):
+                raise StateError("invalid blocking directive")
+            if "directive" in o:
+                text(o["directive"])
+            elif any(v!=o["next_stage"] for v in allowed):
+                raise StateError("stage change requires a directive")
+        validate_choices(choices)
+    return cfg
+
+
+def relevant_beliefs(conn,actor,profile):
+    keys=sorted({k for o in profile["outcomes"].values() for k in o.get("requires",{})})
+    if not keys:
+        return {}
+    return {r["fact_id"]:{"belief":r["belief"],"provenance":r["provenance"]}
+            for r in conn.execute("""SELECT fact_id,belief,provenance FROM tycoon.actor_belief
+                WHERE actor_id=%s AND fact_id=ANY(%s)""",(actor,keys)).fetchall()}
+
+
+def candidates(profile,inputs):
+    if inputs["pending"]:
+        return []
+    return [[key,o["weight"]] for key,o in sorted(profile["outcomes"].items())
+            if inputs["stage"] in o["stages"]
+            and inputs["grievance"]>=o.get("min_grievance",0)
+            and all(inputs["beliefs"].get(k,{}).get("belief")==v
+                    for k,v in o.get("requires",{}).items())]
+
+
+def check_id(binding,tension,tick):
+    return uuid5(binding["campaign_id"],canonical(["world_check",tension,tick]))
+
+
+def directive(cfg,tension,outcome,tick,identity):
+    if not outcome or "directive" not in outcome:
+        return None
+    return {"id":str(identity),"tension_id":tension["id"],
+            "actor_id":tension["actor_id"],"target_id":tension["target_id"],
+            "motive":cfg["actors"][tension["actor_id"]]["motive"],
+            "intent":outcome["directive"],"stage":outcome["next_stage"],
+            "tick":tick,"visibility":outcome.get("visibility","gm"),
+            "blocking":outcome.get("blocking",False)}
+
+
+def checked(row):
+    return {"id":str(row["id"]),"tension_id":row["tension_id"],"tick":row["tick"],
+            "outcome":row["outcome"],"stage_after":row["stage_after"],"directive":row["directive"]}
+
+
+def agenda_terms(cfg,rows):
+    for row in rows:
+        p=cfg.get("agendas",{}).get(row["profile"])
+        if row["actor_id"] not in cfg["actors"] or not p or row["progress"]>p["goal"]:
+            raise StateError("invalid world agenda binding")
+        yield row,p
+
+
+def tension_terms(cfg,rows):
+    for row in rows:
+        p=cfg.get("conflicts",{}).get(row["profile"])
+        if (row["actor_id"] not in cfg["actors"] or row["target_id"] not in cfg["actors"]
+            or not p or row["stage"]>p["max_stage"]):
+            raise StateError("invalid world tension binding")
+        yield row,p
+
+
+class WorldTimeline:
+    """One in-memory plan per authorized time segment; no speculative draws."""
+    def __init__(self,conn,binding,request_id,package,reactive=None):
+        self.conn,self.binding,self.request_id=conn,binding,request_id
+        self.cfg=config(package)
+        self.reactive=reactive
+        self.ticks=[]
+        self.checks=[]
+        self.rng=None
+        rows=conn.execute("SELECT * FROM tycoon.world_tension ORDER BY id").fetchall() if reactive is None else [reactive["tension"]]
+        self.tensions={r["id"]:r for r in rows}
+        self.profiles={r["id"]:p for r,p in tension_terms(self.cfg,rows)}
+        pending=conn.execute("""SELECT tension_id,directive FROM tycoon.world_check
+            WHERE directive IS NOT NULL AND resolved_request IS NULL""").fetchall()
+        self.pending={r["tension_id"]:r["directive"] for r in pending}
+        self.beliefs={i:relevant_beliefs(conn,r["actor_id"],self.profiles[i]) for i,r in self.tensions.items()}
+        if reactive is not None:
+            self.beliefs[reactive["tension"]["id"]]=reactive["beliefs"]
+
+    def step(self,tick):
+        if self.ticks and tick<=self.ticks[-1]:
+            raise StateError("world period already processed")
+        self.ticks.append(tick)
+        for i,row in sorted(self.tensions.items()):
+            if row["last_check"] is not None and row["last_check"]>=tick:
+                raise StateError("world check cursor already settled")
+            p=self.profiles[i]
+            inputs={"stage":row["stage"],"grievance":row["grievance"],"beliefs":self.beliefs[i],
+                    "pending":i in self.pending,"profile":row["profile"]}
+            choices=candidates(p,inputs)
+            identity=check_id(self.binding,i,tick)
+            if choices:
+                if self.rng is None:
+                    self.rng=RandomPlan(self.conn,self.binding["campaign_id"],self.request_id)
+                selected=self.rng.draw(identity,"world.conflict",i,choices)
+                outcome=p["outcomes"][selected]
+            else:
+                selected="@pending" if inputs["pending"] else "@none"
+                outcome=None
+            after=outcome["next_stage"] if outcome else row["stage"]
+            d=directive(self.cfg,row,outcome,tick,identity)
+            if d:
+                self.pending[i]=d
+            self.checks.append(dict(id=identity,tension_id=i,tick=tick,request_id=self.request_id,
+                                    inputs=inputs,outcome=selected,stage_after=after,directive=d))
+            self.tensions[i]={**row,"stage":after,"last_check":tick}
+
+    def blocking(self):
+        return min((d["id"] for d in self.pending.values() if d["blocking"]),default=None)
+
+    def result(self):
+        if not self.ticks:
+            return None,None
+        agendas=[]
+        ticks=self.ticks
+        conn=self.conn
+        for row,p in agenda_terms(self.cfg,conn.execute("SELECT * FROM tycoon.world_agenda ORDER BY id").fetchall() if self.reactive is None else []):
+            start=row["progress"]
+            end=min(p["goal"],start+len(ticks)*p["increment"])
+            if end!=start:
+                reached=(p["goal"]-start+p["increment"]-1)//p["increment"]
+                agendas.append({"id":row["id"],"before":start,"after":end,
+                    "opportunity":p["opportunity"] if end==p["goal"] else None,
+                    "completed_tick":ticks[reached-1] if end==p["goal"] else None})
+        summary={"agendas":agendas,"checks":[checked(r) for r in self.checks]}
+        def apply():
+            if self.rng is not None:
+                self.rng.apply()
+            with conn.cursor() as cur:
+                cur.executemany("UPDATE tycoon.world_agenda SET progress=%s WHERE id=%s",
+                                [(r["after"],r["id"]) for r in agendas])
+                cur.executemany("UPDATE tycoon.world_tension SET stage=%s,last_check=%s WHERE id=%s",
+                                [(r["stage"],r["last_check"],i) for i,r in sorted(self.tensions.items())])
+                cur.executemany("""INSERT INTO tycoon.world_check
+                    (id,tension_id,tick,request_id,inputs,outcome,stage_after,directive)
+                    VALUES (%(id)s,%(tension_id)s,%(tick)s,%(request_id)s,%(inputs)s,
+                            %(outcome)s,%(stage_after)s,%(directive)s)""",
+                    [{**r,"inputs":Jsonb(r["inputs"]),"directive":Jsonb(r["directive"]) if r["directive"] else None}
+                     for r in self.checks])
+        return summary,apply
+
+
+def plan(conn,binding,request_id,ticks,package,*,reactive=None):
+    timeline=WorldTimeline(conn,binding,request_id,package,reactive)
+    for tick in sorted(set(ticks)):
+        timeline.step(tick)
+    return timeline.result()
+
+
+def verify(conn,binding,op,ticks,package,*,reactive_id=None):
+    cfg=config(package)
+    ticks=sorted(set(ticks))
+    summary=op["receipt"].get("world")
+    if not summary:
+        raise StateError("missing world settlement")
+    rows=conn.execute("SELECT * FROM tycoon.world_tension ORDER BY id").fetchall() if reactive_id is None else conn.execute("SELECT * FROM tycoon.world_tension WHERE id=%s",(reactive_id,)).fetchall()
+    tensions=dict((r["id"],r) for r in rows)
+    profiles=dict((r["id"],p) for r,p in tension_terms(cfg,rows))
+    checks=conn.execute("SELECT * FROM tycoon.world_check WHERE request_id=%s ORDER BY tick,tension_id",
+                        (op["request_id"],)).fetchall()
+    if ([(r["tick"],r["tension_id"]) for r in checks]!=[(t,i) for t in ticks for i in sorted(tensions)]
+        or [checked(r) for r in checks]!=summary["checks"]):
+        raise StateError("world check verification failed")
+    draws=verify_draws(conn,binding["campaign_id"],op["request_id"])
+    consumed=set()
+    previous={}
+    for row in checks:
+        i,tick=row["tension_id"],row["tick"]
+        tension,p=tensions[i],profiles[i]
+        inputs=row["inputs"]
+        if i not in previous:
+            prior=conn.execute("""SELECT stage_after FROM tycoon.world_check
+                WHERE tension_id=%s AND tick<%s ORDER BY tick DESC LIMIT 1""",(i,tick)).fetchone()
+            prior_pending=conn.execute("""SELECT 1 FROM tycoon.world_check
+                WHERE tension_id=%s AND tick<%s AND directive IS NOT NULL AND resolved_request IS NULL""",
+                (i,tick)).fetchone()
+            stage=prior["stage_after"] if prior else inputs["stage"]
+            pending=bool(prior_pending)
+        else:
+            stage,pending=previous[i]
+        expected_inputs={"stage":stage,"grievance":tension["grievance"],
+            "beliefs":relevant_beliefs(conn,tension["actor_id"],p),"pending":pending,"profile":tension["profile"]}
+        if inputs!=expected_inputs or row["id"]!=check_id(binding,i,tick) or row["resolved_request"] is not None:
+            raise StateError("world context verification failed")
+        choices=candidates(p,inputs)
+        if choices:
+            draw=draws.get(row["id"])
+            if (not draw or draw["choices"]!=choices or draw["stream"]!="world.conflict"
+                or draw["purpose"]!=i or draw["selected"]!=row["outcome"]):
+                raise StateError("director selection verification failed")
+            consumed.add(row["id"])
+            outcome=p["outcomes"][row["outcome"]]
+        else:
+            if row["outcome"]!=("@pending" if pending else "@none"):
+                raise StateError("unjustified director outcome")
+            outcome=None
+        after=outcome["next_stage"] if outcome else stage
+        d=directive(cfg,tension,outcome,tick,row["id"])
+        if row["stage_after"]!=after or row["directive"]!=d:
+            raise StateError("director directive verification failed")
+        previous[i]=(after,pending or d is not None)
+    if consumed!=set(draws) or any(r["last_check"]!=ticks[-1] or r["stage"]!=previous[i][0]
+                                    for i,r in tensions.items()):
+        raise StateError("world cursor verification failed")
+    agenda_rows=conn.execute("SELECT * FROM tycoon.world_agenda ORDER BY id").fetchall() if reactive_id is None else []
+    changes={r["id"]:r for r in summary["agendas"]}
+    for row,p in agenda_terms(cfg,agenda_rows):
+        change=changes.pop(row["id"],None)
+        if change:
+            before=change["before"]
+            after=min(p["goal"],before+len(ticks)*p["increment"])
+            reached=(p["goal"]-before+p["increment"]-1)//p["increment"]
+            expected={"id":row["id"],"before":before,"after":after,
+                      "opportunity":p["opportunity"] if after==p["goal"] else None,
+                      "completed_tick":ticks[reached-1] if after==p["goal"] else None}
+            if not 0<=before<after or expected!=change or row["progress"]!=after:
+                raise StateError("agenda verification failed")
+        elif row["progress"]!=p["goal"]:
+            raise StateError("missing agenda progress")
+    if changes:
+        raise StateError("unknown agenda settlement")
+
+
+@dataclass(frozen=True)
+class ManifestDirective:
+    context: Context
+    directive_id: UUID
+    fact: str
+    authority_ref: str
+
+    def payload(self):
+        if not isinstance(self.directive_id,UUID) or len(text(self.fact))>4000:
+            raise StateError("invalid directive manifestation")
+        return _payload(self,"manifest_directive",directive_id=str(self.directive_id),fact=self.fact)
+
+
+def plan_manifestation(conn,binding,request,package):
+    package.require("world")
+    row=conn.execute("SELECT * FROM tycoon.world_check WHERE id=%s",(request.directive_id,)).fetchone()
+    if not row or row["directive"] is None or row["resolved_request"] is not None:
+        raise StateError("directive not awaiting manifestation")
+    pending=conn.execute("SELECT id,kind FROM tycoon.time_pending").fetchone()
+    if pending and (pending["kind"]!="world" or pending["id"]!="world:"+str(request.directive_id)):
+        raise StateError("resolve other pending requirement first")
+    details={"kind":"world_manifestation","directive":row["directive"],"fact":request.fact}
+    def apply():
+        conn.execute("UPDATE tycoon.world_check SET manifestation=%s,resolved_request=%s WHERE id=%s",
+                     (request.fact,request.context.request_id,request.directive_id))
+    return binding["tick"],True,details,apply
+
+
+def verify_manifestation(conn,binding,op,data,package):
+    row=conn.execute("SELECT * FROM tycoon.world_check WHERE id=%s",(UUID(data["directive_id"]),)).fetchone()
+    if (not row or row["resolved_request"]!=op["request_id"] or row["manifestation"]!=data["fact"]
+        or row["manifestation"]!=op["receipt"]["fact"] or row["directive"]!=op["receipt"]["directive"]):
+        raise StateError("directive manifestation verification failed")
+
+
+def view(conn,package,visibility,limit):
+    cfg=config(package)
+    if visibility not in ("gm","player") or type(limit) is not int or not 1<=limit<=100:
+        raise StateError("invalid world view")
+    rows=conn.execute("""SELECT directive,manifestation FROM tycoon.world_check
+        WHERE directive IS NOT NULL AND (%s='gm' OR directive->>'visibility'='player')
+        ORDER BY (resolved_request IS NULL) DESC,tick DESC,id LIMIT %s""",(visibility,limit+1)).fetchall()
+    result={"directives":rows[:limit],"truncated":len(rows)>limit}
+    if visibility=="gm":
+        result["agendas"]=[{"id":r["id"],"actor_id":r["actor_id"],"progress":r["progress"],"goal":p["goal"]}
+                           for r,p in agenda_terms(cfg,conn.execute("SELECT * FROM tycoon.world_agenda ORDER BY id").fetchall())]
+    return result

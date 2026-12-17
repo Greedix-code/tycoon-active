@@ -1,0 +1,240 @@
+"""Chronological character progression, using the time planner's in-memory boundaries.
+
+A continuous method supplies exact deltas per unit of scheduled activity progress.
+At integer-tick resolution only affordable whole ticks are performed. Rate steps
+and modifier expiries split intervals; depleted work halts, never claims completion.
+All writes are deferred to the shared transaction.
+"""
+from collections import defaultdict
+from math import ceil, floor
+from uuid import uuid5
+
+from .persistence import StateError, canonical, digest
+from .progression import (NUMERIC, check_value, definitions, exact, read, snapshot,
+                          transition, persist_transition)
+
+CONTINUOUS="@continuous"
+
+
+def methods(package):
+    defs,effects=definitions(package)
+    if CONTINUOUS in effects:
+        raise StateError("reserved internal effect identity")
+    result=package.configuration["progression"].get("methods",{})
+    for method in result.values():
+        if not method.get("rates"):
+            raise StateError("empty continuous method")
+        for k,v in method["rates"].items():
+            if k not in defs or defs[k]["kind"] not in NUMERIC:
+                raise StateError("invalid continuous definition")
+            exact(v)
+        for step in method.get("steps",()):
+            if step["definition"] not in defs or defs[step["definition"]]["kind"] not in NUMERIC:
+                raise StateError("invalid continuous threshold")
+            exact(step["at"])
+            if exact(step["multiplier"])<=0:
+                raise StateError("continuous multiplier must be positive")
+    return defs,result
+
+
+class Timeline:
+    def __init__(self,conn,binding,request_id,package):
+        self.conn,self.binding,self.request_id,self.package=conn,binding,request_id,package
+        self.completions={r["activity_id"]:r for r in conn.execute(
+            "SELECT * FROM tycoon.activity_progression").fetchall()}
+        self.continuous={r["activity_id"]:r for r in conn.execute(
+            "SELECT * FROM tycoon.continuous_progression").fetchall()}
+        self.defs,self.methods=methods(package) if self.continuous else ({},{})
+        self.states={}
+        self.applications=[]
+        self.changes=[]
+        self.intervals=[]
+        self.writes=[]
+        self.sources=set()
+        from .milestones import MilestonePlan
+        self.milestones=MilestonePlan(conn,binding,request_id,package)
+
+    def state(self,actor,tick):
+        if actor not in self.states:
+            self.states[actor]=read(self.conn,self.package,actor,tick)
+        return self.states[actor]
+
+    def record(self,actor,effect,source,tick,before,after,ranks):
+        if source in self.sources or self.conn.execute(
+            "SELECT 1 FROM tycoon.progression_application WHERE source_id=%s",(source,)).fetchone():
+            raise StateError("activity progression already applied")
+        self.sources.add(source)
+        self.states[actor]=after
+        self.applications.append({"source_id":str(source),"actor_id":actor,"effect_id":effect,"tick":tick})
+        self.changes.extend({"source_id":str(source),"actor_id":actor,**r} for r in ranks)
+        self.writes.append((self.request_id,actor,effect,source,tick,before,after))
+
+    def complete(self,ids,tick):
+        for identity in sorted(ids):
+            row=self.completions.get(identity)
+            if row is None:
+                continue
+            actor,effect=row["actor_id"],row["effect_id"]
+            source=uuid5(self.binding["campaign_id"],canonical(["activity_progression",identity,tick]))
+            before=self.state(actor,tick)
+            after,ranks=transition(self.package,before,effect,source,tick)
+            self.record(actor,effect,source,tick,before,after,ranks)
+            _,writes=self.milestones.source(actor,effect,source,tick,after)
+            for args in writes:
+                self.record(*args)
+
+    def rates(self,state,excluded=()):
+        # Return individual contributions and per-actor aggregate slopes.
+        entries={}
+        totals=defaultdict(lambda:defaultdict(lambda:exact(0)))
+        for a in state.activities:
+            if a.halted or a.id in excluded or a.id not in self.continuous or not a.start<=state.tick<a.end:
+                continue
+            row=self.continuous[a.id]
+            actor=row["actor_id"]
+            method=self.methods.get(row["method_id"])
+            if method is None:
+                raise StateError("unknown continuous method")
+            values=snapshot(self.package,self.state(actor,state.tick),state.tick)["effective"]
+            multiplier=a.rate
+            for step in method.get("steps",()):
+                if exact(values[step["definition"]])>=exact(step["at"]):
+                    multiplier*=exact(step["multiplier"])
+            rates={k:exact(v)*multiplier for k,v in method["rates"].items()}
+            entries[a.id]=(actor,method,rates)
+            for k,v in rates.items():
+                totals[actor][k]+=v
+        return entries,totals
+
+    def blocked(self,state):
+        excluded=set()
+        while True:
+            entries,totals=self.rates(state,excluded)
+            failed=set()
+            for actor,rates in totals.items():
+                values=self.state(actor,state.tick)[0]
+                for k,v in rates.items():
+                    d=self.defs[k]
+                    future=exact(values[k])+v
+                    direction=(-1 if "min" in d and future<exact(d["min"]) else
+                               1 if "max" in d and future>exact(d["max"]) else 0)
+                    if direction:
+                        failed.update(i for i,(owner,_,deltas) in entries.items()
+                                      if actor==owner and deltas.get(k,0)*direction>0)
+            if not failed:
+                return sorted(excluded)
+            if failed<=excluded:
+                raise StateError("cannot resolve continuous constraint")
+            excluded.update(failed)
+
+    def limit(self,state,boundary):
+        tick=state.tick
+        for a in state.activities:
+            if not a.halted and a.id in self.continuous and tick<a.start<boundary:
+                boundary=a.start
+        entries,totals=self.rates(state)
+        for actor,rates in totals.items():
+            current=self.state(actor,tick)
+            values=current[0]
+            for m in current[1].values():
+                if tick<m["expires_tick"]<boundary:
+                    boundary=m["expires_tick"]
+            for k,v in rates.items():
+                base=exact(values[k])
+                d=self.defs[k]
+                if v<0 and "min" in d:
+                    boundary=min(boundary,tick+floor((base-exact(d["min"]))/(-v)))
+                elif v>0 and "max" in d:
+                    boundary=min(boundary,tick+floor((exact(d["max"])-base)/v))
+            effective=snapshot(self.package,current,tick)["effective"]
+            for owner,method,_ in entries.values():
+                if owner!=actor:
+                    continue
+                for step in method.get("steps",()):
+                    k=step["definition"]
+                    value,threshold,slope=exact(effective[k]),exact(step["at"]),rates.get(k,0)
+                    if slope>0 and value<threshold:
+                        boundary=min(boundary,tick+ceil((threshold-value)/slope))
+                    elif slope<0 and value>=threshold:
+                        boundary=min(boundary,tick+floor((value-threshold)/(-slope))+1)
+        return boundary
+
+    def accrue(self,state,boundary):
+        entries,totals=self.rates(state)
+        for actor,rates in sorted(totals.items()):
+            before=self.state(actor,state.tick)
+            values,modifiers,grants=before
+            after_values=values.copy()
+            for k,v in rates.items():
+                result=exact(values[k])+v*(boundary-state.tick)
+                check_value(self.defs[k],result)
+                after_values[k]=str(result)
+            if after_values==values:
+                continue
+            after=(after_values,modifiers,grants)
+            old=snapshot(self.package,before,state.tick)["ranks"]
+            new=snapshot(self.package,after,boundary)["ranks"]
+            ranks=[{"definition":k,"before":old.get(k),"after":new.get(k)}
+                   for k in sorted(set(old)|set(new)) if old.get(k)!=new.get(k)]
+            activities=sorted(i for i,(owner,_,_) in entries.items() if owner==actor)
+            interval={"actor_id":actor,"start":state.tick,"end":boundary,"activities":activities}
+            source=uuid5(self.binding["campaign_id"],canonical(["continuous",interval]))
+            self.intervals.append({"source_id":str(source),**interval})
+            self.record(actor,CONTINUOUS,source,boundary,before,after,ranks)
+
+    def result(self,end_tick):
+        if not self.writes:
+            return None,None
+        actors={r["actor_id"] for r in self.applications}
+        summary={"applications":self.applications,"rank_changes":self.changes,
+                 "intervals":self.intervals,
+                 "state_digests":{actor:digest(canonical(snapshot(self.package,self.states[actor],end_tick)))
+                                  for actor in sorted(actors)}}
+        def apply():
+            for args in self.writes:
+                persist_transition(self.conn,*args)
+            self.milestones.apply()
+        return summary,apply
+
+
+def verify(conn,binding,op,package):
+    summary=op["receipt"]["progression"]
+    rows=conn.execute("""SELECT source_id,actor_id,effect_id,tick
+        FROM tycoon.progression_application WHERE request_id=%s""",(op["request_id"],)).fetchall()
+    actual=[{**r,"source_id":str(r["source_id"])} for r in rows]
+    key=lambda r:r["source_id"]
+    if sorted(actual,key=key)!=sorted(summary["applications"],key=key):
+        raise StateError("activity progression verification failed")
+    expected=[]
+    completions=[e for e in op["receipt"]["occurrences"] if e["kind"]=="activity_completed"]
+    bindings={r["activity_id"]:r for r in conn.execute(
+        "SELECT * FROM tycoon.activity_progression WHERE activity_id=ANY(%s)",
+        ([e["source"] for e in completions],)).fetchall()}
+    for e in completions:
+        row=bindings.get(e["source"])
+        if row:
+            expected.append({"source_id":str(uuid5(binding["campaign_id"],
+                canonical(["activity_progression",e["source"],e["tick"]]))),
+                "actor_id":row["actor_id"],"effect_id":row["effect_id"],"tick":e["tick"]})
+    for interval in summary["intervals"]:
+        terms={k:v for k,v in interval.items() if k!="source_id"}
+        source=str(uuid5(binding["campaign_id"],canonical(["continuous",terms])))
+        if source!=interval["source_id"] or not 0<=terms["start"]<terms["end"]<=binding["tick"]:
+            raise StateError("continuous interval verification failed")
+        activities=conn.execute("""SELECT a.id,a.start_tick,a.end_tick,p.actor_id
+            FROM tycoon.activity a JOIN tycoon.continuous_progression p ON p.activity_id=a.id
+            WHERE a.id=ANY(%s)""",(terms["activities"],)).fetchall()
+        if (len(activities)!=len(terms["activities"]) or not activities
+            or any(r["actor_id"]!=terms["actor_id"] or r["start_tick"]>terms["start"]
+                   or r["end_tick"]<terms["end"] for r in activities)):
+            raise StateError("continuous activity verification failed")
+        expected.append({"source_id":source,"actor_id":terms["actor_id"],
+                         "effect_id":CONTINUOUS,"tick":terms["end"]})
+    from .milestones import verify_sources
+    expected+=verify_sources(conn,binding,op,package,[r for r in summary['applications'] if r['source_id'] in {e['source_id'] for e in expected}])
+    if sorted(expected,key=key)!=sorted(actual,key=key):
+        raise StateError("activity progression source verification failed")
+    states={actor:digest(canonical(snapshot(package,read(conn,package,actor,binding["tick"]),binding["tick"])))
+            for actor in sorted({r["actor_id"] for r in actual})}
+    if states!=summary["state_digests"]:
+        raise StateError("activity progression verification failed")

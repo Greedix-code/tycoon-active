@@ -1,0 +1,8 @@
+{
+  "currency": "CR",
+  "precision": 2,
+  "currencies": {
+    "CR": 2,
+    "ALT": 3
+  }
+}
