@@ -229,6 +229,30 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.progression_application").fetchone()["n"],0)
 
+    def test_module_initialization_tycoon_iii_ordinary_training(self):
+        from tycoon_engine.scheduling import ScheduleActivity
+        from tycoon_engine.progression import read,exact
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        study=ScheduleActivity(Context(self.identity,1,0,uuid4()),"practice_business_finance",
+                               "protagonist",0,60,"synthetic-study-authority")
+        store.schedule(study)
+        store.advance_time(AdvanceTime(Context(self.identity,1,1,uuid4()),60,"synthetic-authority"))
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            values=read(c,package,"protagonist",60)[0]
+            self.assertEqual(exact(values["business_finance"]),670)
+            self.assertEqual(values["INT"],"180")
+            # Synthetic boundary setup only; never mutate real game state this way.
+            c.execute("UPDATE tycoon.character_value SET value='359/4' WHERE actor_id='protagonist' AND definition_id='END'")
+        train=ScheduleActivity(Context(self.identity,1,2,uuid4()),"condition_END",
+                               "protagonist",60,120,"synthetic-training-authority")
+        store.schedule(train)
+        result=store.advance_time(AdvanceTime(Context(self.identity,1,3,uuid4()),180,"synthetic-authority"))
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(read(c,package,"protagonist",180)[0]["END"],"723/8")
+        self.assertEqual(len(result["receipt"]["progression"]["intervals"]),2)
+
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
             c.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(self.db)))

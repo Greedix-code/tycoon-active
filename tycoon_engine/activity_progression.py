@@ -14,6 +14,7 @@ from .progression import (NUMERIC, check_value, definitions, exact, read, snapsh
                           transition, persist_transition)
 
 CONTINUOUS="@continuous"
+from .advancement_rate import rate_band
 
 
 def methods(package):
@@ -28,6 +29,21 @@ def methods(package):
             if k not in defs or defs[k]["kind"] not in NUMERIC:
                 raise StateError("invalid continuous definition")
             exact(v)
+        policy=method.get("rate_policy")
+        if policy is not None:
+            from collections.abc import Mapping
+            if (not isinstance(policy,Mapping) or set(policy)!={"kind","definition","outputs"}
+                or policy["kind"] not in ("learning","conditioning")
+                or policy["definition"] not in defs or defs[policy["definition"]]["kind"]!="attribute"
+                or not policy["outputs"] or len(set(policy["outputs"]))!=len(policy["outputs"])
+                or method.get("steps")):
+                raise StateError("invalid dynamic advancement policy")
+            expected="skill" if policy["kind"]=="learning" else "attribute"
+            if any(k not in method["rates"] or defs[k]["kind"]!=expected
+                   or exact(method["rates"][k])<=0 for k in policy["outputs"]):
+                raise StateError("invalid dynamic advancement outputs")
+            if policy["kind"]=="conditioning" and tuple(policy["outputs"])!=(policy["definition"],):
+                raise StateError("conditioning policy must target its own base attribute")
         for step in method.get("steps",()):
             if step["definition"] not in defs or defs[step["definition"]]["kind"] not in NUMERIC:
                 raise StateError("invalid continuous threshold")
@@ -95,12 +111,19 @@ class Timeline:
             method=self.methods.get(row["method_id"])
             if method is None:
                 raise StateError("unknown continuous method")
-            values=snapshot(self.package,self.state(actor,state.tick),state.tick)["effective"]
+            current=self.state(actor,state.tick)
+            values=snapshot(self.package,current,state.tick)["effective"]
             multiplier=a.rate
             for step in method.get("steps",()):
                 if exact(values[step["definition"]])>=exact(step["at"]):
                     multiplier*=exact(step["multiplier"])
             rates={k:exact(v)*multiplier for k,v in method["rates"].items()}
+            policy=method.get("rate_policy")
+            if policy:
+                source=current[0] if policy["kind"]=="conditioning" else values
+                factor,_,_=rate_band(policy["kind"],source[policy["definition"]])
+                for key in policy["outputs"]:
+                    rates[key]*=factor
             entries[a.id]=(actor,method,rates)
             for k,v in rates.items():
                 totals[actor][k]+=v
@@ -150,6 +173,16 @@ class Timeline:
             for owner,method,_ in entries.values():
                 if owner!=actor:
                     continue
+                policy=method.get("rate_policy")
+                if policy:
+                    key=policy["definition"]
+                    value=exact(values[key] if policy["kind"]=="conditioning" else effective[key])
+                    _,lower,upper=rate_band(policy["kind"],value)
+                    slope=rates.get(key,0)
+                    if slope>0:
+                        boundary=min(boundary,tick+ceil((upper-value)/slope))
+                    elif slope<0 and lower is not None:
+                        boundary=min(boundary,tick+floor((value-lower)/(-slope))+1)
                 for step in method.get("steps",()):
                     k=step["definition"]
                     value,threshold,slope=exact(effective[k]),exact(step["at"]),rates.get(k,0)

@@ -481,7 +481,152 @@
     }
   },
   "effects": {},
-  "methods": {},
+  "methods": {
+    "practice_business_finance": {
+      "rates": {
+        "business_finance": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "business_finance"
+        ]
+      }
+    },
+    "practice_financial_reconciliation": {
+      "rates": {
+        "financial_reconciliation": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "financial_reconciliation"
+        ]
+      }
+    },
+    "practice_spreadsheet_analysis": {
+      "rates": {
+        "spreadsheet_analysis": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "spreadsheet_analysis"
+        ]
+      }
+    },
+    "practice_business_writing": {
+      "rates": {
+        "business_writing": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "business_writing"
+        ]
+      }
+    },
+    "practice_research_quantitative": {
+      "rates": {
+        "research_quantitative": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "research_quantitative"
+        ]
+      }
+    },
+    "practice_general_computer": {
+      "rates": {
+        "general_computer": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "general_computer"
+        ]
+      }
+    },
+    "condition_STR": {
+      "rates": {
+        "STR": "1/240"
+      },
+      "rate_policy": {
+        "kind": "conditioning",
+        "definition": "STR",
+        "outputs": [
+          "STR"
+        ]
+      }
+    },
+    "condition_AGI": {
+      "rates": {
+        "AGI": "1/240"
+      },
+      "rate_policy": {
+        "kind": "conditioning",
+        "definition": "AGI",
+        "outputs": [
+          "AGI"
+        ]
+      }
+    },
+    "condition_END": {
+      "rates": {
+        "END": "1/240"
+      },
+      "rate_policy": {
+        "kind": "conditioning",
+        "definition": "END",
+        "outputs": [
+          "END"
+        ]
+      }
+    },
+    "condition_INT": {
+      "rates": {
+        "INT": "1/240"
+      },
+      "rate_policy": {
+        "kind": "conditioning",
+        "definition": "INT",
+        "outputs": [
+          "INT"
+        ]
+      }
+    },
+    "condition_PER": {
+      "rates": {
+        "PER": "1/240"
+      },
+      "rate_policy": {
+        "kind": "conditioning",
+        "definition": "PER",
+        "outputs": [
+          "PER"
+        ]
+      }
+    },
+    "condition_WILL": {
+      "rates": {
+        "WILL": "1/240"
+      },
+      "rate_policy": {
+        "kind": "conditioning",
+        "definition": "WILL",
+        "outputs": [
+          "WILL"
+        ]
+      }
+    }
+  },
   "initial_values": {
     "protagonist": {
       "STR": "80",

@@ -13,7 +13,80 @@
     "enterprise_close": "enterprise",
     "world_check": "world"
   },
-  "activity_templates": {},
+  "activity_templates": {
+    "practice_business_finance": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "practice_business_finance"
+    },
+    "practice_financial_reconciliation": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "practice_financial_reconciliation"
+    },
+    "practice_spreadsheet_analysis": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "practice_spreadsheet_analysis"
+    },
+    "practice_business_writing": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "practice_business_writing"
+    },
+    "practice_research_quantitative": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "practice_research_quantitative"
+    },
+    "practice_general_computer": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "practice_general_computer"
+    },
+    "condition_STR": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "condition_STR"
+    },
+    "condition_AGI": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "condition_AGI"
+    },
+    "condition_END": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "condition_END"
+    },
+    "condition_INT": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "condition_INT"
+    },
+    "condition_PER": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "condition_PER"
+    },
+    "condition_WILL": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "condition_WILL"
+    }
+  },
   "offset_minutes": 180,
   "development_only": true
 }
