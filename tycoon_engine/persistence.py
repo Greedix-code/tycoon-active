@@ -320,6 +320,20 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
         return self.verify(request.context.request_id)
 
+    def daily_sign_in(self,request):
+        from .host_choices import DailySignIn,plan_sign_in
+        if not isinstance(request,DailySignIn):
+            raise StateError("unsupported sign-in objective")
+        self._commit(request,lambda conn,s:plan_sign_in(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def host_store_purchase(self,request):
+        from .host_choices import StorePurchase,plan_store
+        if not isinstance(request,StorePurchase):
+            raise StateError("unsupported store objective")
+        self._commit(request,lambda conn,s:plan_store(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
     def claim_credit(self,request):
         from .host_draw import ClaimCredit,plan
         if not isinstance(request,ClaimCredit):
@@ -509,6 +523,12 @@ class CampaignStore:
             elif data["kind"]=="awaken_host":
                 from .host import verify
                 verify(conn,s,op,data,self._package)
+            elif data["kind"]=="daily_sign_in":
+                from .host_choices import verify_sign_in
+                verify_sign_in(conn,s,op,data,self._package)
+            elif data["kind"]=="host_store_purchase":
+                from .host_choices import verify_store
+                verify_store(conn,s,op,data,self._package)
             elif data["kind"]=="claim_credit":
                 from .host_draw import verify
                 verify(conn,s,op,data,self._package)

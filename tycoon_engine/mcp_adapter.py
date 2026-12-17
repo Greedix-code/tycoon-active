@@ -174,7 +174,19 @@ class CreditClaim(Objective):
     actor_id: Label
     credit_class: Literal["standard","premium","supreme"]
 
-SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim,Field(discriminator="kind")]
+class DailySignInAction(Objective):
+    kind: Literal["daily_sign_in"]
+    actor_id: Label
+    retain: bool = False
+
+class StorePurchaseAction(Objective):
+    kind: Literal["host_store_purchase"]
+    actor_id: Label
+    item: Literal["attribute","standard","premium","supreme"]
+    quantity: int
+    attribute_id: Label | None = None
+
+SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DailySignInAction | StorePurchaseAction,Field(discriminator="kind")]
 
 class Develop(Objective):
     kind: Literal["develop"]
@@ -265,7 +277,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def system(ref: Reference,action: SystemAction) -> dict:
         """Resolve host awakening from verified evidence, owned credit claims, mission decisions, reward specifications and reward activation. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit})
+        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,StorePurchaseAction:game.host_store_purchase})
 
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:

@@ -143,5 +143,11 @@
     "reference_minor": 100,
     "dividend_u": 10000,
     "points": 10
+  },
+  "store": {
+    "attribute": 10,
+    "standard": 20,
+    "premium": 100,
+    "supreme": 500
   }
 }

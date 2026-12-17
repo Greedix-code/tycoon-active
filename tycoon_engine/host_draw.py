@@ -125,13 +125,13 @@ def attribute_change(package,before,key,magnitude):
     return after
 
 
-def plan(conn,binding,request,package):
+def plan(conn,binding,request,package,*,issued_credit=None):
     g=config(package)
     actor=request.actor_id
     require_active(conn,package,actor)
     if pending(conn,actor,1)["awards"]:
         raise StateError("resolve committed pending award before another draw")
-    credit=conn.execute("""SELECT c.* FROM tycoon.system_draw_credit c
+    credit=issued_credit if issued_credit is not None else conn.execute("""SELECT c.* FROM tycoon.system_draw_credit c
         JOIN tycoon.operation o ON o.request_id=c.source_request
         WHERE c.actor_id=%s AND c.credit_class=%s AND c.status='available' AND o.verified
         ORDER BY o.result_revision,c.source_ordinal,c.id LIMIT 1""",
@@ -159,7 +159,11 @@ def plan(conn,binding,request,package):
         attribute_id=key,magnitude=str(amount) if amount is not None else None,
         status="delivered" if key else "pending_specification")
     h=host_view(conn,package,actor)
-    h["credits"][request.credit_class]-=1
+    if issued_credit is None:
+        h["credits"][request.credit_class]-=1
+    elif (credit["actor_id"]!=actor or credit["credit_class"]!=request.credit_class
+          or credit["source_request"]!=request.context.request_id or credit["status"]!="available"):
+        raise StateError("invalid newly issued draw credit")
     details={"kind":"host_draw","award":public(row),"host":h,
              "before_digest":digest(canonical(snapshot(package,before,tick))),
              "state_digest":digest(canonical(snapshot(package,after,tick)))}

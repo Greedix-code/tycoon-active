@@ -87,6 +87,9 @@ def plan(conn,binding,package,request_id,ticks,ending):
     prior=conn.execute("SELECT count(*) AS n FROM tycoon.system_day WHERE actor_id=%s",(c["actor_id"],)).fetchone()["n"]
     if prior!=entries[0][0]["day_index"]-1:
         raise StateError("missing or repeated host daily accrual")
+    from .host_choices import point_balance
+    if int(h["sp"])!=point_balance(conn,package,c["actor_id"]):
+        raise StateError("host points do not reconcile")
     sp=int(h["sp"])+len(entries)*d["points"]
     summary={"days":[plain(r) for r,_,_ in entries],"points_before":str(int(h["sp"])),
              "points_after":str(sp),"dividend_minor":str(sum(x[2]["amount"] for x in entries))}
@@ -140,6 +143,9 @@ def verify(conn,binding,op,package,ticks):
             raise StateError("host daily credit or posting verification failed")
     summary=op["receipt"].get("host_daily",{})
     points=int(h["sp"])
+    from .host_choices import point_balance
+    if points!=point_balance(conn,package,c["actor_id"]):
+        raise StateError("host daily points do not reconcile")
     if (summary!={"days":[plain(r) for r,_,_ in entries],"points_before":str(points-len(entries)*d["points"]),
                   "points_after":str(points),"dividend_minor":str(sum(x[2]["amount"] for x in entries))}
         or conn.execute("SELECT count(*) AS n FROM tycoon.system_day WHERE actor_id=%s",(c["actor_id"],)).fetchone()["n"]!=entries[-1][0]["day_index"]):

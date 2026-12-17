@@ -209,6 +209,14 @@ class Gameplay:
         return self._execute(ref,lambda c:AwakenHost(c,actor_id,identity(cause_request),authority_ref),
                              self.store.awaken_host)
 
+    def daily_sign_in(self,ref,actor_id,retain,authority_ref):
+        from .host_choices import DailySignIn
+        return self._execute(ref,lambda c:DailySignIn(c,actor_id,retain,authority_ref),self.store.daily_sign_in)
+
+    def host_store_purchase(self,ref,actor_id,item,quantity,authority_ref,attribute_id=None):
+        from .host_choices import StorePurchase
+        return self._execute(ref,lambda c:StorePurchase(c,actor_id,item,quantity,attribute_id,authority_ref),self.store.host_store_purchase)
+
     def claim_credit(self,ref,actor_id,credit_class,authority_ref):
         from .host_draw import ClaimCredit
         return self._execute(ref,lambda c:ClaimCredit(c,actor_id,credit_class,authority_ref),

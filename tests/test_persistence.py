@@ -52,6 +52,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/011_system_host.sql").read_text())
                 c.execute((ROOT/"sql/012_system_award.sql").read_text())
                 c.execute((ROOT/"sql/013_system_day.sql").read_text())
+                c.execute((ROOT/"sql/014_system_choices.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -88,7 +89,7 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp) ON tycoon.system_host TO {}",
-                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day TO {}",
+                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase TO {}",
                                "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
             for grant in grants:
                 c.execute(sql.SQL(grant).format(sql.Identifier(self.role)))
@@ -294,6 +295,45 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(result["status"],"verified")
         self.assertEqual(store.holdings("protagonist")["cash_minor"],{"MRC":"11045500"})
         self.assertEqual(store.host_view("protagonist")["sp"],"110")
+
+    def test_module_initialization_tycoon_iii_daily_sign_in(self):
+        from tycoon_engine.host_choices import DailySignIn
+        package,store=self.initialize_draw_fixture(True)
+        req=DailySignIn(Context(self.identity,1,2,uuid4()),"protagonist",True,"synthetic-authority")
+        result=store.daily_sign_in(req)
+        self.assertEqual(result["receipt"]["sign_in"]["day_index"],0)
+        self.assertEqual(store.host_view("protagonist")["credits"]["standard"],4)
+        self.assertEqual(store.daily_sign_in(req),result)
+        with self.assertRaisesRegex(StateError,"already claimed"):
+            store.daily_sign_in(DailySignIn(Context(self.identity,1,3,uuid4()),"protagonist",True,"synthetic-authority"))
+        store.advance_time(AdvanceTime(Context(self.identity,1,3,uuid4()),1440,"synthetic-authority"))
+        result=store.daily_sign_in(DailySignIn(Context(self.identity,1,4,uuid4()),"protagonist",False,"synthetic-authority"))
+        self.assertEqual(result["receipt"]["award"]["credit_id"],result["receipt"]["sign_in"]["credit_id"])
+        self.assertEqual(result["receipt"]["sign_in"]["day_index"],1)
+        self.assertEqual(store.host_view("protagonist")["credits"]["standard"],5)
+
+    def test_module_initialization_tycoon_iii_store_purchase(self):
+        from tycoon_engine.host_choices import StorePurchase
+        from tycoon_engine.progression import read,exact
+        package,store=self.initialize_draw_fixture(True)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            before=exact(read(c,package,"protagonist",0)[0]["INT"])
+        req=StorePurchase(Context(self.identity,1,2,uuid4()),"protagonist","attribute",2,"INT","synthetic-authority")
+        result=store.host_store_purchase(req)
+        self.assertEqual(store.host_store_purchase(req),result)
+        self.assertEqual(store.host_view("protagonist")["sp"],"80")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(exact(read(c,package,"protagonist",0)[0]["INT"]),before+2)
+        store.host_store_purchase(StorePurchase(Context(self.identity,1,3,uuid4()),"protagonist","standard",4,None,"synthetic-authority"))
+        self.assertEqual(store.host_view("protagonist")["sp"],"0")
+        self.assertEqual(store.host_view("protagonist")["credits"]["standard"],7)
+        with self.assertRaisesRegex(StateError,"insufficient"):
+            store.host_store_purchase(StorePurchase(Context(self.identity,1,4,uuid4()),"protagonist","attribute",1,"INT","synthetic-authority"))
+        store.advance_time(AdvanceTime(Context(self.identity,1,4,uuid4()),1440,"synthetic-authority"))
+        self.assertEqual(store.host_view("protagonist")["sp"],"10")
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
