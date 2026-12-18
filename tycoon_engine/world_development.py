@@ -41,8 +41,9 @@ class WorldDevelopment:
 def context(conn,package,tension_id):
     cfg=config(package)
     row=conn.execute("SELECT * FROM tycoon.world_tension WHERE id=%s",(tension_id,)).fetchone()
-    if not row:
-        raise StateError("unknown world tension")
+    from .world import retired
+    if not row or retired(conn,"tension",tension_id):
+        raise StateError("unknown or retired world tension")
     profile=cfg["conflicts"].get(row["profile"])
     if not profile or row["actor_id"] not in cfg["actors"] or row["target_id"] not in cfg["actors"]:
         raise StateError("invalid world tension binding")

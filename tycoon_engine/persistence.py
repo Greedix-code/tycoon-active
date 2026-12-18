@@ -556,6 +556,13 @@ class CampaignStore:
                 raise StateError("verification required")
             return {"revision":s["revision"],"tick":s["tick"],**view(conn,self._runtime_package(conn),visibility,limit)}
 
+    def retire_world_record(self,request):
+        from .world import RetireWorldRecord,plan_retirement
+        if not isinstance(request,RetireWorldRecord):
+            raise StateError("unsupported world retirement")
+        self._commit(request,lambda conn,s:plan_retirement(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
     def register_world_tension(self,request):
         from .world import RegisterWorldTension,plan_tension
         if not isinstance(request,RegisterWorldTension):
@@ -746,6 +753,9 @@ class CampaignStore:
             elif data["kind"]=="manifest_directive":
                 from .world import verify_manifestation
                 verify_manifestation(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="retire_world_record":
+                from .world import verify_retirement
+                verify_retirement(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="register_world_tension":
                 from .world import verify_tension
                 verify_tension(conn,s,op,data,self._runtime_package(conn))

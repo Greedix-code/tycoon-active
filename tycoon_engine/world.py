@@ -133,7 +133,7 @@ class WorldTimeline:
         self.ticks=[]
         self.checks=[]
         self.rng=None
-        rows=conn.execute("SELECT * FROM tycoon.world_tension ORDER BY id").fetchall() if reactive is None else [reactive["tension"]]
+        rows=conn.execute("SELECT * FROM tycoon.world_tension WHERE id NOT IN (SELECT receipt->>\'world_id\' FROM tycoon.operation WHERE verified AND receipt->>\'kind\'=\'retire_world_record\' AND receipt->>\'record_type\'=\'tension\') ORDER BY id").fetchall() if reactive is None else [reactive["tension"]]
         self.tensions={r["id"]:r for r in rows}
         self.profiles={r["id"]:p for r,p in tension_terms(self.cfg,rows)}
         pending=conn.execute("""SELECT tension_id,directive FROM tycoon.world_check
@@ -180,7 +180,7 @@ class WorldTimeline:
         agendas=[]
         ticks=self.ticks
         conn=self.conn
-        for row,p in agenda_terms(self.cfg,conn.execute("SELECT * FROM tycoon.world_agenda ORDER BY id").fetchall() if self.reactive is None else []):
+        for row,p in agenda_terms(self.cfg,conn.execute("SELECT * FROM tycoon.world_agenda WHERE id NOT IN (SELECT receipt->>\'world_id\' FROM tycoon.operation WHERE verified AND receipt->>\'kind\'=\'retire_world_record\' AND receipt->>\'record_type\'=\'agenda\') ORDER BY id").fetchall() if self.reactive is None else []):
             start=row["progress"]
             end=min(p["goal"],start+len(ticks)*p["increment"])
             if end!=start:
@@ -219,7 +219,7 @@ def verify(conn,binding,op,ticks,package,*,reactive_id=None):
     summary=op["receipt"].get("world")
     if not summary:
         raise StateError("missing world settlement")
-    rows=conn.execute("SELECT * FROM tycoon.world_tension ORDER BY id").fetchall() if reactive_id is None else conn.execute("SELECT * FROM tycoon.world_tension WHERE id=%s",(reactive_id,)).fetchall()
+    rows=conn.execute("SELECT * FROM tycoon.world_tension WHERE id NOT IN (SELECT receipt->>\'world_id\' FROM tycoon.operation WHERE verified AND receipt->>\'kind\'=\'retire_world_record\' AND receipt->>\'record_type\'=\'tension\') ORDER BY id").fetchall() if reactive_id is None else conn.execute("SELECT * FROM tycoon.world_tension WHERE id=%s",(reactive_id,)).fetchall()
     tensions=dict((r["id"],r) for r in rows)
     profiles=dict((r["id"],p) for r,p in tension_terms(cfg,rows))
     checks=conn.execute("SELECT * FROM tycoon.world_check WHERE request_id=%s ORDER BY tick,tension_id",
@@ -270,7 +270,7 @@ def verify(conn,binding,op,ticks,package,*,reactive_id=None):
     if consumed!=set(draws) or any(r["last_check"]!=ticks[-1] or r["stage"]!=previous[i][0]
                                     for i,r in tensions.items()):
         raise StateError("world cursor verification failed")
-    agenda_rows=conn.execute("SELECT * FROM tycoon.world_agenda ORDER BY id").fetchall() if reactive_id is None else []
+    agenda_rows=conn.execute("SELECT * FROM tycoon.world_agenda WHERE id NOT IN (SELECT receipt->>\'world_id\' FROM tycoon.operation WHERE verified AND receipt->>\'kind\'=\'retire_world_record\' AND receipt->>\'record_type\'=\'agenda\') ORDER BY id").fetchall() if reactive_id is None else []
     changes={r["id"]:r for r in summary["agendas"]}
     for row,p in agenda_terms(cfg,agenda_rows):
         change=changes.pop(row["id"],None)
@@ -334,7 +334,7 @@ def view(conn,package,visibility,limit):
     result={"directives":rows[:limit],"truncated":len(rows)>limit}
     if visibility=="gm":
         result["agendas"]=[{"id":r["id"],"actor_id":r["actor_id"],"progress":r["progress"],"goal":p["goal"]}
-                           for r,p in agenda_terms(cfg,conn.execute("SELECT * FROM tycoon.world_agenda ORDER BY id").fetchall())]
+                           for r,p in agenda_terms(cfg,conn.execute("SELECT * FROM tycoon.world_agenda WHERE id NOT IN (SELECT receipt->>\'world_id\' FROM tycoon.operation WHERE verified AND receipt->>\'kind\'=\'retire_world_record\' AND receipt->>\'record_type\'=\'agenda\') ORDER BY id").fetchall())]
     return result
 
 
@@ -564,3 +564,52 @@ def verify_tension(conn,binding,op,data,package):
     if (actual!=expected or op["receipt"].get("world_tension")!=expected
         or op["receipt"].get("conflict_profile")!=conflict_profile_terms(data)):
         raise StateError("world tension verification failed")
+
+
+def retired(conn,record_type,identity):
+    return bool(conn.execute("""SELECT 1 FROM tycoon.operation WHERE verified
+        AND receipt->>'kind'='retire_world_record' AND receipt->>'record_type'=%s
+        AND receipt->>'world_id'=%s""",(record_type,identity)).fetchone())
+
+
+@dataclass(frozen=True)
+class RetireWorldRecord:
+    context: Context
+    record_type: str
+    world_id: str
+    reason: str
+    authority_ref: str
+
+    def payload(self):
+        if self.record_type not in ("agenda","tension") or len(text(self.reason))>4000:
+            raise StateError("invalid world retirement")
+        return _payload(self,"retire_world_record",record_type=self.record_type,
+                        world_id=text(self.world_id),reason=self.reason)
+
+
+def retirement_terms(conn,package,data):
+    package.require("world")
+    kind=data["record_type"]
+    identity=text(data["world_id"])
+    if kind not in ("agenda","tension") or retired(conn,kind,identity):
+        raise StateError("invalid or retired world record")
+    query=("SELECT 1 FROM tycoon.world_agenda WHERE id=%s" if kind=="agenda"
+           else "SELECT 1 FROM tycoon.world_tension WHERE id=%s")
+    if not conn.execute(query,(identity,)).fetchone():
+        raise StateError("unknown world record")
+    if kind=="tension" and conn.execute("""SELECT 1 FROM tycoon.world_check
+        WHERE tension_id=%s AND directive IS NOT NULL AND resolved_request IS NULL""",(identity,)).fetchone():
+        raise StateError("manifest outstanding directive before retirement")
+    return {"kind":"retire_world_record","record_type":kind,"world_id":identity,
+            "reason":text(data["reason"])}
+
+
+def plan_retirement(conn,binding,request,package):
+    import json
+    return binding["tick"],True,retirement_terms(conn,package,json.loads(request.payload())),lambda:None
+
+
+def verify_retirement(conn,binding,op,data,package):
+    expected=retirement_terms(conn,package,data)
+    if any(op["receipt"].get(k)!=v for k,v in expected.items()):
+        raise StateError("world retirement verification failed")

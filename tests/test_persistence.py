@@ -2135,6 +2135,39 @@ class PersistenceTest(unittest.TestCase):
         result=fresh.advance_time(self.time_request(1,2))
         self.assertTrue(any(a["tension_id"]=="synthetic.tension" for a in result["receipt"]["world"]["checks"]))
 
+    def test_runtime_world_retirement(self):
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        from tycoon_engine.authority import bind_gm
+        self.seed_world()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds)
+                VALUES ('synthetic-retire-gm',%s,%s,%s)""",(self.role,self.identity,
+                ["retire_world_record"]))
+        gm=bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-retire-gm")
+        async def run():
+            async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
+                ref=(await self.mcp_result(client,"load",{}))["next_context"]
+                for kind,identity in (("agenda","search"),("tension","rival_contract")):
+                    action=dict(kind="retire_world_record",record_type=kind,world_id=identity,
+                                reason="Synthetic resolution",authority_ref="fixture")
+                    result=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                    self.assertEqual(result["status"],"verified")
+                    replay=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                    self.assertEqual(replay["status"],"verified")
+                    ref=result["next_context"]
+                    duplicate=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                    self.assertEqual(duplicate["status"],"rejected")
+        asyncio.run(run())
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        result=fresh.advance_time(self.time_request(2,6))
+        self.assertEqual(result["receipt"]["world"],{"agendas":[],"checks":[]})
+        with psycopg.connect(self.owner) as c:
+            self.assertEqual(c.execute("SELECT progress FROM tycoon.world_agenda").fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT count(*) FROM tycoon.world_tension").fetchone()[0],1)
+
     def test_world_independent_agenda_without_justified_conflict(self):
         self.seed_world()
         request=self.time_request(0,6)

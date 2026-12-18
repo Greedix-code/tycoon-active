@@ -373,6 +373,11 @@ class Gameplay:
         return self._execute(ref,lambda c:SpecifyReward(c,identity(reward_id),title,description,effect_id,authority_ref),
                              self.store.specify_reward)
 
+    def retire_world_record(self,ref,record_type,world_id,reason,authority_ref):
+        from .world import RetireWorldRecord
+        return self._execute(ref,lambda c:RetireWorldRecord(c,record_type,world_id,reason,authority_ref),
+                             self.store.retire_world_record)
+
     def register_world_tension(self,ref,tension_id,actor_id,target_id,profile,grievance,authority_ref,conflict_profile=None):
         from .world import RegisterWorldTension
         return self._execute(ref,lambda c:RegisterWorldTension(c,tension_id,actor_id,target_id,profile,grievance,authority_ref,conflict_profile),
