@@ -440,6 +440,46 @@ class PersistenceTest(unittest.TestCase):
         with self.assertRaises(StateError):
             store.schedule(replace(study,actor_id="npc.darren_voss",start=60,context=Context(self.identity,1,4,uuid4())))
 
+    def test_module_initialization_cultivation_exact_guidance_and_cost(self):
+        from tempfile import TemporaryDirectory
+        import shutil
+        from tycoon_engine.host import AwakenHost
+        from tycoon_engine.scheduling import ScheduleActivity
+        from tycoon_engine.progression import read
+        from tycoon_engine.advancement_rate import guided_multiplier
+        from fractions import Fraction
+        with TemporaryDirectory() as temp:
+            root=Path(temp)/"package"
+            shutil.copytree(ROOT/"campaign/package",root)
+            path=root/"progression.json"
+            data=json.loads(path.read_text())
+            data["definitions"]["synthetic.cost"]={"kind":"resource","initial":"100","min":"0"}
+            method={"rates":{"cultivation_refinement":"1/6","synthetic.cost":"-1/60"},
+                    "rate_policy":{"kind":"cultivation","definition":"WILL","outputs":["cultivation_refinement"]}}
+            data["methods"]["synthetic.cultivation"]=method
+            data["methods"]["synthetic.guided_cultivation"]={**method,"system_guided":True}
+            path.write_text(json.dumps(data))
+            path=root/"time.json"
+            data=json.loads(path.read_text())
+            for key in ("synthetic.cultivation","synthetic.guided_cultivation"):
+                data["activity_templates"][key]={"max_duration":60,"rate":"1","exclusive":True,"method":key}
+            path.write_text(json.dumps(data))
+            package=load_package(root)
+            initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+            store=CampaignStore(self.runtime,self.identity,package)
+            cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic evidence.","gm","fixture")
+            store.record_fact(cause)
+            store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"fixture"))
+            store.schedule(ScheduleActivity(Context(self.identity,1,2,uuid4()),"synthetic.cultivation","protagonist",0,60,"fixture"))
+            store.advance_time(AdvanceTime(Context(self.identity,1,3,uuid4()),60,"fixture"))
+            store.schedule(ScheduleActivity(Context(self.identity,1,4,uuid4()),"synthetic.guided_cultivation","protagonist",60,60,"fixture"))
+            store.advance_time(AdvanceTime(Context(self.identity,1,5,uuid4()),120,"fixture"))
+            with psycopg.connect(self.owner,row_factory=dict_row) as c:
+                values=read(c,package,"protagonist",120)[0]
+                self.assertEqual(values["cultivation_refinement"],"30")
+                self.assertEqual(values["synthetic.cost"],"98")
+            self.assertEqual(guided_multiplier("cultivation",4,2),Fraction(43,10))
+
     def test_module_initialization_tycoon_iii_guided_mastery_after_composite_purchase(self):
         from tycoon_engine.host import AwakenHost
         from tycoon_engine.scheduling import ScheduleActivity
