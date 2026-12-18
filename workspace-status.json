@@ -47,21 +47,21 @@
     "targets_closed": 0,
     "total_targets": 9,
     "latest_verified_development_test": {
-      "commit": "09e9874b1764e6e8f32cb753e737cf3cc1ca1ce6",
-      "run": 50206986122,
-      "passed": 175,
-      "total": 175
+      "commit": "ba2ea46e59c42972030aa67ce65073a8f2be87fc",
+      "run": 50309322370,
+      "passed": 192,
+      "total": 192
     },
-    "latest_source_commit": "72ee8e2dd235dc163325793fda9a8bb03b39a378",
+    "latest_source_commit": "ba2ea46e59c42972030aa67ce65073a8f2be87fc",
     "latest_source_test": {
-      "run": 50209756798,
-      "status": "in_progress",
-      "conclusion": null
+      "run": 50309322370,
+      "status": "completed",
+      "conclusion": "success"
     },
     "integrated_runtime_validation": false
   },
   "launch_readiness_review": {
-    "status": "approved_bounded_implementation_in_progress",
+    "status": "bounded_implementation_in_progress",
     "source_reviewed": "6952b16dcc02c03f0a79a995613eb339581460c7",
     "record": "campaign/launch-readiness-review.md",
     "feature_expansion_paused": false,
@@ -72,11 +72,19 @@
     "scope": "E1–E5 only; no speculative expansion",
     "approved_date": "2026-12-17",
     "progress_record": "campaign/launch-progress.md",
-    "expansions_closed": 0,
+    "expansions_closed": 3,
     "total_expansions": 5,
     "interface_resource_dispatch": "verified",
     "shared_character_effect": "verified",
     "runtime_definition_registration": "verified",
-    "runtime_world_actor_registration": "test_pending"
+    "runtime_world_actor_registration": "verified",
+    "latest_verified_commit": "ba2ea46e59c42972030aa67ce65073a8f2be87fc",
+    "latest_verified_run": 50309322370,
+    "checklist": {
+      "total": 56,
+      "resolved": 8,
+      "unresolved": 48,
+      "record": "campaign/launch-progress.md"
+    }
   }
 }

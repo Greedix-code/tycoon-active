@@ -1,5 +1,7 @@
 # Tycoon III — campaign assembly record
 
+> **Historical assembly record (2026-12-17).** Assembly is complete; implementation was subsequently authorized. For present readiness and separate runtime/deployment/gameplay gates, see [current launch status](launch-progress.md).
+
 Status: all five authorized assembly stages completed at design/adoption level. Awaiting separate integrated implementation authorization. Owner authorization, 2026-12-17: approve Tycoon III, all five assembly stages under delegated authority, preserve discovery, no implementation/deployment/gameplay without separate approval.
 
 ## A01 — Campaign establishment — complete

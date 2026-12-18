@@ -1,5 +1,7 @@
 # Tycoon III — bounded launch readiness review
 
+> **Historical approval and scope decision (2026-12-17).** Any references below to feature implementation being suspended describe the review at that time. The five bounded extensions were subsequently approved; implementation is ongoing. See [current launch status](launch-progress.md).
+
 2026-12-17. Review requested by owner after concern about overengineering. This is a proposed consolidation of implementation scope, not approval to remove mechanics, defer accessible functionality, deploy, validate integrated runtime, or begin play. Existing approved module design and authority boundaries remain unchanged. Feature implementation suspended for review. No source, schema, or infrastructure changed by this review.
 
 ## Evidence

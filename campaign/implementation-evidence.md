@@ -1,5 +1,7 @@
 # Tycoon III — implementation authority and evidence
 
+> **Historical development evidence (2026-12-17 onward).** Earlier “latest” statements below describe their original checkpoints, not current readiness. The only current status record is [launch-progress.md](launch-progress.md).
+
 Owner authorization, 2026-12-17: integrated implementation and isolated development testing of all nine III targets under delegated authority. Preserve discovery; consult only for genuinely necessary decisions. Integrated runtime validation, deployment and gameplay require separate approval. All development remains in the independent Active copy, no upstream edits, live installation or retained infrastructure access. Isolated GitHub Actions tests use disposable PostgreSQL 16 and synthetic/test-only data, not the actual campaign database. No background work by the assistant is claimed.
 
 ## Verified development slices
