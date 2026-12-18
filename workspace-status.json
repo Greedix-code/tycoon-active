@@ -47,14 +47,14 @@
     "targets_closed": 0,
     "total_targets": 9,
     "latest_verified_development_test": {
-      "commit": "d6df210b6c287cfb81a5b3c36f7b8a55eb5138b8",
-      "run": 50204935869,
-      "passed": 173,
-      "total": 173
-    },
-    "latest_source_commit": "295da695a2be65c932254ffe09ac49a1269e9e9e",
-    "latest_source_test": {
+      "commit": "295da695a2be65c932254ffe09ac49a1269e9e9e",
       "run": 50205269174,
+      "passed": 174,
+      "total": 174
+    },
+    "latest_source_commit": "09e9874b1764e6e8f32cb753e737cf3cc1ca1ce6",
+    "latest_source_test": {
+      "run": 50206986122,
       "status": "in_progress",
       "conclusion": null
     },
@@ -75,6 +75,7 @@
     "expansions_closed": 0,
     "total_expansions": 5,
     "interface_resource_dispatch": "verified",
-    "shared_character_effect": "test_pending"
+    "shared_character_effect": "verified",
+    "runtime_definition_registration": "test_pending"
   }
 }

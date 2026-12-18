@@ -17,3 +17,5 @@ Latest verified isolated development run: 174/174 (50205269174). No new Python m
 Next implementation: E1 runtime registration and E2 use of those definitions through the same effect settlement; then remaining E3–E5 primitives. Do not count direct-store tests as proof of gameplay dispatch. No target or expansion marked closed until actual requirements satisfied.
 
 Runtime definition/character checkpoint: reused the operation journal for immutable definitions, with per-transaction baseline overlays and sparse unacquired skills. Existing character tables, progression service, and authorized character route handle actual registration and novel mastery delivery. No new tables or modules; no arbitrary state edit. New regression pending. World director registration and runtime methods remain open.
+
+Source commit 09e9874b1764e6e8f32cb753e737cf3cc1ca1ce6; isolated test run 50206986122 is in_progress. Last accepted baseline remains 174/174. No expansion closed.
