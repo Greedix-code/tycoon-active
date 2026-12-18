@@ -440,6 +440,31 @@ class PersistenceTest(unittest.TestCase):
         with self.assertRaises(StateError):
             store.schedule(replace(study,actor_id="npc.darren_voss",start=60,context=Context(self.identity,1,4,uuid4())))
 
+    def test_module_initialization_dynamic_cultivation_method(self):
+        from tycoon_engine.progression import RegisterDefinition,ApplyEffect
+        from tycoon_engine.scheduling import ScheduleActivity
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        def register(revision,key,kind,**terms):
+            return store.register_definition(RegisterDefinition(Context(self.identity,1,revision,uuid4()),
+                key,kind,key,"Synthetic discovery",[],"fixture",**terms))
+        register(0,"synthetic.path","resource")
+        register(1,"synthetic.instruction","knowledge")
+        register(2,"synthetic.practice","cultivation_method",continuous={
+            "knowledge":"synthetic.instruction","rates":{"synthetic.path":"1/6"},
+            "rate_policy":{"kind":"cultivation","definition":"WILL","outputs":["synthetic.path"]},
+            "system_guided":False})
+        with self.assertRaisesRegex(StateError,"not been acquired"):
+            store.schedule(ScheduleActivity(Context(self.identity,1,3,uuid4()),
+                "synthetic.practice","protagonist",0,60,"fixture"))
+        register(3,"synthetic.learn","method",changes=[dict(definition="synthetic.instruction",action="grant")])
+        store.apply_effect(ApplyEffect(Context(self.identity,1,4,uuid4()),"protagonist","synthetic.learn",uuid4(),"fixture"))
+        fresh=CampaignStore(self.runtime,self.identity,package)
+        fresh.schedule(ScheduleActivity(Context(self.identity,1,5,uuid4()),"synthetic.practice","protagonist",0,60,"fixture"))
+        fresh.advance_time(AdvanceTime(Context(self.identity,1,6,uuid4()),60,"fixture"))
+        self.assertEqual(fresh.character_view("protagonist")["base"]["synthetic.path"],"10")
+
     def test_module_initialization_cultivation_exact_guidance_and_cost(self):
         from tempfile import TemporaryDirectory
         import shutil

@@ -82,13 +82,17 @@ def terms(conn,binding,package,data):
     actor=data["actor_id"]
     effect,method=cfg.get("completion_effect"),cfg.get("method")
     if effect or method:
-        read(conn,package,actor,binding["tick"])
+        current=read(conn,package,actor,binding["tick"])
         _,effects=definitions(package)
         reserved={r["effect"] for r in package.configuration["progression"].get("breakthroughs",{}).values()}
         if effect and (effect not in effects or effect in reserved):
             raise StateError("invalid configured completion effect")
         if method and method not in methods(package)[1]:
             raise StateError("unknown configured continuous method")
+        if method:
+            required=methods(package)[1][method].get("knowledge")
+            if required and required not in current[2]:
+                raise StateError("cultivation method has not been acquired")
         if method and methods(package)[1][method].get("system_guided",False):
             from .host import config as host_config,require_active
             if host_config(package) is None:

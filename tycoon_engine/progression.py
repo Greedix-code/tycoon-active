@@ -158,7 +158,7 @@ def read(conn,package,actor_id,tick):
     # Newly registered skills have an implicit zero until acquired. Existing
     # pinned numeric rows must still be present.
     for key in package.configuration["progression"].get("runtime_definition_ids",()):
-        if defs[key]["kind"]=="skill":
+        if defs[key]["kind"] in ("skill","resource"):
             values.setdefault(key,"0")
     if set(values)!={k for k,d in defs.items() if d["kind"] in NUMERIC}:
         raise StateError("character definitions mismatch")
@@ -320,12 +320,21 @@ def runtime_package(conn,package):
     defs=dict(cfg["definitions"])
     effects=dict(cfg.get("effects",{}))
     added=[]
+    methods=dict(cfg.get("methods",{}))
+    templates=dict(package.configuration["time"].get("activity_templates",{})) if "time" in package.capabilities else {}
     rows=conn.execute("""SELECT payload,receipt FROM tycoon.operation
         WHERE verified AND receipt->>'kind'='runtime_definition'
         ORDER BY result_revision,request_id""").fetchall()
     for row in rows:
         data=json.loads(row["payload"])
         key,d=definition_terms(data)
+        if d["kind"]=="cultivation_method":
+            if data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
+                raise StateError("runtime cultivation method journal mismatch")
+            validate_cultivation_method(key,d,defs,methods,templates)
+            methods[key]=_freeze(d["continuous"])
+            templates[key]=_freeze(cultivation_template(key))
+            continue
         if d["kind"]=="method":
             if key in effects or data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
                 raise StateError("runtime method journal mismatch")
@@ -338,8 +347,11 @@ def runtime_package(conn,package):
         added.append(key)
     if not rows:
         return package
-    return replace(package,configuration={**package.configuration,"progression":{
-        **cfg,"definitions":defs,"effects":effects,"runtime_definition_ids":tuple(added)}})
+    configuration={**package.configuration,"progression":{
+        **cfg,"definitions":defs,"effects":effects,"methods":methods,"runtime_definition_ids":tuple(added)}}
+    if "time" in package.capabilities:
+        configuration["time"]={**package.configuration["time"],"activity_templates":templates}
+    return replace(package,configuration=configuration)
 
 
 def definition_terms(data):
@@ -348,7 +360,7 @@ def definition_terms(data):
     description=text(data["description"])
     kind=data["definition_kind"]
     ranks=data["ranks"]
-    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability","method"}:
+    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability","method","resource","cultivation_method"}:
         raise StateError("invalid runtime definition")
     if not isinstance(ranks,list) or len(ranks)>30 or (kind!="skill" and ranks):
         raise StateError("invalid runtime ranks")
@@ -360,6 +372,26 @@ def definition_terms(data):
         d["changes"]=changes
     elif data.get("changes"):
         raise StateError("effects require advancement method")
+    if kind=="resource":
+        d.update(initial="0",min="0")
+    if kind=="cultivation_method":
+        c=data.get("continuous")
+        if not isinstance(c,dict) or set(c)!={"knowledge","rates","rate_policy","system_guided"}:
+            raise StateError("invalid cultivation method terms")
+        p=c["rate_policy"]
+        if (not isinstance(p,dict) or set(p)!={"kind","definition","outputs"} or p["kind"]!="cultivation"
+            or not isinstance(p["outputs"],list) or len(p["outputs"])!=1 or type(c["system_guided"]) is not bool
+            or not isinstance(c["rates"],dict) or not c["rates"]):
+            raise StateError("invalid cultivation rate policy")
+        output=text(p["outputs"][0])
+        rates={text(k):str(exact(v)) for k,v in c["rates"].items()}
+        if output not in rates or exact(rates[output])<=0 or any(exact(v)>=0 for k,v in rates.items() if k!=output):
+            raise StateError("cultivation method requires one positive output and separate input costs")
+        d["continuous"]={"knowledge":text(c["knowledge"]),"rates":rates,
+                         "rate_policy":{"kind":"cultivation","definition":text(p["definition"]),"outputs":[output]},
+                         "system_guided":c["system_guided"]}
+    elif data.get("continuous") is not None:
+        raise StateError("continuous terms require cultivation method")
     if kind=="skill":
         d.update(initial="0",min="0",ranks=[])
         previous=Fraction()
@@ -388,20 +420,41 @@ class RegisterDefinition:
     authority_ref: str
 
     changes: list | None = None
+    continuous: dict | None = None
 
     def payload(self):
         fields=dict(definition_id=self.definition_id,definition_kind=self.definition_kind,
                     name=self.name,description=self.description,ranks=self.ranks)
         if self.changes is not None:
             fields["changes"]=self.changes
+        if self.continuous is not None:
+            fields["continuous"]=self.continuous
         definition_terms(fields)
         return _payload(self,"register_definition",**fields)
+
+
+def cultivation_template(key):
+    return {"max_duration":2**63-1,"rate":"1","exclusive":True,"method":key}
+
+
+def validate_cultivation_method(key,d,defs,methods,templates):
+    c=d["continuous"]
+    if key in methods or key in templates:
+        raise StateError("cultivation method already registered")
+    if (defs.get(c["knowledge"],{}).get("kind")!="knowledge"
+        or defs.get(c["rate_policy"]["definition"],{}).get("kind")!="attribute"
+        or any(defs.get(k,{}).get("kind")!="resource" for k in c["rates"])):
+        raise StateError("cultivation method requires registered knowledge, aptitude and resources")
 
 
 def definition_record(package,data):
     key,d=definition_terms(data)
     defs,effects=definitions(package)
-    if d["kind"]=="method":
+    if d["kind"]=="cultivation_method":
+        package.require("time")
+        validate_cultivation_method(key,d,defs,package.configuration["progression"].get("methods",{}),
+                                    package.configuration["time"].get("activity_templates",{}))
+    elif d["kind"]=="method":
         if key in effects:
             raise StateError("method already registered")
         validate_changes(defs,d["changes"])
