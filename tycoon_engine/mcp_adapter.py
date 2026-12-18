@@ -334,6 +334,7 @@ class CompleteHostAwardAction(Objective):
     kind: Literal["complete_host_award"]
     actor_id: Label
     credit_id: Label
+    consent_ref: Narrative | None = None
 
 class SpecifyHostAwardAction(Objective):
     kind: Literal["specify_host_award"]

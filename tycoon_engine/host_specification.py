@@ -64,7 +64,7 @@ def validate_spec(spec,award):
             raise StateError("invalid mastery floor")
     elif kind=="character_effect":
         if (award["category"] not in CHARACTER_CATEGORIES or set(e)!={"kind","changes"}
-            or spec["quantity"]!="1" or spec["ownership"]!="host" or spec["activation"]!="automatic"
+            or spec["quantity"]!="1" or spec["ownership"]!="host" or spec["activation"] not in ("automatic","consent","manual")
             or not isinstance(e["changes"],list) or not e["changes"]):
             raise StateError("invalid direct character award")
         for change in e["changes"]:
@@ -147,7 +147,7 @@ def inventory(conn,actor,limit=10,offset=0):
             **list_lots(conn,actor,limit,offset)}
 
 
-def resolve_kind(package,spec):
+def resolve_kind(package,spec,*,activate=False):
     e=spec["effect"]
     if e["kind"]=="currency" and e["currency"]==host_config(package)["currency"]:
         return "currency"
@@ -160,7 +160,7 @@ def resolve_kind(package,spec):
         validate_changes(defs,e["changes"])
         if spec["category"]=="skill_mastery" and any(defs[c["definition"]]["kind"]!="skill" for c in e["changes"]):
             raise StateError("mastery floor requires a skill")
-        return "character_effect"
+        return "character_effect" if activate or spec["activation"]=="automatic" else "pending_domain"
     if e["kind"]=="physical_lot":
         return "physical_lot"
     if e["kind"]=="factual_entitlement":
@@ -328,14 +328,16 @@ class CompleteHostAward:
     actor_id: str
     credit_id: UUID
     authority_ref: str
+    consent_ref: str | None = None
 
     def payload(self):
         if not isinstance(self.credit_id,UUID):
             raise StateError("invalid award identity")
-        return _payload(self,"complete_host_award",actor_id=label(self.actor_id),credit_id=str(self.credit_id))
+        return _payload(self,"complete_host_award",actor_id=label(self.actor_id),credit_id=str(self.credit_id),
+                        consent_ref=label(self.consent_ref) if self.consent_ref is not None else None)
 
 
-def completion_terms(conn,package,actor,cid):
+def completion_terms(conn,package,actor,cid,consent_ref=None):
     require_active(conn,package,actor)
     row=conn.execute("""SELECT s.* FROM tycoon.system_award_specification s
         JOIN tycoon.operation o ON o.request_id=s.request_id
@@ -349,14 +351,16 @@ def completion_terms(conn,package,actor,cid):
     spec=validate_spec(row["specification"],selected(conn,actor,cid))
     if row["specification_digest"]!=digest(canonical(spec)):
         raise StateError("original award specification mismatch")
-    if resolve_kind(package,spec)!="character_effect":
+    if spec["activation"]!="automatic" and not consent_ref:
+        raise StateError("explicit activation or consent evidence required")
+    if resolve_kind(package,spec,activate=True)!="character_effect":
         raise StateError("original effect adapter not available")
     return row,spec
 
 
 def plan_completion(conn,binding,request,package):
     actor,cid=request.actor_id,request.credit_id
-    row,spec=completion_terms(conn,package,actor,cid)
+    row,spec=completion_terms(conn,package,actor,cid,request.consent_ref)
     tick=binding["tick"]
     rid=request.context.request_id
     source=uuid5(cid,"specification_delivery")
@@ -373,7 +377,7 @@ def plan_completion(conn,binding,request,package):
 
 def verify_completion(conn,binding,op,data,package):
     actor,cid=data["actor_id"],UUID(data["credit_id"])
-    row,spec=completion_terms(conn,package,actor,cid)
+    row,spec=completion_terms(conn,package,actor,cid,data.get("consent_ref"))
     tick=binding["tick"]
     rid=op["request_id"]
     source=uuid5(cid,"specification_delivery")

@@ -510,14 +510,16 @@ class PersistenceTest(unittest.TestCase):
         cid=UUID(award["credit_id"])
         spec=self.synthetic_spec(award,dict(kind="character_effect",changes=[
             dict(definition="synthetic.pending_skill",action="floor",amount="20")]))
-        spec.update(ownership="host",activation="automatic")
+        spec.update(ownership="host",activation="consent")
         pending=store.specify_host_award(SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",cid,spec,"fixture"))
         self.assertEqual(pending["receipt"]["award_specification"]["delivery_status"],"pending_adapter")
         with self.assertRaises(StateError):
             store.complete_host_award(CompleteHostAward(Context(self.identity,1,4,uuid4()),"protagonist",cid,"fixture"))
         store.register_definition(RegisterDefinition(Context(self.identity,1,4,uuid4()),
             "synthetic.pending_skill","skill","Synthetic skill","Synthetic discovery",[],"fixture"))
-        req=CompleteHostAward(Context(self.identity,1,5,uuid4()),"protagonist",cid,"fixture")
+        with self.assertRaises(StateError):
+            store.complete_host_award(CompleteHostAward(Context(self.identity,1,5,uuid4()),"protagonist",cid,"fixture"))
+        req=CompleteHostAward(Context(self.identity,1,5,uuid4()),"protagonist",cid,"fixture","Synthetic explicit consent")
         result=store.complete_host_award(req)
         self.assertEqual(result["status"],"verified")
         self.assertEqual(store.complete_host_award(req),result)

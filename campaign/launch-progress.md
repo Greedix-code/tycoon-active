@@ -45,3 +45,5 @@ E1 binding reuse: existing set_scene/record_thread supports new location identit
 E1 accepted: CI 50213752814 and 50214034689 succeeded. E2 started: immutable pending typed character award completion through original specification, existing progression settlement, verified continuation journal and inventory projection. No new schema. Generic domain entitlements and other delivery adapters remain open. Regression pending.
 
 E2: corrected duplicate fixture initialization in pending completion test. Added factual entitlement delivery, distinct from exercise and numeric effects; quantitative currency/mastery cannot be replaced. Regression pending.
+
+E2: factual entitlement CI 50217543617 passed. Character award activation now preserves consent/manual effects pending explicit GM-attested activation evidence; original specification remains immutable. Regression expanded to reject missing consent after definition registration. CI pending.
