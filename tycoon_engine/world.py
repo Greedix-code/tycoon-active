@@ -365,11 +365,19 @@ def runtime_actors(conn,package):
     cfg=package.configuration["world"]
     actors=dict(cfg["actors"])
     agendas=dict(cfg.get("agendas",{}))
+    conflicts=dict(cfg.get("conflicts",{}))
     rows=conn.execute("""SELECT payload,receipt FROM tycoon.operation
-        WHERE verified AND receipt->>'kind' IN ('runtime_world_actor','register_world_agenda')
+        WHERE verified AND receipt->>'kind' IN ('runtime_world_actor','register_world_agenda','register_world_tension')
         ORDER BY result_revision,request_id""").fetchall()
     for row in rows:
         data=json.loads(row["payload"])
+        if data["kind"]=="register_world_tension":
+            terms=conflict_profile_terms(data)
+            if terms is not None:
+                if data["profile"] in conflicts or row["receipt"].get("conflict_profile")!=terms:
+                    raise StateError("runtime conflict profile journal mismatch")
+                conflicts[data["profile"]]=_freeze(terms)
+            continue
         if data["kind"]=="register_world_agenda":
             terms=agenda_profile_terms(data)
             if terms is not None:
@@ -386,7 +394,7 @@ def runtime_actors(conn,package):
     if not rows:
         return package
     return replace(package,configuration={**package.configuration,
-        "world":{**cfg,"actors":actors,"agendas":agendas}})
+        "world":{**cfg,"actors":actors,"agendas":agendas,"conflicts":conflicts}})
 
 
 @dataclass(frozen=True)
@@ -491,10 +499,34 @@ class RegisterWorldTension:
     grievance: int
     authority_ref: str
 
+    conflict_profile: dict | None = None
+
     def payload(self):
-        return _payload(self,"register_world_tension",tension_id=text(self.tension_id),
-                        actor_id=text(self.actor_id),target_id=text(self.target_id),
-                        profile=text(self.profile),grievance=integer(self.grievance))
+        fields=dict(tension_id=text(self.tension_id),actor_id=text(self.actor_id),
+                    target_id=text(self.target_id),profile=text(self.profile),grievance=integer(self.grievance))
+        if self.conflict_profile is not None:
+            fields["conflict_profile"]=self.conflict_profile
+            conflict_profile_terms(fields)
+        return _payload(self,"register_world_tension",**fields)
+
+
+def conflict_profile_terms(data):
+    terms=data.get("conflict_profile")
+    if terms is None:
+        return None
+    if not isinstance(terms,dict) or set(terms)!={"max_stage","outcomes"}:
+        raise StateError("invalid conflict profile")
+    integer(terms["max_stage"])
+    outcomes=terms["outcomes"]
+    if not isinstance(outcomes,dict) or not outcomes:
+        raise StateError("invalid conflict outcomes")
+    for key,outcome in outcomes.items():
+        text(key)
+        if (not isinstance(outcome,dict) or not {"weight","stages","next_stage"}<=set(outcome)
+            or set(outcome)-{"weight","stages","next_stage","min_grievance","requires","directive","visibility","blocking"}
+            or not isinstance(outcome["stages"],list) or not isinstance(outcome.get("requires",{}),dict)):
+            raise StateError("invalid conflict outcome terms")
+    return terms
 
 
 def tension_record(package,data):
@@ -503,7 +535,15 @@ def tension_record(package,data):
              grievance=integer(data["grievance"]),stage=0,last_check=None)
     if row["actor_id"]==row["target_id"] or any(len(row[k])>200 for k in ("id","actor_id","target_id","profile")):
         raise StateError("invalid world tension identity")
-    list(tension_terms(config(package),[row]))
+    cfg=config(package)
+    terms=conflict_profile_terms(data)
+    if terms is not None:
+        if row["profile"] in cfg.get("conflicts",{}):
+            raise StateError("conflict profile already registered")
+        from dataclasses import replace
+        cfg=config(replace(package,configuration={**package.configuration,
+            "world":{**cfg,"conflicts":{**cfg.get("conflicts",{}),row["profile"]:terms}}}))
+    list(tension_terms(cfg,[row]))
     return row
 
 
@@ -515,11 +555,12 @@ def plan_tension(conn,binding,request,package):
     def apply():
         conn.execute("""INSERT INTO tycoon.world_tension(id,actor_id,target_id,profile,grievance,stage,last_check)
                      VALUES (%(id)s,%(actor_id)s,%(target_id)s,%(profile)s,%(grievance)s,%(stage)s,%(last_check)s)""",row)
-    return binding["tick"],True,{"kind":"register_world_tension","world_tension":row},apply
+    return binding["tick"],True,{"kind":"register_world_tension","world_tension":row,"conflict_profile":conflict_profile_terms(json.loads(request.payload()))},apply
 
 
 def verify_tension(conn,binding,op,data,package):
     expected=tension_record(package,data)
     actual=conn.execute("SELECT * FROM tycoon.world_tension WHERE id=%s",(expected["id"],)).fetchone()
-    if actual!=expected or op["receipt"].get("world_tension")!=expected:
+    if (actual!=expected or op["receipt"].get("world_tension")!=expected
+        or op["receipt"].get("conflict_profile")!=conflict_profile_terms(data)):
         raise StateError("world tension verification failed")

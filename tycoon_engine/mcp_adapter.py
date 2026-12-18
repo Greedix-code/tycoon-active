@@ -379,6 +379,7 @@ class RegisterWorldTensionAction(Objective):
     target_id: Label
     profile: Label
     grievance: int
+    conflict_profile: dict | None = None
 
 WorldAction=Annotated[Develop | Manifest | RegisterWorldActorAction | RegisterWorldAgendaAction | RegisterWorldTensionAction,Field(discriminator="kind")]
 

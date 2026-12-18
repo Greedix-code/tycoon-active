@@ -27,3 +27,5 @@ E1 agenda checkpoint: authorized registration against existing agenda profiles, 
 E1 novel agenda profile checkpoint: optional complete goal/increment/opportunity terms on registration, verified journal overlay and existing timeline settlement. Actor registration CI 50209756798 succeeded. Agenda regression 50209984346 pending at checkpoint. Novel profile regression pending. No new schema.
 
 E1 tension checkpoint: authorized registration against existing conflict profiles, verified persistence and director participation regression. Novel conflict profiles and retirement/resolution remain open. Regression pending; no new tables.
+
+E1 novel conflict profile checkpoint: inline optional profile terms validated by existing director config, verified journal overlay, existing tension settlement and synthetic participation regression. Prior dynamic agenda and tension CI runs 50210337743 and 50210389686 succeeded. New regression pending. No schema changes.

@@ -2117,7 +2117,8 @@ class PersistenceTest(unittest.TestCase):
                 ["register_world_tension"]))
         gm=bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-tension-gm")
         action=dict(kind="register_world_tension",tension_id="synthetic.tension",
-                    actor_id="rival",target_id="hero",profile="competition",grievance=5,authority_ref="fixture")
+                    actor_id="rival",target_id="hero",profile="synthetic.conflict",grievance=5,authority_ref="fixture",
+                    conflict_profile={"max_stage":0,"outcomes":{"observe":{"weight":1,"stages":[0],"next_stage":0}}})
         async def run():
             async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
                 scene=await self.mcp_result(client,"load",{})
