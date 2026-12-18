@@ -435,6 +435,13 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
+    def complete_host_award(self,request):
+        from .host_specification import CompleteHostAward,plan_completion
+        if not isinstance(request,CompleteHostAward):
+            raise StateError("unsupported award completion")
+        self._commit(request,lambda conn,s:plan_completion(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
     def specify_host_award(self,request):
         from .host_specification import SpecifyHostAward,plan
         if not isinstance(request,SpecifyHostAward):
@@ -742,6 +749,9 @@ class CampaignStore:
             elif data["kind"]=="move_host_custody":
                 from .host_custody import verify
                 verify(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="complete_host_award":
+                from .host_specification import verify_completion
+                verify_completion(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="specify_host_award":
                 from .host_specification import verify
                 verify(conn,s,op,data,self._runtime_package(conn))

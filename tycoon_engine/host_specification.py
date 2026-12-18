@@ -127,6 +127,13 @@ def inventory(conn,actor,limit=10,offset=0):
     rows=conn.execute("""SELECT credit_id,tick,specification,delivery_status,delivery
         FROM tycoon.system_award_specification WHERE actor_id=%s
         ORDER BY tick,credit_id LIMIT %s OFFSET %s""",(actor,limit+1,offset)).fetchall()
+    for row in rows[:limit]:
+        completed=conn.execute("""SELECT receipt->'award_completion' AS completion FROM tycoon.operation
+            WHERE verified AND receipt->>'kind'='complete_host_award'
+            AND receipt->'award_completion'->>'credit_id'=%s""",(str(row["credit_id"]),)).fetchone()
+        if completed:
+            row["delivery_status"]="delivered"
+            row["delivery"]=completed["completion"]["delivery"]
     from .host_custody import list_lots
     return {"awards":[public(r) for r in rows[:limit]],"truncated":len(rows)>limit,
             **list_lots(conn,actor,limit,offset)}
@@ -296,3 +303,72 @@ def verify(conn,binding,op,data,package):
         verify_award(conn,title,lot)
     elif apps or cash_rows or row["delivery"]!={"kind":"pending_domain","reason":"required_domain_adapter_unavailable"}:
         raise StateError("unsupported award applied prematurely")
+
+
+@dataclass(frozen=True)
+class CompleteHostAward:
+    context: Context
+    actor_id: str
+    credit_id: UUID
+    authority_ref: str
+
+    def payload(self):
+        if not isinstance(self.credit_id,UUID):
+            raise StateError("invalid award identity")
+        return _payload(self,"complete_host_award",actor_id=label(self.actor_id),credit_id=str(self.credit_id))
+
+
+def completion_terms(conn,package,actor,cid):
+    require_active(conn,package,actor)
+    row=conn.execute("""SELECT s.* FROM tycoon.system_award_specification s
+        JOIN tycoon.operation o ON o.request_id=s.request_id
+        WHERE s.credit_id=%s AND s.actor_id=%s AND o.verified""",(cid,actor)).fetchone()
+    if not row or row["delivery_status"]!="pending_adapter":
+        raise StateError("no pending award")
+    if conn.execute("""SELECT 1 FROM tycoon.operation WHERE verified
+        AND receipt->>'kind'='complete_host_award'
+        AND receipt->'award_completion'->>'credit_id'=%s""",(str(cid),)).fetchone():
+        raise StateError("award already completed")
+    spec=validate_spec(row["specification"],selected(conn,actor,cid))
+    if row["specification_digest"]!=digest(canonical(spec)):
+        raise StateError("original award specification mismatch")
+    if resolve_kind(package,spec)!="character_effect":
+        raise StateError("original effect adapter not available")
+    return row,spec
+
+
+def plan_completion(conn,binding,request,package):
+    actor,cid=request.actor_id,request.credit_id
+    row,spec=completion_terms(conn,package,actor,cid)
+    tick=binding["tick"]
+    rid=request.context.request_id
+    source=uuid5(cid,"specification_delivery")
+    before=read(conn,package,actor,tick)
+    changes=spec["effect"]["changes"]
+    after,_=apply_changes(package,before,changes,source,tick)
+    delivery=character_receipt(package,before,after,changes,tick)
+    result=dict(credit_id=str(cid),actor_id=actor,specification_digest=row["specification_digest"],
+                delivery_status="delivered",delivery=delivery)
+    def apply():
+        persist_transition(conn,rid,actor,CHARACTER_EFFECT,source,tick,before,after)
+    return tick,True,{"kind":"complete_host_award","award_completion":result},apply
+
+
+def verify_completion(conn,binding,op,data,package):
+    actor,cid=data["actor_id"],UUID(data["credit_id"])
+    row,spec=completion_terms(conn,package,actor,cid)
+    tick=binding["tick"]
+    rid=op["request_id"]
+    source=uuid5(cid,"specification_delivery")
+    result=op["receipt"]["award_completion"]
+    after=read(conn,package,actor,tick)
+    before=reconstruct_before(after,result["delivery"])
+    changes=spec["effect"]["changes"]
+    expected,_=apply_changes(package,before,changes,source,tick)
+    delivery=character_receipt(package,before,after,changes,tick)
+    apps=conn.execute("SELECT * FROM tycoon.progression_application WHERE request_id=%s",(rid,)).fetchall()
+    if (expected!=after or apps!=[dict(source_id=source,request_id=rid,actor_id=actor,effect_id=CHARACTER_EFFECT,tick=tick)]
+        or result!=dict(credit_id=str(cid),actor_id=actor,specification_digest=row["specification_digest"],
+                        delivery_status="delivered",delivery=delivery)
+        or conn.execute("SELECT 1 FROM tycoon.rng_draw WHERE request_id=%s",(rid,)).fetchone()):
+        raise StateError("award completion verification failed")

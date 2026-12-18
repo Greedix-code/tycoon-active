@@ -261,6 +261,11 @@ class Gameplay:
         return self._execute(ref,lambda c:MoveCustody(c,actor_id,asset_id,direction,identity(evidence_id),authority_ref),
                              self.store.move_host_custody)
 
+    def complete_host_award(self,ref,actor_id,credit_id,authority_ref):
+        from .host_specification import CompleteHostAward
+        return self._execute(ref,lambda c:CompleteHostAward(c,actor_id,identity(credit_id),authority_ref),
+                             self.store.complete_host_award)
+
     def specify_host_award(self,ref,actor_id,credit_id,specification,authority_ref):
         from .host_specification import SpecifyHostAward
         return self._execute(ref,lambda c:SpecifyHostAward(c,actor_id,identity(credit_id),specification,authority_ref),
