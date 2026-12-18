@@ -338,14 +338,14 @@ class CampaignStore:
         from .host_offers import RegisterOffer,plan_register
         if not isinstance(request,RegisterOffer):
             raise StateError("unsupported offer registration")
-        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._package),resume_pending=True)
         return self.verify(request.context.request_id)
 
     def decide_host_offer(self,request):
         from .host_offers import DecideOffer,plan_decide
         if not isinstance(request,DecideOffer):
             raise StateError("unsupported offer decision")
-        self._commit(request,lambda conn,s:plan_decide(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_decide(conn,s,request,self._package),resume_pending=True)
         return self.verify(request.context.request_id)
 
     def host_offers(self,actor_id,limit=10,offset=0,*,pending=False):

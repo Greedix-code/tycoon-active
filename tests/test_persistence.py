@@ -745,6 +745,8 @@ class PersistenceTest(unittest.TestCase):
             store.advance_time(ResumeTime(Context(self.identity,1,3,uuid4()),pending["id"],"continue","synthetic-authority"))
         rows=store.host_offers("protagonist",pending=True)["candidates"]
         self.assertEqual(len(rows),2)
+        with self.assertRaisesRegex(StateError,"resolve pending"):
+            store.record_fact(RecordFact(Context(self.identity,1,3,uuid4()),"Unrelated fact.","gm","synthetic-authority"))
         for i,row in enumerate(rows):
             store.register_host_offer(RegisterOffer(Context(self.identity,1,3+i,uuid4()),"protagonist",
                 UUID(row["id"]),"synthetic-"+row["kind"],"Future mastery objective.","minor",

@@ -269,8 +269,21 @@ def terms(conn,binding,package,data,rid):
                 status="offered",decided_request=None,completed_request=None,expired_request=None,expired_tick=None)
 
 
+def offer_pending_guard(conn,binding,package,*,decision=False):
+    pending=conn.execute("SELECT kind,tick FROM tycoon.time_pending").fetchone()
+    if pending:
+        if (not contextual_mode(package) or pending["kind"]!="host_offer"
+            or pending["tick"]!=binding["tick"]):
+            raise StateError("resolve pending requirement first")
+        if decision and unresolved(conn,host_config(package)["actor_id"]):
+            raise StateError("specify all contextual offers before decision")
+    elif contextual_mode(package) and not decision:
+        raise StateError("contextual offer registration requires its pending boundary")
+
+
 def plan_register(conn,binding,request,package):
     import json
+    offer_pending_guard(conn,binding,package)
     row=terms(conn,binding,package,json.loads(request.payload()),request.context.request_id)
     if conn.execute("""SELECT 1 FROM tycoon.system_offer WHERE id=%s OR
         (actor_id=%s AND kind=%s AND (objective_key=%s OR predicate=%s))""",
@@ -317,6 +330,7 @@ class DecideOffer:
 
 
 def plan_decide(conn,binding,request,package):
+    offer_pending_guard(conn,binding,package,decision=True)
     require_active(conn,package,request.actor_id)
     row=conn.execute("""SELECT * FROM tycoon.system_offer WHERE id=%s AND actor_id=%s""",
                      (request.offer_id,request.actor_id)).fetchone()
