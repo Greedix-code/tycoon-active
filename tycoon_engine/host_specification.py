@@ -81,6 +81,12 @@ def validate_spec(spec,award):
             or spec["activation"]!="manual" or spec["access"]!="system_custody"):
             raise StateError("physical lot requires owned nonliving goods and deliberate retrieval")
         label(e["condition"])
+    elif kind=="asset_title":
+        if (set(e)!={"kind","asset_category"} or spec["quantity"]!="1"
+            or spec["ownership"]!="host" or spec["activation"]!="automatic"
+            or award["category"] in ("currency","spiritual_currency","skill_mastery")):
+            raise StateError("invalid title award")
+        label(e["asset_category"])
     elif kind=="factual_entitlement":
         if (set(e)!={"kind","entitlement_type","terms"}
             or e["entitlement_type"] not in ("knowledge","service","access","capability")
@@ -165,7 +171,15 @@ def resolve_kind(package,spec,*,activate=False):
         return "physical_lot"
     if e["kind"]=="factual_entitlement":
         return "factual_entitlement"
+    if e["kind"]=="asset_title":
+        return "asset_title"
     return "pending_domain"
+
+
+def asset_title(actor,cid,spec):
+    return dict(id="award."+str(uuid5(cid,"asset_title")),owner_id=actor,
+                name=spec["name"],category=spec["effect"]["asset_category"],
+                valuation_currency=None,valuation_minor=None,valuation_tick=None,valuation_source=None)
 
 
 def mastery(package,before,e):
@@ -244,6 +258,12 @@ def plan(conn,binding,request,package):
         title,lot=title_and_lot(actor,cid,rid,spec)
         delivery=award_receipt(title,lot)
         deliver=lambda:deliver_lot(conn,title,lot)
+    elif kind=="asset_title":
+        title=asset_title(actor,cid,spec)
+        delivery={"kind":kind,"asset":title}
+        def deliver():
+            conn.execute("""INSERT INTO tycoon.asset(id,owner_id,name,category)
+                VALUES (%(id)s,%(owner_id)s,%(name)s,%(category)s)""",title)
     elif kind=="factual_entitlement":
         delivery={"kind":kind,"entitlement_type":e["entitlement_type"],"terms":e["terms"],
                   "exercise_status":"not_exercised"}
@@ -314,6 +334,11 @@ def verify(conn,binding,op,data,package):
         if apps or cash_rows or row["delivery"]!=award_receipt(title,lot):
             raise StateError("physical award delivery verification failed")
         verify_award(conn,title,lot)
+    elif kind=="asset_title":
+        title=asset_title(actor,cid,spec)
+        actual=conn.execute("SELECT * FROM tycoon.asset WHERE id=%s",(title["id"],)).fetchone()
+        if apps or cash_rows or actual!=title or row["delivery"]!={"kind":kind,"asset":title}:
+            raise StateError("asset title award verification failed")
     elif kind=="factual_entitlement":
         if apps or cash_rows or row["delivery"]!={"kind":kind,"entitlement_type":e["entitlement_type"],
                 "terms":e["terms"],"exercise_status":"not_exercised"}:

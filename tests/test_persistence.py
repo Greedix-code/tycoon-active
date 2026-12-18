@@ -551,6 +551,24 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(store.character_view("protagonist")["base"]["synthetic.new_mastery"],"30")
         self.assertEqual(store.host_inventory("protagonist")["awards"][0]["specification"],spec)
 
+    def test_module_initialization_tycoon_iii_asset_title_award(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("equipment")
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","fixture"))["receipt"]["award"]
+        spec=self.synthetic_spec(award,dict(kind="asset_title",asset_category="equipment"))
+        spec.update(ownership="host",activation="automatic")
+        req=SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",UUID(award["credit_id"]),spec,"fixture")
+        result=store.specify_host_award(req)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(store.specify_host_award(req),result)
+        title=result["receipt"]["award_specification"]["delivery"]["asset"]
+        self.assertEqual(title["owner_id"],"protagonist")
+        self.assertIsNone(title["valuation_minor"])
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT * FROM tycoon.asset WHERE id=%s",(title["id"],)).fetchone(),title)
+
     def test_module_initialization_tycoon_iii_factual_entitlement(self):
         from tycoon_engine.host_draw import ClaimCredit
         from tycoon_engine.host_specification import SpecifyHostAward
