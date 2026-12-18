@@ -968,6 +968,61 @@ class PersistenceTest(unittest.TestCase):
             store.buy_host_resource(replace(req,context=Context(self.identity,1,4,uuid4())))
         self.assertEqual(store.host_view("protagonist")["sp"],"90")
 
+    def test_module_initialization_tycoon_iii_resource_actions_through_bound_interface(self):
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        from tycoon_engine.authority import bind_gm
+        package,store=self.initialize_draw_fixture(False)
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds)
+                VALUES ('synthetic-gm',%s,%s,%s)""",
+                (self.role,self.identity,["register_host_resource","buy_host_resource","record_fact",
+                 "move_host_custody","use_host_resource"]))
+        gm=bind_gm(self.runtime,self.identity,package,verified_principal="synthetic-gm")
+        async def run():
+            async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
+                scene=await self.mcp_result(client,"load",{})
+                ref=scene["next_context"]
+                action=dict(kind="register_host_resource",actor_id="protagonist",
+                    offer_id="synthetic.route",name="Synthetic resource",rarity="common",unit="unit",
+                    skill_id="business_finance",points_per_unit="1",condition="intact",
+                    requirements="Compatible deliberate use",unique_item=False,authority_ref="fixture")
+                registered=await self.mcp_result(client,"system",{"ref":ref,"action":action})
+                self.assertEqual(registered["status"],"verified")
+                catalog=await self.mcp_result(client,"inspect",{"topic":"host_resource_catalog","subject":"protagonist"})
+                offer=catalog["detail"]["resource_offers"][0]
+                ref=registered["next_context"]
+                bought=await self.mcp_result(client,"system",{"ref":ref,"action":dict(
+                    kind="buy_host_resource",actor_id="protagonist",offer_id=offer["id"],
+                    terms_digest=offer["terms_digest"],quantity=1,authority_ref="fixture")})
+                self.assertEqual(bought["status"],"verified")
+                inventory=await self.mcp_result(client,"inspect",{"topic":"host_inventory","subject":"protagonist"})
+                aid=inventory["detail"]["lots"][0]["asset_id"]
+                ref=bought["next_context"]
+                placement=await self.mcp_result(client,"narrative",{"ref":ref,"action":dict(
+                    kind="record_fact",fact="Synthetic local placement.",visibility="player",authority_ref="fixture")})
+                self.assertEqual(placement["status"],"verified")
+                retrieved=await self.mcp_result(client,"system",{"ref":placement["next_context"],"action":dict(
+                    kind="move_host_custody",actor_id="protagonist",asset_id=aid,direction="retrieve",
+                    evidence_id=ref["request_id"],authority_ref="fixture")})
+                self.assertEqual(retrieved["status"],"verified")
+                ref=retrieved["next_context"]
+                evidence=await self.mcp_result(client,"narrative",{"ref":ref,"action":dict(
+                    kind="record_fact",fact="Synthetic compatible use.",visibility="player",authority_ref="fixture")})
+                self.assertEqual(evidence["status"],"verified")
+                use_ref=evidence["next_context"]
+                use=dict(kind="use_host_resource",actor_id="protagonist",asset_id=aid,quantity=1,
+                         evidence_id=ref["request_id"],authority_ref="fixture")
+                used=await self.mcp_result(client,"system",{"ref":use_ref,"action":use})
+                self.assertEqual(used["status"],"verified")
+                replay=await self.mcp_result(client,"system",{"ref":use_ref,"action":use})
+                self.assertEqual(replay["outcome"],used["outcome"])
+        asyncio.run(run())
+        self.assertEqual(store.host_inventory("protagonist")["lots"],[])
+        self.assertEqual(store.host_view("protagonist")["sp"],"90")
+
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
             c.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(self.db)))

@@ -61,13 +61,15 @@
     "integrated_runtime_validation": false
   },
   "launch_readiness_review": {
-    "status": "proposed_consolidated_scope_pending_owner_review",
+    "status": "approved_bounded_implementation_in_progress",
     "source_reviewed": "6952b16dcc02c03f0a79a995613eb339581460c7",
     "record": "campaign/launch-readiness-review.md",
-    "feature_expansion_paused": true,
+    "feature_expansion_paused": false,
     "implementation_complete": false,
     "integrated_runtime_validation_authorized": false,
     "deployment_authorized": false,
-    "gameplay_authorized": false
+    "gameplay_authorized": false,
+    "scope": "E1–E5 only; no speculative expansion",
+    "approved_date": "2026-12-17"
   }
 }
