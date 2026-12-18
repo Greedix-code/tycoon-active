@@ -149,5 +149,17 @@
     "standard": 20,
     "premium": 100,
     "supreme": 500
+  },
+  "achievement_rules": {
+    "first_independent_expertise": {
+      "rank_id": "expert",
+      "rank": "minor",
+      "name": "Earned expertise"
+    },
+    "first_independent_mastery": {
+      "rank_id": "master",
+      "rank": "moderate",
+      "name": "Earned mastery"
+    }
   }
 }

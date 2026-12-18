@@ -180,7 +180,7 @@ def terms(conn,binding,package,data,rid):
     return dict(id=source["id"],actor_id=actor,kind=source["kind"],objective_key=data["objective_key"],
                 objective=data["objective"],rank=data["rank"],predicate=p,deadline_tick=deadline,
                 offered_tick=tick,offered_request=rid,reward_class=klass,reward_quantity=n,
-                status="offered",decided_request=None,completed_request=None)
+                status="offered",decided_request=None,completed_request=None,expired_request=None,expired_tick=None)
 
 
 def plan_register(conn,binding,request,package):
@@ -261,3 +261,46 @@ def verify_decide(conn,binding,op,data,package):
         or op["receipt"]["host_offer"]!=public(row)):
         raise StateError("objective decision verification failed")
     verify_no_reward(conn,op["request_id"])
+
+
+def expiry_rows(conn,actor,end,exclude=(),verify_request=None):
+    rows=conn.execute("""SELECT id,deadline_tick,decided_request FROM tycoon.system_offer
+        WHERE actor_id=%s AND deadline_tick<%s
+        AND (status IN ('offered','active') OR expired_request=%s)
+        ORDER BY deadline_tick,id""",(actor,end,verify_request)).fetchall()
+    return [dict(id=str(r["id"]),tick=r["deadline_tick"]+1,
+                 previous_status="active" if r["decided_request"] else "offered")
+            for r in rows if r["id"] not in exclude]
+
+
+def plan_expiry(conn,binding,package,rid,end,earned):
+    c=host_config(package)
+    if c is None or earned.actor is None:
+        return None,None
+    completed={r["offer_id"] for r in earned.rows if r["offer_id"] is not None}
+    rows=expiry_rows(conn,c["actor_id"],end,completed)
+    if not rows:
+        return None,None
+    def apply():
+        for r in rows:
+            if conn.execute("""UPDATE tycoon.system_offer SET status='expired',expired_request=%s,expired_tick=%s
+                WHERE id=%s AND status=%s""",(rid,r["tick"],UUID(r["id"]),r["previous_status"])).rowcount!=1:
+                raise StateError("objective expiry conflict")
+    return rows,apply
+
+
+def verify_expiry(conn,binding,op,package):
+    c=host_config(package)
+    if c is None:
+        if "host_expired_offers" in op["receipt"]:
+            raise StateError("unexpected objective expiry")
+        return
+    rid=op["request_id"]
+    rows=expiry_rows(conn,c["actor_id"],binding["tick"],verify_request=rid)
+    actual=conn.execute("""SELECT id,expired_tick,decided_request,status FROM tycoon.system_offer
+        WHERE expired_request=%s ORDER BY expired_tick,id""",(rid,)).fetchall()
+    stored=[dict(id=str(r["id"]),tick=r["expired_tick"],
+                 previous_status="active" if r["decided_request"] else "offered") for r in actual]
+    if (stored!=rows or any(r["status"]!="expired" for r in actual)
+        or op["receipt"].get("host_expired_offers")!=(rows or None)):
+        raise StateError("objective expiry verification failed")

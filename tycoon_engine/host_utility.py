@@ -39,7 +39,10 @@ def status(conn,binding,package,actor,limit=10,offset=0):
     obligations={k:str(n) for k in currencies(package) if (n:=debt(conn,actor,k))>0}
     day=day_index(h["awakening_tick"],binding["tick"])
     claimed=bool(conn.execute("SELECT 1 FROM tycoon.system_sign_in WHERE actor_id=%s AND day_index=%s",(actor,day)).fetchone())
+    from .host_earned import achievements
+    earned_achievements=achievements(conn,package,actor,limit,offset)
     return {"revision":binding["revision"],"tick":binding["tick"],"host":h,
+            "achievements":earned_achievements,
             "holdings":holdings(conn,package,actor),"known_system_obligations_minor":obligations,
             "attributes":groups["attribute"],"skills":groups["skill"],
             "skills_truncated":len(skills)>offset+limit,"skill_count":len(skills),

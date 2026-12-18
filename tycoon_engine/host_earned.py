@@ -14,7 +14,42 @@ from .progression import exact,definitions,read,rank_at
 from .host_offers import RANKS
 from .host_choices import credit_for,insert_credit
 
-RANK_XP=(2,5,15,40,100)
+RANK_XP=(2,5,15,40,100,300)
+ACHIEVEMENT_RANKS=(*RANKS,"epoch_making")
+ACHIEVEMENT_REWARDS=(("standard",1),("standard",3),("premium",1),("premium",3),("supreme",1),("supreme",3))
+
+
+def achievement_rules(package):
+    """Prospective private definitions, not a catalog of player-visible goals."""
+    from collections.abc import Mapping
+    rules=package.configuration["system"].get("achievement_rules",{})
+    defs,_=definitions(package)
+    valid_ranks={r["id"] for d in defs.values() if d["kind"]=="skill" for r in d.get("ranks",())}
+    if not isinstance(rules,Mapping):
+        raise StateError("invalid achievement rules")
+    used=set()
+    for key,rule in rules.items():
+        if (not isinstance(key,str) or not key or not isinstance(rule,Mapping)
+            or set(rule)!={"rank_id","rank","name"}
+            or rule["rank_id"] not in valid_ranks or rule["rank"] not in ACHIEVEMENT_RANKS
+            or not isinstance(rule["name"],str) or not rule["name"].strip()
+            or rule["rank_id"] in used):
+            raise StateError("invalid achievement rule")
+        used.add(rule["rank_id"])
+    return rules
+
+
+def achievements(conn,package,actor,limit=10,offset=0):
+    rules=achievement_rules(package)
+    rows=conn.execute("""SELECT * FROM tycoon.system_earned_xp WHERE actor_id=%s
+        AND track='achievement' ORDER BY tick,id LIMIT %s OFFSET %s""",(actor,limit+1,offset)).fetchall()
+    result=[]
+    for row in rows[:limit]:
+        rule=rules[row["event_key"]]
+        klass,n=ACHIEVEMENT_REWARDS[ACHIEVEMENT_RANKS.index(rule["rank"])]
+        result.append(dict(id=str(row["id"]),name=rule["name"],rank=rule["rank"],
+                           tick=row["tick"],xp=row["xp_delta"],reward_class=klass,reward_quantity=n))
+    return {"achievements":result,"truncated":len(rows)>limit}
 
 
 def crossing_ids(d,before,after):
@@ -31,7 +66,8 @@ def existing(conn,actor,exclude=None):
 
 def active_offers(conn,actor,exclude=None):
     return conn.execute("""SELECT * FROM tycoon.system_offer WHERE actor_id=%s
-        AND (status='active' OR completed_request=%s) ORDER BY id""",(actor,exclude)).fetchall()
+        AND (status='active' OR completed_request=%s OR (expired_request=%s AND decided_request IS NOT NULL))
+        ORDER BY id""",(actor,exclude,exclude)).fetchall()
 
 
 def event_terms(binding,actor,source,tick,key,track,xp,offer,ordinal,rid,before):
@@ -53,7 +89,7 @@ def recognized(conn,actor,exclude=None):
     return sum(r["xp_delta"] for r in rows),sum(int(r["points_minted"]) for r in rows)
 
 
-def emit_crossings(binding,actor,source,tick,crossings,offers,seen,rid,rows,current):
+def emit_crossings(binding,actor,source,tick,crossings,offers,seen,rid,rows,current,rules):
     for key,rank in crossings:
         mkey=canonical([key,rank])
         if ("mastery",mkey) not in seen:
@@ -61,6 +97,13 @@ def emit_crossings(binding,actor,source,tick,crossings,offers,seen,rid,rows,curr
             rows.append(row)
             current=row["after_state"]
             seen.add(("mastery",mkey))
+            for achievement,rule in sorted(rules.items()):
+                if rule["rank_id"]==rank and ("achievement",achievement) not in seen:
+                    xp=RANK_XP[ACHIEVEMENT_RANKS.index(rule["rank"])]
+                    award=event_terms(binding,actor,source,tick,achievement,"achievement",xp,None,len(rows),rid,current)
+                    rows.append(award)
+                    current=award["after_state"]
+                    seen.add(("achievement",achievement))
         for offer in offers:
             p=offer["predicate"]
             okey=str(offer["id"])
@@ -77,26 +120,30 @@ def emit_crossings(binding,actor,source,tick,crossings,offers,seen,rid,rows,curr
     return current
 
 
-def credits(rows,offers,daily_count):
+def credits(rows,offers,daily_count,rules):
     by_id={r["id"]:r for r in offers}
     result=[]
     ordinal=daily_count
     for row in rows:
-        if row["offer_id"] is None:
+        if row["track"]=="achievement":
+            klass,n=ACHIEVEMENT_REWARDS[ACHIEVEMENT_RANKS.index(rules[row["event_key"]]["rank"])]
+        elif row["offer_id"] is not None:
+            offer=by_id[row["offer_id"]]
+            klass,n=offer["reward_class"],offer["reward_quantity"]
+        else:
             continue
-        offer=by_id[row["offer_id"]]
-        for i in range(offer["reward_quantity"]):
+        for i in range(n):
             # Derive stable credit IDs from the recognition, not batch size.
-            c=credit_for(row["id"],row["request_id"],row["actor_id"],offer["reward_class"],i)
+            c=credit_for(row["id"],row["request_id"],row["actor_id"],klass,i)
             c["source_ordinal"]=ordinal
             ordinal+=1
             result.append(c)
     return result
 
 
-def summary(rows,offers,daily_count):
+def summary(rows,offers,daily_count,rules):
     return {"events":[public(r) for r in rows],
-            "credit_ids":[str(c["id"]) for c in credits(rows,offers,daily_count)]}
+            "credit_ids":[str(c["id"]) for c in credits(rows,offers,daily_count,rules)]}
 
 
 class EarnedPlan:
@@ -113,6 +160,7 @@ class EarnedPlan:
         self.actor=c["actor_id"]
         self.current=projection["after"].copy() if projection and "after" in projection else state(h)
         self.initial=self.current.copy()
+        self.rules=achievement_rules(package)
         self.offers=active_offers(conn,self.actor)
         self.seen=existing(conn,self.actor)
 
@@ -125,7 +173,7 @@ class EarnedPlan:
         crossed=[(k,r) for k in sorted(before[0])
                  for r in crossing_ids(defs[k],before[0][k],after[0][k])]
         self.current=emit_crossings(self.binding,actor,source,tick,crossed,self.offers,
-                                    self.seen,self.rid,self.rows,self.current)
+                                    self.seen,self.rid,self.rows,self.current,self.rules)
 
     def result(self,daily_count):
         if not self.rows:
@@ -148,14 +196,14 @@ class EarnedPlan:
                     if conn.execute("""UPDATE tycoon.system_offer SET status='completed',completed_request=%s
                         WHERE id=%s AND status='active'""",(self.rid,row["offer_id"])).rowcount!=1:
                         raise StateError("objective completion conflict")
-            for credit in credits(rows,self.offers,daily_count):
+            for credit in credits(rows,self.offers,daily_count,self.rules):
                 insert_credit(conn,credit)
             s=self.current
             xp=Fraction(s["xp"])
             conn.execute("""UPDATE tycoon.system_host SET xp_n=%s,xp_d=%s,xp_highwater=%s,level=%s,evolution=%s,sp=%s
                 WHERE actor_id=%s""",(xp.numerator,xp.denominator,int(s["highwater"]),int(s["level"]),
                                       int(s["evolution"]),int(s["sp"]),self.actor))
-        return summary(rows,self.offers,daily_count),apply
+        return summary(rows,self.offers,daily_count,self.rules),apply
 
 
 def opening_state(conn,package,actor,rid,daily_count):
@@ -197,13 +245,14 @@ def verify(conn,binding,op,package,daily_count):
         high=order.index(r["after"]) if r["after"] in order else -1
         if high>low:
             by_source.setdefault(r["source_id"],[]).extend((r["definition"],key) for key in order[low+1:high+1])
+    rules=achievement_rules(package)
     offers=active_offers(conn,actor,rid)
     seen=existing(conn,actor,rid)
     expected=[]
     current=opening_state(conn,package,actor,rid,daily_count)
     for sid,a in apps.items():
-        current=emit_crossings(binding,actor,UUID(sid),a["tick"],by_source.get(sid,[]),offers,seen,rid,expected,current)
-    if rows!=expected or (op["receipt"].get("host_earned")!=(summary(expected,offers,daily_count) if expected else None)):
+        current=emit_crossings(binding,actor,UUID(sid),a["tick"],by_source.get(sid,[]),offers,seen,rid,expected,current,rules)
+    if rows!=expected or (op["receipt"].get("host_earned")!=(summary(expected,offers,daily_count,rules) if expected else None)):
         raise StateError("independent earned source verification failed")
     final={**current,"sp":str(int(current["sp"])+daily_count*package.configuration["system"]["daily"]["points"])}
     if state(h)!=final:
@@ -213,7 +262,7 @@ def verify(conn,binding,op,package,daily_count):
         raise StateError("objective completion verification failed")
     actual_credits=conn.execute("""SELECT * FROM tycoon.system_draw_credit WHERE source_request=%s
         AND source_ordinal>=%s ORDER BY source_ordinal""",(rid,daily_count)).fetchall()
-    if actual_credits!=credits(expected,offers,daily_count):
+    if actual_credits!=credits(expected,offers,daily_count,rules):
         raise StateError("objective credit verification failed")
     unlocks=[]
     for r in expected:

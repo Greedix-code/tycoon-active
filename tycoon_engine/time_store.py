@@ -144,7 +144,10 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
     daily_summary,daily_apply,scheduled_credits=plan_daily(conn,binding,package,request.context.request_id,daily_ticks,after.tick,projection=host_projection,earned=timeline.earned)
     if daily_summary is not None:
         details["host_daily"]=daily_summary
-    from .host_offers import plan_checks
+    from .host_offers import plan_expiry,plan_checks
+    expiry,expiry_apply=plan_expiry(conn,binding,package,request.context.request_id,after.tick,timeline.earned)
+    if expiry is not None:
+        details["host_expired_offers"]=expiry
     offer_checks,offer_apply=plan_checks(conn,binding,package,request.context.request_id,daily_ticks)
     if offer_checks is not None:
         details["host_offer_checks"]=offer_checks
@@ -167,6 +170,8 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
             progression_apply()
         if earned_apply is not None:
             earned_apply()
+        if expiry_apply is not None:
+            expiry_apply()
         if daily_apply is not None:
             daily_apply()
         if offer_apply is not None:
@@ -227,7 +232,8 @@ def verify_time(conn,binding,op,data,package):
     from .host_earned import verify as verify_earned
     verify_earned(conn,binding,op,package,len(daily_ticks))
     verify_daily(conn,binding,op,package,daily_ticks)
-    from .host_offers import verify_checks,STREAMS
+    from .host_offers import verify_checks,verify_expiry,STREAMS
+    verify_expiry(conn,binding,op,package)
     verify_checks(conn,binding,op,package,daily_ticks)
     # Both domains verify their independent stream sets, and no extra RNG
     # stream may be smuggled into an otherwise valid time operation.
