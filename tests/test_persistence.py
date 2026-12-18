@@ -535,6 +535,20 @@ class PersistenceTest(unittest.TestCase):
             activity=c.execute("SELECT halted,progress_n,progress_d FROM tycoon.activity WHERE id LIKE 'synthetic.practice:%'").fetchone()
             self.assertTrue(activity["halted"])
             self.assertEqual(activity["progress_n"],9*activity["progress_d"])
+        register("synthetic.recover","cultivation_method",continuous={
+            "knowledge":"synthetic.knowledge","rates":{"spiritual_reserve":"2/3"},
+            "recovery_capacity":"synthetic.capacity"})
+        store.schedule(ScheduleActivity(Context(self.identity,1,store.load()["revision"],uuid4()),
+            "synthetic.recover","protagonist",20,30,"fixture"))
+        store.advance_time(AdvanceTime(Context(self.identity,1,store.load()["revision"],uuid4()),50,"fixture"))
+        values=store.character_view("protagonist")["base"]
+        self.assertEqual(values["spiritual_reserve"],"10")
+        self.assertEqual(values["cultivation_refinement"],"1001")
+        self.assertEqual(store.load()["tick"],50)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            activity=c.execute("SELECT halted,progress_n,progress_d FROM tycoon.activity WHERE id LIKE 'synthetic.recover:%'").fetchone()
+            self.assertTrue(activity["halted"])
+            self.assertEqual(activity["progress_n"],14*activity["progress_d"])
 
     def test_module_initialization_cultivation_exact_guidance_and_cost(self):
         from tempfile import TemporaryDirectory

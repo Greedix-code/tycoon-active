@@ -155,6 +155,13 @@ class Timeline:
         halted=[]
         entries,_=self.rates(state)
         for identity,(actor,method,rates) in entries.items():
+            current=self.state(actor,state.tick)
+            capacity=method.get("recovery_capacity")
+            if capacity:
+                reserve=next(iter(method["rates"]))
+                if exact(current[0][reserve])>=exact(current[0][capacity]):
+                    halted.append(identity)
+                continue
             policy=method.get("rate_policy",{})
             if policy.get("kind")!="cultivation":
                 continue
@@ -214,7 +221,15 @@ class Timeline:
                     boundary=min(boundary,tick+floor((exact(d["max"])-base)/v))
             from .breakthrough import cultivation_boundaries
             for owner,method,_ in entries.values():
-                if owner!=actor or method.get("rate_policy",{}).get("kind")!="cultivation":
+                if owner!=actor:
+                    continue
+                capacity=method.get("recovery_capacity")
+                if capacity:
+                    reserve=next(iter(method["rates"]))
+                    remaining=exact(values[capacity])-exact(values[reserve])
+                    if remaining>0 and rates[reserve]>0:
+                        boundary=min(boundary,tick+ceil(remaining/rates[reserve]))
+                if method.get("rate_policy",{}).get("kind")!="cultivation":
                     continue
                 for key in method["rate_policy"]["outputs"]:
                     slope=rates[key]
@@ -251,8 +266,12 @@ class Timeline:
             before=self.state(actor,state.tick)
             values,modifiers,grants=before
             after_values=values.copy()
+            recovery_caps={next(iter(m["rates"])):m["recovery_capacity"]
+                           for owner,m,_ in entries.values() if owner==actor and m.get("recovery_capacity")}
             for k,v in rates.items():
                 result=exact(values[k])+v*(boundary-state.tick)
+                if k in recovery_caps and v>0:
+                    result=min(result,exact(values[recovery_caps[k]]))
                 check_value(self.defs[k],result)
                 after_values[k]=str(result)
             if after_values==values:

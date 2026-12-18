@@ -382,7 +382,17 @@ def definition_terms(data):
         raise StateError("effects require advancement method")
     if kind=="resource":
         d.update(initial="0",min="0")
-    if kind=="cultivation_method":
+    if kind=="cultivation_method" and isinstance(data.get("continuous"),dict) and "recovery_capacity" in data["continuous"]:
+        c=data["continuous"]
+        if (set(c)!={"knowledge","rates","recovery_capacity"} or not isinstance(c["rates"],dict)
+            or len(c["rates"])!=1):
+            raise StateError("invalid reserve recovery terms")
+        key_rate,rate=next(iter(c["rates"].items()))
+        if exact(rate)<=0 or key_rate==c["recovery_capacity"]:
+            raise StateError("invalid reserve recovery rate or capacity")
+        d["continuous"]={"knowledge":text(c["knowledge"]),"rates":{text(key_rate):str(exact(rate))},
+                         "recovery_capacity":text(c["recovery_capacity"])}
+    elif kind=="cultivation_method":
         c=data.get("continuous")
         if (not isinstance(c,dict) or not {"knowledge","rates","rate_policy","system_guided"}<=set(c)
             or set(c)-{"knowledge","rates","rate_policy","system_guided","resource_yield"}):
@@ -476,9 +486,13 @@ def validate_cultivation_method(key,d,defs,methods,templates):
     if key in methods or key in templates:
         raise StateError("cultivation method already registered")
     if (defs.get(c["knowledge"],{}).get("kind")!="knowledge"
-        or defs.get(c["rate_policy"]["definition"],{}).get("kind")!="attribute"
         or any(defs.get(k,{}).get("kind")!="resource" for k in c["rates"])):
-        raise StateError("cultivation method requires registered knowledge, aptitude and resources")
+        raise StateError("cultivation method requires registered knowledge and resources")
+    if "recovery_capacity" in c:
+        if defs.get(c["recovery_capacity"],{}).get("kind")!="resource":
+            raise StateError("reserve recovery requires registered capacity")
+    elif defs.get(c["rate_policy"]["definition"],{}).get("kind")!="attribute":
+        raise StateError("cultivation method requires registered aptitude")
 
 
 def cultivation_realm_rule(key,d,defs,effects,rules):
