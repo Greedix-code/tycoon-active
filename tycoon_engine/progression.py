@@ -155,6 +155,11 @@ def read(conn,package,actor_id,tick):
         raise StateError("unknown character")
     values={r["definition_id"]:str(exact(r["value"])) for r in conn.execute(
         "SELECT definition_id,value FROM tycoon.character_value WHERE actor_id=%s",(actor_id,)).fetchall()}
+    # Newly registered skills have an implicit zero until acquired. Existing
+    # pinned numeric rows must still be present.
+    for key in package.configuration["progression"].get("runtime_definition_ids",()):
+        if defs[key]["kind"]=="skill":
+            values.setdefault(key,"0")
     if set(values)!={k for k,d in defs.items() if d["kind"] in NUMERIC}:
         raise StateError("character definitions mismatch")
     modifiers={}
@@ -236,8 +241,9 @@ def persist_transition(conn,request_id,actor_id,effect_id,source_id,tick,before,
         (source_id,request_id,actor_id,effect_id,tick))
     for k,v in values.items():
         if v!=before[0][k]:
-            conn.execute("UPDATE tycoon.character_value SET value=%s WHERE actor_id=%s AND definition_id=%s",
-                         (v,actor_id,k))
+            conn.execute("""INSERT INTO tycoon.character_value(actor_id,definition_id,value)
+                VALUES (%s,%s,%s) ON CONFLICT(actor_id,definition_id) DO UPDATE SET value=excluded.value""",
+                         (actor_id,k,v))
     for key,m in modifiers.items():
         if m!=before[1].get(key):
             conn.execute("""INSERT INTO tycoon.character_modifier
@@ -300,3 +306,148 @@ def verify_effect(conn,binding,op,data,package):
 
 def view(conn,binding,package,actor_id):
     return snapshot(package,read(conn,package,actor_id,binding["tick"]),binding["tick"])
+
+
+# Runtime definitions are immutable, verified operation records. The installed
+# package digest remains the identity of the baseline, not of evolving state.
+def runtime_package(conn,package):
+    if "progression" not in package.capabilities:
+        return package
+    import json
+    from dataclasses import replace
+    from .modules import _freeze
+    cfg=package.configuration["progression"]
+    defs=dict(cfg["definitions"])
+    added=[]
+    rows=conn.execute("""SELECT payload,receipt FROM tycoon.operation
+        WHERE verified AND receipt->>'kind'='runtime_definition'
+        ORDER BY result_revision,request_id""").fetchall()
+    for row in rows:
+        data=json.loads(row["payload"])
+        key,d=definition_terms(data)
+        if key in defs or data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
+            raise StateError("runtime definition journal mismatch")
+        defs[key]=_freeze(d)
+        added.append(key)
+    if not added:
+        return package
+    return replace(package,configuration={**package.configuration,"progression":{
+        **cfg,"definitions":defs,"runtime_definition_ids":tuple(added)}})
+
+
+def definition_terms(data):
+    key=text(data["definition_id"])
+    name=text(data["name"])
+    description=text(data["description"])
+    kind=data["definition_kind"]
+    ranks=data["ranks"]
+    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability"}:
+        raise StateError("invalid runtime definition")
+    if not isinstance(ranks,list) or len(ranks)>30 or (kind!="skill" and ranks):
+        raise StateError("invalid runtime ranks")
+    d={"kind":kind,"name":name,"description":description}
+    if kind=="skill":
+        d.update(initial="0",min="0",ranks=[])
+        previous=Fraction()
+        seen=set()
+        for rank in ranks:
+            if not isinstance(rank,dict) or set(rank)!={"id","at"}:
+                raise StateError("invalid runtime rank")
+            label=text(rank["id"])
+            n=exact(rank["at"])
+            if len(label)>200 or n<=previous or label in seen:
+                raise StateError("unordered or duplicate runtime rank")
+            d["ranks"].append({"id":label,"at":str(n)})
+            previous=n
+            seen.add(label)
+    return key,d
+
+
+@dataclass(frozen=True)
+class RegisterDefinition:
+    context: Context
+    definition_id: str
+    definition_kind: str
+    name: str
+    description: str
+    ranks: list
+    authority_ref: str
+
+    def payload(self):
+        fields=dict(definition_id=self.definition_id,definition_kind=self.definition_kind,
+                    name=self.name,description=self.description,ranks=self.ranks)
+        definition_terms(fields)
+        return _payload(self,"register_definition",**fields)
+
+
+def definition_record(package,data):
+    key,d=definition_terms(data)
+    if key in definitions(package)[0]:
+        raise StateError("definition already registered")
+    return {"id":key,**d}
+
+
+def plan_definition(conn,binding,request,package):
+    import json
+    row=definition_record(package,json.loads(request.payload()))
+    return binding["tick"],True,{"kind":"runtime_definition","definition":row},lambda:None
+
+
+def verify_definition(conn,binding,op,data,package):
+    row=definition_record(package,data)
+    if op["receipt"].get("definition")!=row or op["receipt"].get("kind")!="runtime_definition":
+        raise StateError("runtime definition verification failed")
+    if conn.execute("SELECT 1 FROM tycoon.progression_application WHERE request_id=%s",(op["request_id"],)).fetchone():
+        raise StateError("registration cannot apply a character effect")
+
+
+@dataclass(frozen=True)
+class RegisterCharacter:
+    context: Context
+    actor_id: str
+    name: str
+    values: dict
+    authority_ref: str
+
+    def payload(self):
+        if not isinstance(self.values,dict) or len(self.values)>100:
+            raise StateError("invalid initial character values")
+        return _payload(self,"register_character",actor_id=text(self.actor_id),name=text(self.name),
+                        values={text(k):str(exact(v)) for k,v in self.values.items()})
+
+
+def character_terms(package,data):
+    actor=text(data["actor_id"])
+    name=text(data["name"])
+    if len(actor)>200 or len(name)>200:
+        raise StateError("invalid character identity")
+    values=initial_values(package,actor)
+    defs,_=definitions(package)
+    for key,value in data["values"].items():
+        if key not in values:
+            raise StateError("unknown initial numeric definition")
+        check_value(defs[key],exact(value))
+        values[key]=str(exact(value))
+    return dict(id=actor,name=name,values=values)
+
+
+def plan_character(conn,binding,request,package):
+    import json
+    row=character_terms(package,json.loads(request.payload()))
+    if conn.execute("SELECT 1 FROM tycoon.character WHERE id=%s",(row["id"],)).fetchone():
+        raise StateError("character already registered")
+    def apply():
+        conn.execute("INSERT INTO tycoon.character VALUES (%s,%s)",(row["id"],row["name"]))
+        with conn.cursor() as cur:
+            cur.executemany("INSERT INTO tycoon.character_value VALUES (%s,%s,%s)",
+                [(row["id"],k,v) for k,v in row["values"].items()])
+    return binding["tick"],True,{"kind":"runtime_character","character":row},apply
+
+
+def verify_character(conn,binding,op,data,package):
+    row=character_terms(package,data)
+    actor=conn.execute("SELECT * FROM tycoon.character WHERE id=%s",(row["id"],)).fetchone()
+    values,modifiers,grants=read(conn,package,row["id"],binding["tick"])
+    if (actor!={"id":row["id"],"name":row["name"]} or values!=row["values"] or modifiers or grants
+        or op["receipt"].get("character")!=row):
+        raise StateError("runtime character verification failed")

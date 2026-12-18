@@ -147,7 +147,25 @@ class Breakthrough(Objective):
     rule_id: Label
     decision: Literal['offer','accept','decline']
 
-CharacterAction=Annotated[Progression | Breakthrough,Field(discriminator="kind")]
+class RuntimeRank(StrictModel):
+    id: Label
+    at: Numeric
+
+class RegisterDefinitionAction(Objective):
+    kind: Literal["register_definition"]
+    definition_id: Label
+    definition_kind: Literal["skill","knowledge","ability"]
+    name: Label
+    description: Narrative
+    ranks: list[RuntimeRank] = Field(default_factory=list,max_length=30)
+
+class RegisterCharacterAction(Objective):
+    kind: Literal["register_character"]
+    actor_id: Label
+    name: Label
+    values: dict[Label,Numeric] = Field(default_factory=dict,max_length=100)
+
+CharacterAction=Annotated[Progression | Breakthrough | RegisterDefinitionAction | RegisterCharacterAction,Field(discriminator="kind")]
 
 class Mission(Objective):
     kind: Literal["mission"]
@@ -409,7 +427,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def character(ref: Reference,action: CharacterAction) -> dict:
         """Resolve a configured character effect or an explicit breakthrough decision. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Progression:game.progression,Breakthrough:game.breakthrough})
+        return dispatch(ref,action,{Progression:game.progression,Breakthrough:game.breakthrough,RegisterDefinitionAction:game.register_definition,RegisterCharacterAction:game.register_character})
 
     @server.tool(annotations=write)
     def system(ref: Reference,action: SystemAction) -> dict:

@@ -334,6 +334,16 @@ class Gameplay:
         return self._execute(ref,lambda c:RateChange(c,enterprise_id,revenue_minor_per_tick,
             cost_minor_per_tick,distribution,authority_ref),self.store.change_enterprise)
 
+    def register_definition(self,ref,definition_id,definition_kind,name,description,ranks,authority_ref):
+        from .progression import RegisterDefinition
+        return self._execute(ref,lambda c:RegisterDefinition(c,definition_id,definition_kind,name,description,ranks,authority_ref),
+                             self.store.register_definition)
+
+    def register_character(self,ref,actor_id,name,values,authority_ref):
+        from .progression import RegisterCharacter
+        return self._execute(ref,lambda c:RegisterCharacter(c,actor_id,name,values,authority_ref),
+                             self.store.register_character)
+
     def progression(self,ref,actor_id,effect_id,authority_ref):
         """Apply one configured direct effect, not an arbitrary stat edit."""
         from .progression import ApplyEffect

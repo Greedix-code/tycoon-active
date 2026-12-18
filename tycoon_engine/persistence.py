@@ -187,6 +187,10 @@ class CampaignStore:
             conn.execute("UPDATE tycoon.campaign SET revision=%s,verification_required=%s,tick=%s WHERE singleton",
                          (revision,c.request_id,tick))
 
+    def _runtime_package(self,conn):
+        from .progression import runtime_package
+        return runtime_package(conn,self._package)
+
     def _commit_fact(self, request):
         def plan(conn,s):
             def apply():
@@ -204,7 +208,7 @@ class CampaignStore:
         from .time_store import AdvanceTime, ResumeTime, plan
         if not isinstance(request,(AdvanceTime,ResumeTime)):
             raise StateError("unsupported time request")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package),
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)),
                      resume_pending=isinstance(request,ResumeTime))
 
     def advance_time(self, request):
@@ -226,7 +230,7 @@ class CampaignStore:
         from .economy import Payment, Refund, plan
         if not isinstance(request,(Payment,Refund)):
             raise StateError("unsupported settlement")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
 
     def settle_payment(self,request):
         self._commit_payment(request)
@@ -236,14 +240,14 @@ class CampaignStore:
         from .exchange import Exchange,plan
         if not isinstance(request,Exchange):
             raise StateError("unsupported exchange")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def purchase_and_advance(self,request):
         from .composite import PurchaseAndAdvance,plan
         if not isinstance(request,PurchaseAndAdvance):
             raise StateError("unsupported composite objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def holdings(self,owner_id):
@@ -254,7 +258,7 @@ class CampaignStore:
             if s["verification_required"] is not None:
                 raise StateError("verification required")
             return {"campaign_id":str(self._campaign),"generation":s["generation"],
-                    "revision":s["revision"],**holdings(conn,self._package,owner_id)}
+                    "revision":s["revision"],**holdings(conn,self._runtime_package(conn),owner_id)}
 
     def wealth(self,owner_id):
         from .wealth import wealth
@@ -264,20 +268,34 @@ class CampaignStore:
             if s["verification_required"] is not None:
                 raise StateError("verification required")
             return {"campaign_id":str(self._campaign),"generation":s["generation"],
-                    "revision":s["revision"],**wealth(conn,self._package,owner_id)}
+                    "revision":s["revision"],**wealth(conn,self._runtime_package(conn),owner_id)}
 
     def change_enterprise(self,request):
         from .enterprise_changes import EquityPurchase, RateChange, plan
         if not isinstance(request,(EquityPurchase,RateChange)):
             raise StateError("unsupported enterprise change")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
+    def register_definition(self,request):
+        from .progression import RegisterDefinition,plan_definition
+        if not isinstance(request,RegisterDefinition):
+            raise StateError("unsupported definition registration")
+        self._commit(request,lambda conn,s:plan_definition(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
+    def register_character(self,request):
+        from .progression import RegisterCharacter,plan_character
+        if not isinstance(request,RegisterCharacter):
+            raise StateError("unsupported character registration")
+        self._commit(request,lambda conn,s:plan_character(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def apply_progression(self,request):
         from .progression import ApplyEffect,plan
         if not isinstance(request,ApplyEffect):
             raise StateError("unsupported progression objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def character_view(self,actor_id):
@@ -289,77 +307,77 @@ class CampaignStore:
             if s["verification_required"] is not None:
                 raise StateError("verification required")
             return {"campaign_id":str(self._campaign),"generation":s["generation"],
-                    "revision":s["revision"],"tick":s["tick"],**view(conn,s,self._package,actor_id),
-                    "breakthroughs":breakthroughs(conn,s,self._package,actor_id)}
+                    "revision":s["revision"],"tick":s["tick"],**view(conn,s,self._runtime_package(conn),actor_id),
+                    "breakthroughs":breakthroughs(conn,s,self._runtime_package(conn),actor_id)}
 
     def breakthrough(self,request):
         from .breakthrough import ReserveBreakthrough, ResolveBreakthrough, plan
         if not isinstance(request,(ReserveBreakthrough,ResolveBreakthrough)):
             raise StateError("unsupported breakthrough objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def activate_reward(self,request):
         from .rewards import ActivateReward,plan_activation
         if not isinstance(request,ActivateReward):
             raise StateError("unsupported reward activation")
-        self._commit(request,lambda conn,s:plan_activation(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_activation(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def specify_reward(self,request):
         from .rewards import SpecifyReward,plan_specification
         if not isinstance(request,SpecifyReward):
             raise StateError("unsupported reward specification")
-        self._commit(request,lambda conn,s:plan_specification(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_specification(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def awaken_host(self,request):
         from .host import AwakenHost,plan
         if not isinstance(request,AwakenHost):
             raise StateError("unsupported host objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def discover_host_site(self,request):
         from .host_sites import DiscoverSite,plan_discover
         if not isinstance(request,DiscoverSite):
             raise StateError("unsupported site discovery")
-        self._commit(request,lambda conn,s:plan_discover(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_discover(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def claim_host_site(self,request):
         from .host_sites import ClaimSite,plan_claim
         if not isinstance(request,ClaimSite):
             raise StateError("unsupported site claim")
-        self._commit(request,lambda conn,s:plan_claim(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_claim(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def daily_sign_in(self,request):
         from .host_choices import DailySignIn,plan_sign_in
         if not isinstance(request,DailySignIn):
             raise StateError("unsupported sign-in objective")
-        self._commit(request,lambda conn,s:plan_sign_in(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_sign_in(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def register_host_resource(self,request):
         from .host_resources import RegisterResource,plan_register
         if not isinstance(request,RegisterResource):
             raise StateError("unsupported resource registration")
-        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def buy_host_resource(self,request):
         from .host_resources import BuyResource,plan_buy
         if not isinstance(request,BuyResource):
             raise StateError("unsupported resource purchase")
-        self._commit(request,lambda conn,s:plan_buy(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_buy(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def use_host_resource(self,request):
         from .host_resources import UseResource,plan_use
         if not isinstance(request,UseResource):
             raise StateError("unsupported resource use")
-        self._commit(request,lambda conn,s:plan_use(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_use(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def host_resource_catalog(self,actor_id,limit=10,offset=0):
@@ -372,28 +390,28 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
-            require_active(conn,self._package,actor_id)
+            require_active(conn,self._runtime_package(conn),actor_id)
             return {"revision":s["revision"],**catalog(conn,actor_id,limit,offset)}
 
     def host_store_purchase(self,request):
         from .host_choices import StorePurchase,plan_store
         if not isinstance(request,StorePurchase):
             raise StateError("unsupported store objective")
-        self._commit(request,lambda conn,s:plan_store(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_store(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def register_host_offer(self,request):
         from .host_offers import RegisterOffer,plan_register
         if not isinstance(request,RegisterOffer):
             raise StateError("unsupported offer registration")
-        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._package),resume_pending=True)
+        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._runtime_package(conn)),resume_pending=True)
         return self.verify(request.context.request_id)
 
     def decide_host_offer(self,request):
         from .host_offers import DecideOffer,plan_decide
         if not isinstance(request,DecideOffer):
             raise StateError("unsupported offer decision")
-        self._commit(request,lambda conn,s:plan_decide(conn,s,request,self._package),resume_pending=True)
+        self._commit(request,lambda conn,s:plan_decide(conn,s,request,self._runtime_package(conn)),resume_pending=True)
         return self.verify(request.context.request_id)
 
     def host_offers(self,actor_id,limit=10,offset=0,*,pending=False):
@@ -404,23 +422,23 @@ class CampaignStore:
         with self._connect() as conn:
             self._readonly(conn)
             s=self._binding(conn)
-            if s["verification_required"] is not None or config(self._package) is None:
+            if s["verification_required"] is not None or config(self._runtime_package(conn)) is None:
                 raise StateError("host offers unavailable")
-            require_active(conn,self._package,actor_id)
+            require_active(conn,self._runtime_package(conn),actor_id)
             return {"revision":s["revision"],**(candidates if pending else offers)(conn,actor_id,limit,offset)}
 
     def move_host_custody(self,request):
         from .host_custody import MoveCustody,plan
         if not isinstance(request,MoveCustody):
             raise StateError("unsupported custody objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def specify_host_award(self,request):
         from .host_specification import SpecifyHostAward,plan
         if not isinstance(request,SpecifyHostAward):
             raise StateError("unsupported award specification")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def host_status(self,actor_id,limit=10,offset=0):
@@ -432,7 +450,7 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
-            return status(conn,s,self._package,actor_id,limit,offset)
+            return status(conn,s,self._runtime_package(conn),actor_id,limit,offset)
 
     def host_appraise_owned(self,asset_id):
         from .host_utility import owned_asset
@@ -442,10 +460,10 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
-            c=config(self._package)
+            c=config(self._runtime_package(conn))
             if c is None:
                 raise StateError("host appraisal unavailable")
-            return owned_asset(conn,s,self._package,c["actor_id"],asset_id)
+            return owned_asset(conn,s,self._runtime_package(conn),c["actor_id"],asset_id)
 
     def host_inventory(self,actor_id,limit=10,offset=0):
         from .host_specification import inventory
@@ -457,14 +475,14 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
-            require_active(conn,self._package,actor_id)
+            require_active(conn,self._runtime_package(conn),actor_id)
             return {"revision":s["revision"],**inventory(conn,actor_id,limit,offset)}
 
     def claim_credit(self,request):
         from .host_draw import ClaimCredit,plan
         if not isinstance(request,ClaimCredit):
             raise StateError("unsupported host draw objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def host_pending_awards(self,actor_id,limit=10):
@@ -477,7 +495,7 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
-            require_active(conn,self._package,actor_id)
+            require_active(conn,self._runtime_package(conn),actor_id)
             return {"revision":s["revision"],**pending(conn,actor_id,limit)}
 
     def host_view(self,actor_id):
@@ -487,7 +505,7 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
-            return {"revision":s["revision"],**view(conn,self._package,actor_id)}
+            return {"revision":s["revision"],**view(conn,self._runtime_package(conn),actor_id)}
 
     def reward_view(self,actor_id,limit=20):
         from .rewards import view
@@ -497,15 +515,15 @@ class CampaignStore:
             if s["verification_required"] is not None:
                 raise StateError("verification required")
             from .host import require_active
-            require_active(conn,self._package,actor_id)
+            require_active(conn,self._runtime_package(conn),actor_id)
             return {"campaign_id":str(self._campaign),"generation":s["generation"],
-                    "revision":s["revision"],**view(conn,self._package,actor_id,limit)}
+                    "revision":s["revision"],**view(conn,self._runtime_package(conn),actor_id,limit)}
 
     def mission(self,request):
         from .milestones import MissionDecision,plan_decision
         if not isinstance(request,MissionDecision):
             raise StateError("unsupported mission objective")
-        self._commit(request,lambda conn,s:plan_decision(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan_decision(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def milestone_view(self,actor_id):
@@ -517,15 +535,15 @@ class CampaignStore:
             if s["verification_required"] is not None:
                 raise StateError("verification required")
             from .host import require_active
-            require_active(conn,self._package,actor_id)
-            return {"revision":s["revision"],"milestones":view(conn,self._package,actor_id),
-                    "evolution":evolution_view(conn,self._package,actor_id)}
+            require_active(conn,self._runtime_package(conn),actor_id)
+            return {"revision":s["revision"],"milestones":view(conn,self._runtime_package(conn),actor_id),
+                    "evolution":evolution_view(conn,self._runtime_package(conn),actor_id)}
 
     def manifest_directive(self,request):
         from .world import ManifestDirective,plan_manifestation
         if not isinstance(request,ManifestDirective):
             raise StateError("unsupported world objective")
-        self._commit(request,lambda conn,s:plan_manifestation(conn,s,request,self._package),resume_pending=True)
+        self._commit(request,lambda conn,s:plan_manifestation(conn,s,request,self._runtime_package(conn)),resume_pending=True)
         return self.verify(request.context.request_id)
 
     def world_view(self,visibility="gm",limit=20):
@@ -535,27 +553,27 @@ class CampaignStore:
             s=self._binding(conn)
             if s["verification_required"] is not None:
                 raise StateError("verification required")
-            return {"revision":s["revision"],"tick":s["tick"],**view(conn,self._package,visibility,limit)}
+            return {"revision":s["revision"],"tick":s["tick"],**view(conn,self._runtime_package(conn),visibility,limit)}
 
     def world_development(self,request):
         from .world_development import WorldDevelopment,plan
         if not isinstance(request,WorldDevelopment):
             raise StateError("unsupported world development")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def update_scene(self,request):
         from .scene import SetScene,RecordThread,plan
         if not isinstance(request,(SetScene,RecordThread)):
             raise StateError("unsupported scene objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def scene_context(self,visibility="gm",limit=10):
         from .scene import build
         with self._connect() as conn:
             self._readonly(conn)
-            return build(conn,self._binding(conn),self._package,visibility,limit)
+            return build(conn,self._binding(conn),self._runtime_package(conn),visibility,limit)
 
     def operation_context(self,request_id,limit=10):
         from .scene import operation_context
@@ -567,26 +585,26 @@ class CampaignStore:
             op=conn.execute("SELECT * FROM tycoon.operation WHERE request_id=%s",(request_id,)).fetchone()
             if op is not None:
                 self._authorize_verification(conn,op,json.loads(op["payload"]))
-            return operation_context(conn,binding,self._package,request_id,limit,operation=op)
+            return operation_context(conn,binding,self._runtime_package(conn),request_id,limit,operation=op)
 
     def scene_detail(self,kind,identity,visibility="gm",offset=0,limit=10):
         from .scene import detail
         with self._connect() as conn:
             self._readonly(conn)
-            return detail(conn,self._binding(conn),self._package,kind,identity,visibility,offset,limit)
+            return detail(conn,self._binding(conn),self._runtime_package(conn),kind,identity,visibility,offset,limit)
 
     def schedule(self,request):
         from .scheduling import ScheduleActivity,ScheduleAppointment,plan
         if not isinstance(request,(ScheduleActivity,ScheduleAppointment)):
             raise StateError("unsupported schedule objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def form_enterprise(self,request):
         from .formation import FormEnterprise,plan
         if not isinstance(request,FormEnterprise):
             raise StateError("unsupported formation objective")
-        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
     def verify(self, request_id):
@@ -622,93 +640,99 @@ class CampaignStore:
                     raise StateError("independent verification failed")
             elif data["kind"] in ("advance_time","resume_time"):
                 from .time_store import verify_time
-                verify_time(conn,s,op,data,self._package)
+                verify_time(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="purchase_and_advance":
                 from .composite import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"] in ("payment","refund"):
                 from .economy import verify_economy
-                verify_economy(conn,s,op,data,self._package)
+                verify_economy(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="exchange":
                 from .exchange import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="form_enterprise":
                 from .formation import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"] in ("equity_purchase","rate_change"):
                 from .enterprise_changes import verify_change
                 verify_change(conn,s,op,data)
+            elif data["kind"]=="register_definition":
+                from .progression import verify_definition
+                verify_definition(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="register_character":
+                from .progression import verify_character
+                verify_character(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="progression_effect":
                 from .progression import verify_effect
-                verify_effect(conn,s,op,data,self._package)
+                verify_effect(conn,s,op,data,self._runtime_package(conn))
                 from .rewards import verify_selection
-                verify_selection(conn,s,op,data,self._package)
+                verify_selection(conn,s,op,data,self._runtime_package(conn))
                 from .milestones import verify_sources
-                verify_sources(conn,s,op,self._package,[{"source_id":data["source_id"],
+                verify_sources(conn,s,op,self._runtime_package(conn),[{"source_id":data["source_id"],
                     "actor_id":data["actor_id"],"effect_id":data["effect_id"],"tick":s["tick"]}])
             elif data["kind"]=="awaken_host":
                 from .host import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="discover_host_site":
                 from .host_sites import verify_discover
-                verify_discover(conn,s,op,data,self._package)
+                verify_discover(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="claim_host_site":
                 from .host_sites import verify_claim
-                verify_claim(conn,s,op,data,self._package)
+                verify_claim(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="daily_sign_in":
                 from .host_choices import verify_sign_in
-                verify_sign_in(conn,s,op,data,self._package)
+                verify_sign_in(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="register_host_resource":
                 from .host_resources import verify_register
-                verify_register(conn,s,op,data,self._package)
+                verify_register(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="buy_host_resource":
                 from .host_resources import verify_buy
-                verify_buy(conn,s,op,data,self._package)
+                verify_buy(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="use_host_resource":
                 from .host_resources import verify_use
-                verify_use(conn,s,op,data,self._package)
+                verify_use(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="host_store_purchase":
                 from .host_choices import verify_store
-                verify_store(conn,s,op,data,self._package)
+                verify_store(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="register_host_offer":
                 from .host_offers import verify_register
-                verify_register(conn,s,op,data,self._package)
+                verify_register(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="decide_host_offer":
                 from .host_offers import verify_decide
-                verify_decide(conn,s,op,data,self._package)
+                verify_decide(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="move_host_custody":
                 from .host_custody import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="specify_host_award":
                 from .host_specification import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="claim_credit":
                 from .host_draw import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="mission_decision":
                 from .milestones import verify_decision
-                verify_decision(conn,s,op,data,self._package)
+                verify_decision(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="activate_reward":
                 from .rewards import verify_activation
-                verify_activation(conn,s,op,data,self._package)
+                verify_activation(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="specify_reward":
                 from .rewards import verify_specification
-                verify_specification(conn,s,op,data,self._package)
+                verify_specification(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"] in ("reserve_breakthrough","resolve_breakthrough"):
                 from .breakthrough import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="manifest_directive":
                 from .world import verify_manifestation
-                verify_manifestation(conn,s,op,data,self._package)
+                verify_manifestation(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="world_development":
                 from .world_development import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"] in ("set_scene","record_thread"):
                 from .scene import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"] in ("schedule_activity","schedule_appointment"):
                 from .scheduling import verify
-                verify(conn,s,op,data,self._package)
+                verify(conn,s,op,data,self._runtime_package(conn))
             else:
                 raise StateError("unknown operation kind")
         with self._connect() as conn:

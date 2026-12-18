@@ -83,6 +83,7 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(status,resolved_request) ON tycoon.breakthrough TO {}",
                 "GRANT INSERT,UPDATE ON tycoon.character_modifier TO {}",
                 "GRANT UPDATE(value) ON tycoon.character_value TO {}",
+                "GRANT INSERT ON tycoon.character,tycoon.character_value TO {}",
                 "GRANT INSERT ON tycoon.spending_benefit,tycoon.benefit_adjustment,tycoon.rng_stream,tycoon.rng_draw,tycoon.reward TO {}",
                 "GRANT UPDATE(next_counter) ON tycoon.rng_stream TO {}",
                 "GRANT UPDATE(status,delivered_request,specified_request,effect_id,specification) ON tycoon.reward TO {}",
@@ -1051,6 +1052,55 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(snapshot(package,state,60)["effective"]["PER"],"105")
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
         self.assertEqual(store.host_view("protagonist")["xp"],"0")
+
+    def test_module_initialization_tycoon_iii_runtime_definition_and_award_route(self):
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        from tycoon_engine.authority import bind_gm
+        package,store=self.initialize_draw_fixture("skill_mastery")
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds)
+                VALUES ('synthetic-gm',%s,%s,%s)""",(self.role,self.identity,
+                ["register_definition","register_character","claim_credit","specify_host_award"]))
+        gm=bind_gm(self.runtime,self.identity,package,verified_principal="synthetic-gm")
+        async def run():
+            async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
+                scene=await self.mcp_result(client,"load",{})
+                ref=scene["next_context"]
+                action=dict(kind="register_definition",definition_id="synthetic.novel_skill",definition_kind="skill",
+                    name="Synthetic skill",description="Synthetic discovery.",ranks=[dict(id="initial",at="1")],authority_ref="fixture")
+                reg=await self.mcp_result(client,"character",{"ref":ref,"action":action})
+                self.assertEqual(reg["status"],"verified")
+                self.assertEqual(reg["outcome"]["definition"]["id"],"synthetic.novel_skill")
+                replay=await self.mcp_result(client,"character",{"ref":ref,"action":action})
+                self.assertEqual(replay["outcome"],reg["outcome"])
+                duplicate=await self.mcp_result(client,"character",{"ref":reg["next_context"],"action":action})
+                self.assertNotEqual(duplicate["status"],"verified")
+                self.assertNotIn("synthetic.novel_skill",store.host_status("protagonist")["skills"])
+                with psycopg.connect(self.owner) as c:
+                    self.assertEqual(c.execute("SELECT count(*) FROM tycoon.character_value WHERE definition_id='synthetic.novel_skill'").fetchone()[0],0)
+                result=await self.mcp_result(client,"character",{"ref":reg["next_context"],"action":dict(
+                    kind="register_character",actor_id="synthetic.actor",name="Synthetic actor",
+                    values={"INT":"110"},authority_ref="fixture")})
+                self.assertEqual(result["status"],"verified")
+                self.assertEqual(store.character_view("synthetic.actor")["base"]["INT"],"110")
+                selected=await self.mcp_result(client,"system",{"ref":result["next_context"],"action":dict(
+                    kind="claim_credit",actor_id="protagonist",credit_class="standard",authority_ref="fixture")})
+                self.assertEqual(selected["status"],"verified")
+                award=selected["outcome"]["award"]
+                spec=self.synthetic_spec(award,dict(kind="mastery_floor",definition_id="synthetic.novel_skill",points="20"))
+                delivered=await self.mcp_result(client,"system",{"ref":selected["next_context"],"action":dict(
+                    kind="specify_host_award",actor_id="protagonist",credit_id=award["credit_id"],specification=spec,authority_ref="fixture")})
+                self.assertEqual(delivered["status"],"verified")
+                self.assertEqual(delivered["outcome"]["award_specification"]["delivery_status"],"delivered")
+            # Fresh service: registry must be reconstructed from verified state.
+            fresh=bind_gm(self.runtime,self.identity,package,verified_principal="synthetic-gm")
+            self.assertEqual(fresh.character_view("protagonist")["base"]["synthetic.novel_skill"],"20")
+            self.assertEqual(fresh.character_view("synthetic.actor")["base"]["synthetic.novel_skill"],"0")
+            self.assertEqual(fresh.host_view("protagonist")["xp"],"0")
+        asyncio.run(run())
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
