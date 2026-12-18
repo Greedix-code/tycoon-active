@@ -189,7 +189,8 @@ class CampaignStore:
 
     def _runtime_package(self,conn):
         from .progression import runtime_package
-        return runtime_package(conn,self._package)
+        from .world import runtime_actors
+        return runtime_actors(conn,runtime_package(conn,self._package))
 
     def _commit_fact(self, request):
         def plan(conn,s):
@@ -555,6 +556,13 @@ class CampaignStore:
                 raise StateError("verification required")
             return {"revision":s["revision"],"tick":s["tick"],**view(conn,self._runtime_package(conn),visibility,limit)}
 
+    def register_world_actor(self,request):
+        from .world import RegisterWorldActor,plan_actor
+        if not isinstance(request,RegisterWorldActor):
+            raise StateError("unsupported world actor registration")
+        self._commit(request,lambda conn,s:plan_actor(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
     def world_development(self,request):
         from .world_development import WorldDevelopment,plan
         if not isinstance(request,WorldDevelopment):
@@ -724,6 +732,9 @@ class CampaignStore:
             elif data["kind"]=="manifest_directive":
                 from .world import verify_manifestation
                 verify_manifestation(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="register_world_actor":
+                from .world import verify_actor
+                verify_actor(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="world_development":
                 from .world_development import verify
                 verify(conn,s,op,data,self._runtime_package(conn))

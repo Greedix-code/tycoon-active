@@ -336,3 +336,73 @@ def view(conn,package,visibility,limit):
         result["agendas"]=[{"id":r["id"],"actor_id":r["actor_id"],"progress":r["progress"],"goal":p["goal"]}
                            for r,p in agenda_terms(cfg,conn.execute("SELECT * FROM tycoon.world_agenda ORDER BY id").fetchall())]
     return result
+
+
+# Immutable world actor definitions share the existing verified operation journal.
+# Their motives are GM-only, just like installed world actor profiles.
+def actor_record(package,data):
+    cfg=config(package)
+    actor=actor_terms(data)
+    if actor["id"] in cfg["actors"]:
+        raise StateError("world actor already registered")
+    return actor
+
+
+def actor_terms(data):
+    actor={"id":text(data["actor_id"]),"name":text(data["name"]),
+           "motive":text(data["motive"])}
+    if len(actor["id"])>200 or len(actor["name"])>200 or len(actor["motive"])>4000:
+        raise StateError("invalid world actor definition")
+    return actor
+
+
+def runtime_actors(conn,package):
+    if "world" not in package.capabilities:
+        return package
+    import json
+    from dataclasses import replace
+    from .modules import _freeze
+    cfg=package.configuration["world"]
+    actors=dict(cfg["actors"])
+    rows=conn.execute("""SELECT payload,receipt FROM tycoon.operation
+        WHERE verified AND receipt->>'kind'='runtime_world_actor'
+        ORDER BY result_revision,request_id""").fetchall()
+    for row in rows:
+        data=json.loads(row["payload"])
+        actor=actor_terms(data)
+        identity=actor["id"]
+        if (data["kind"]!="register_world_actor" or identity in actors
+            or row["receipt"].get("world_actor")!=actor):
+            raise StateError("runtime world actor journal mismatch")
+        actors[identity]=_freeze({"name":actor["name"],"motive":actor["motive"]})
+    if not rows:
+        return package
+    return replace(package,configuration={**package.configuration,
+        "world":{**cfg,"actors":actors}})
+
+
+@dataclass(frozen=True)
+class RegisterWorldActor:
+    context: Context
+    actor_id: str
+    name: str
+    motive: str
+    authority_ref: str
+
+    def payload(self):
+        fields=dict(actor_id=self.actor_id,name=self.name,motive=self.motive)
+        actor_terms(fields)
+        return _payload(self,"register_world_actor",**fields)
+
+
+def plan_actor(conn,binding,request,package):
+    import json
+    actor=actor_record(package,json.loads(request.payload()))
+    return binding["tick"],True,{"kind":"runtime_world_actor","world_actor":actor},lambda:None
+
+
+def verify_actor(conn,binding,op,data,package):
+    actor=actor_record(package,data)
+    if (op["receipt"].get("kind")!="runtime_world_actor"
+        or op["receipt"].get("world_actor")!=actor):
+        raise StateError("runtime world actor verification failed")

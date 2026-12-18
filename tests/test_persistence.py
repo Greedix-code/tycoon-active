@@ -2026,6 +2026,47 @@ class PersistenceTest(unittest.TestCase):
             if belief:
                 c.execute("INSERT INTO tycoon.actor_belief VALUES ('rival','contract',%s,'fixture rumor')",(belief,))
 
+    def test_runtime_world_actor_authorized_registration(self):
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        from tycoon_engine.authority import bind_gm
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds)
+                VALUES ('synthetic-world-gm',%s,%s,%s)""",(self.role,self.identity,
+                ["register_world_actor"]))
+            c.execute("""INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds)
+                VALUES ('synthetic-read-gm',%s,%s,%s)""",(self.role,self.identity,
+                ["record_fact"]))
+        gm=bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-world-gm")
+        actor=dict(id="synthetic.new_actor",name="Synthetic actor",motive="Synthetic independent goal")
+        action=dict(kind="register_world_actor",actor_id=actor["id"],
+                    name=actor["name"],motive=actor["motive"],authority_ref="fixture")
+        async def run():
+            async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
+                scene=await self.mcp_result(client,"load",{})
+                ref=scene["next_context"]
+                result=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                self.assertEqual(result["status"],"verified")
+                self.assertEqual(result["outcome"]["world_actor"],actor)
+                replay=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                self.assertEqual(replay["outcome"],result["outcome"])
+                duplicate=await self.mcp_result(client,"world",{"ref":result["next_context"],"action":action})
+                self.assertEqual(duplicate["status"],"rejected")
+                conflict=await self.mcp_result(client,"world",{"ref":ref,"action":{**action,"name":"Different"}})
+                self.assertEqual(conflict["status"],"rejected")
+        asyncio.run(run())
+        fresh=bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-world-gm")
+        game=Gameplay(fresh)
+        self.assertEqual(game.inspect("actor",actor["id"])["detail"]["motive"],actor["motive"])
+        self.assertNotIn(actor["motive"],str(fresh.scene_context("player")))
+        denied=Gameplay(bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-read-gm"))
+        result=denied.register_world_actor(denied.load()["next_context"],"synthetic.denied",
+                                         "Denied actor","Synthetic motive","fixture")
+        self.assertEqual(result["reason"],"authority_denied")
+        self.assertEqual(fresh.load()["revision"],1)
+
     def test_world_independent_agenda_without_justified_conflict(self):
         self.seed_world()
         request=self.time_request(0,6)

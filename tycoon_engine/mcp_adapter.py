@@ -357,7 +357,13 @@ class Manifest(Objective):
     directive_id: Label
     fact: Narrative
 
-WorldAction=Annotated[Develop | Manifest,Field(discriminator="kind")]
+class RegisterWorldActorAction(Objective):
+    kind: Literal["register_world_actor"]
+    actor_id: Label
+    name: Label
+    motive: Narrative
+
+WorldAction=Annotated[Develop | Manifest | RegisterWorldActorAction,Field(discriminator="kind")]
 
 class Fact(Objective):
     kind: Literal["record_fact"]
@@ -437,7 +443,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:
         """Establish a world development or manifest a persisted directive. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Develop:game.develop_world,Manifest:game.manifest})
+        return dispatch(ref,action,{Develop:game.develop_world,Manifest:game.manifest,RegisterWorldActorAction:game.register_world_actor})
 
     @server.tool(annotations=write)
     def narrative(ref: Reference,action: NarrativeAction) -> dict:
