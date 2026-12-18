@@ -47,17 +47,27 @@
     "targets_closed": 0,
     "total_targets": 9,
     "latest_verified_development_test": {
-      "commit": "b5233a1f0e44b30edf4f558b1fee8cfa8e7606c8",
-      "run": 50201797929,
-      "passed": 170,
-      "total": 170
+      "commit": "a6bf787888133816d130311a9df1e68acd579829",
+      "run": 50203056801,
+      "passed": 172,
+      "total": 172
     },
     "latest_source_commit": "a6bf787888133816d130311a9df1e68acd579829",
     "latest_source_test": {
       "run": 50203056801,
-      "status": "in_progress",
-      "conclusion": null
+      "status": "completed",
+      "conclusion": "success"
     },
     "integrated_runtime_validation": false
+  },
+  "launch_readiness_review": {
+    "status": "proposed_consolidated_scope_pending_owner_review",
+    "source_reviewed": "6952b16dcc02c03f0a79a995613eb339581460c7",
+    "record": "campaign/launch-readiness-review.md",
+    "feature_expansion_paused": true,
+    "implementation_complete": false,
+    "integrated_runtime_validation_authorized": false,
+    "deployment_authorized": false,
+    "gameplay_authorized": false
   }
 }
