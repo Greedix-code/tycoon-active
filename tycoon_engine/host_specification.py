@@ -353,7 +353,7 @@ def completion_terms(conn,package,actor,cid,consent_ref=None):
         raise StateError("original award specification mismatch")
     if spec["activation"]!="automatic" and not consent_ref:
         raise StateError("explicit activation or consent evidence required")
-    if resolve_kind(package,spec,activate=True)!="character_effect":
+    if resolve_kind(package,spec,activate=True) not in ("character_effect","mastery_floor"):
         raise StateError("original effect adapter not available")
     return row,spec
 
@@ -365,13 +365,20 @@ def plan_completion(conn,binding,request,package):
     rid=request.context.request_id
     source=uuid5(cid,"specification_delivery")
     before=read(conn,package,actor,tick)
-    changes=spec["effect"]["changes"]
-    after,_=apply_changes(package,before,changes,source,tick)
-    delivery=character_receipt(package,before,after,changes,tick)
+    e=spec["effect"]
+    if e["kind"]=="mastery_floor":
+        after=mastery(package,before,e)
+        delivery=mastery_receipt(package,before,after,tick,e["definition_id"])
+        effect_id=EFFECT
+    else:
+        changes=e["changes"]
+        after,_=apply_changes(package,before,changes,source,tick)
+        delivery=character_receipt(package,before,after,changes,tick)
+        effect_id=CHARACTER_EFFECT
     result=dict(credit_id=str(cid),actor_id=actor,specification_digest=row["specification_digest"],
                 delivery_status="delivered",delivery=delivery)
     def apply():
-        persist_transition(conn,rid,actor,CHARACTER_EFFECT,source,tick,before,after)
+        persist_transition(conn,rid,actor,effect_id,source,tick,before,after)
     return tick,True,{"kind":"complete_host_award","award_completion":result},apply
 
 
@@ -383,12 +390,22 @@ def verify_completion(conn,binding,op,data,package):
     source=uuid5(cid,"specification_delivery")
     result=op["receipt"]["award_completion"]
     after=read(conn,package,actor,tick)
-    before=reconstruct_before(after,result["delivery"])
-    changes=spec["effect"]["changes"]
-    expected,_=apply_changes(package,before,changes,source,tick)
-    delivery=character_receipt(package,before,after,changes,tick)
+    e=spec["effect"]
+    if e["kind"]=="mastery_floor":
+        key=e["definition_id"]
+        before=tuple(v.copy() for v in after)
+        before[0][key]=result["delivery"]["before"]
+        expected=mastery(package,before,e)
+        delivery=mastery_receipt(package,before,after,tick,key)
+        effect_id=EFFECT
+    else:
+        before=reconstruct_before(after,result["delivery"])
+        changes=e["changes"]
+        expected,_=apply_changes(package,before,changes,source,tick)
+        delivery=character_receipt(package,before,after,changes,tick)
+        effect_id=CHARACTER_EFFECT
     apps=conn.execute("SELECT * FROM tycoon.progression_application WHERE request_id=%s",(rid,)).fetchall()
-    if (expected!=after or apps!=[dict(source_id=source,request_id=rid,actor_id=actor,effect_id=CHARACTER_EFFECT,tick=tick)]
+    if (expected!=after or apps!=[dict(source_id=source,request_id=rid,actor_id=actor,effect_id=effect_id,tick=tick)]
         or result!=dict(credit_id=str(cid),actor_id=actor,specification_digest=row["specification_digest"],
                         delivery_status="delivered",delivery=delivery)
         or conn.execute("SELECT 1 FROM tycoon.rng_draw WHERE request_id=%s",(rid,)).fetchone()):

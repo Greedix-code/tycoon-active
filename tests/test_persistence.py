@@ -531,6 +531,26 @@ class PersistenceTest(unittest.TestCase):
         with self.assertRaises(StateError):
             fresh.complete_host_award(CompleteHostAward(Context(self.identity,1,6,uuid4()),"protagonist",cid,"fixture"))
 
+    def test_module_initialization_tycoon_iii_pending_mastery_completion(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward,CompleteHostAward
+        from tycoon_engine.progression import RegisterDefinition
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("skill_mastery")
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","fixture"))["receipt"]["award"]
+        cid=UUID(award["credit_id"])
+        spec=self.synthetic_spec(award,dict(kind="mastery_floor",definition_id="synthetic.new_mastery",points="30"))
+        pending=store.specify_host_award(SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",cid,spec,"fixture"))
+        self.assertEqual(pending["receipt"]["award_specification"]["delivery_status"],"pending_adapter")
+        store.register_definition(RegisterDefinition(Context(self.identity,1,4,uuid4()),
+            "synthetic.new_mastery","skill","Synthetic skill","Synthetic discovery",[],"fixture"))
+        req=CompleteHostAward(Context(self.identity,1,5,uuid4()),"protagonist",cid,"fixture")
+        result=store.complete_host_award(req)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(store.complete_host_award(req),result)
+        self.assertEqual(store.character_view("protagonist")["base"]["synthetic.new_mastery"],"30")
+        self.assertEqual(store.host_inventory("protagonist")["awards"][0]["specification"],spec)
+
     def test_module_initialization_tycoon_iii_factual_entitlement(self):
         from tycoon_engine.host_draw import ClaimCredit
         from tycoon_engine.host_specification import SpecifyHostAward

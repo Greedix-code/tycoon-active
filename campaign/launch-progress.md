@@ -47,3 +47,5 @@ E1 accepted: CI 50213752814 and 50214034689 succeeded. E2 started: immutable pen
 E2: corrected duplicate fixture initialization in pending completion test. Added factual entitlement delivery, distinct from exercise and numeric effects; quantitative currency/mastery cannot be replaced. Regression pending.
 
 E2: factual entitlement CI 50217543617 passed. Character award activation now preserves consent/manual effects pending explicit GM-attested activation evidence; original specification remains immutable. Regression expanded to reject missing consent after definition registration. CI pending.
+
+E2: consent regression 50217952734 passed. Existing evolution automatic delivery and threshold/replay/drift regressions retained. Extended immutable completion to mastery floors awaiting dynamic skill registration, with focused regression. CI pending.
