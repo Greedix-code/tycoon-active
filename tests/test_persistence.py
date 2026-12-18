@@ -62,6 +62,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/021_system_site_claim.sql").read_text())
                 c.execute((ROOT/"sql/022_system_physical_lot.sql").read_text())
                 c.execute((ROOT/"sql/023_system_resource_store.sql").read_text())
+                c.execute((ROOT/"sql/024_obligations.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -105,7 +106,10 @@ class PersistenceTest(unittest.TestCase):
                                "GRANT INSERT ON tycoon.asset TO {}",
                                "GRANT UPDATE(quantity,custody,location_id,updated_request) ON tycoon.system_physical_lot TO {}",
                                "GRANT UPDATE(status,decided_request,completed_request,expired_request,expired_tick) ON tycoon.system_offer TO {}",
-                               "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
+                               "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}",
+                                "GRANT INSERT ON tycoon.obligation,tycoon.obligation_close TO {}",
+                                "GRANT UPDATE(last_tick,remainder,arrears,active,ended_request) ON tycoon.obligation TO {}",
+                                "GRANT DELETE ON tycoon.period TO {}"])
             for grant in grants:
                 c.execute(sql.SQL(grant).format(sql.Identifier(self.role)))
         self.package=load_package(ROOT/"tests/fixtures/trade")
@@ -370,6 +374,82 @@ class PersistenceTest(unittest.TestCase):
         with psycopg.connect(self.owner,row_factory=dict_row) as c:
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw WHERE stream LIKE 'system.draw.%'").fetchone()["n"],0)
 
+
+    def test_module_initialization_recurring_wages_rent_and_proration(self):
+        """Clock-driven agreements settle wages/rent and a prorated final period."""
+        import asyncio
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        from mcp.client import Client
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind,balance)
+                VALUES ('employer','employer','employer','MRC','ordinary',1000000),
+                       ('landlord','landlord','landlord','MRC','ordinary',0)""")
+        game=Gameplay(store)
+        async def setup():
+            async with Client(build_test_server(game),mode="legacy") as client:
+                ref=(await self.mcp_result(client,"load",{}))["next_context"]
+                wage={"kind":"register_obligation","obligation_id":"synthetic.wages",
+                      "payer":"employer","recipient":"protagonist.checking",
+                      "currency":"MRC","amount":"1200.00","interval_ticks":60,
+                      "terms":"Synthetic recurring wages","authority_ref":"fixture"}
+                first=await self.mcp_result(client,"commerce",{"ref":ref,"action":wage})
+                self.assertEqual(first["status"],"verified")
+                self.assertEqual((await self.mcp_result(client,"commerce",{"ref":ref,"action":wage}))["status"],"verified")
+                rent={"kind":"register_obligation","obligation_id":"synthetic.rent",
+                      "payer":"protagonist.checking","recipient":"landlord",
+                      "currency":"MRC","amount":"600.00","interval_ticks":60,
+                      "terms":"Synthetic recurring rent","authority_ref":"fixture"}
+                second=await self.mcp_result(client,"commerce",{"ref":first["next_context"],"action":rent})
+                self.assertEqual(second["status"],"verified")
+        asyncio.run(setup())
+        req=AdvanceTime(Context(self.identity,1,2,uuid4()),60,"fixture")
+        advance=store.advance_time(req)
+        self.assertEqual(advance["status"],"verified")
+        self.assertEqual([(r["obligation_id"],r["paid_minor"]) for r in advance["receipt"]["obligations"]],
+                         [("synthetic.rent","60000"),("synthetic.wages","120000")])
+        self.assertEqual(store.advance_time(req),advance)
+        self.assertEqual(store.holdings("protagonist")["cash_minor"]["MRC"],"10106500")
+        store.advance_time(AdvanceTime(Context(self.identity,1,3,uuid4()),90,"fixture"))
+        from tycoon_engine.obligations import EndObligation
+        end=EndObligation(Context(self.identity,1,4,uuid4()),"synthetic.wages","Synthetic end of employment","fixture")
+        result=store.end_obligation(end)
+        self.assertEqual(result["receipt"]["obligation_close"]["charge_minor"],"60000")
+        self.assertEqual(result["receipt"]["obligation_close"]["paid_minor"],"60000")
+        self.assertEqual(store.end_obligation(end),result)
+        future=store.advance_time(AdvanceTime(Context(self.identity,1,5,uuid4()),120,"fixture"))
+        self.assertEqual([r["obligation_id"] for r in future["receipt"]["obligations"]],["synthetic.rent"])
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.obligation_close").fetchone()["n"],4)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.settlement WHERE purpose LIKE 'obligation:%'").fetchone()["n"],4)
+            self.assertFalse(c.execute("SELECT active FROM tycoon.obligation WHERE id='synthetic.wages'").fetchone()["active"])
+
+    def test_module_initialization_obligation_arrears_and_recovery(self):
+        """Unfunded obligations retain debt, never mint cash or stop world time."""
+        from tycoon_engine.obligations import RegisterObligation
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind,balance)
+                VALUES ('poor','poor','poor','MRC','ordinary',10000),
+                       ('creditor','creditor','creditor','MRC','ordinary',0),
+                       ('funding','funding','funding','MRC','ordinary',100000)""")
+        store.register_obligation(RegisterObligation(Context(self.identity,1,0,uuid4()),
+            "synthetic.debt","poor","creditor","MRC",30000,60,"Synthetic service due","fixture"))
+        first=store.advance_time(AdvanceTime(Context(self.identity,1,1,uuid4()),60,"fixture"))
+        self.assertEqual(first["receipt"]["obligations"][0]["arrears_after_minor"],"20000")
+        self.assertEqual(first["receipt"]["obligations"][0]["paid_minor"],"10000")
+        store.settle_payment(Payment(Context(self.identity,1,2,uuid4()),"transfer",
+            "funding","poor","MRC",50000,"synthetic_funding","fixture"))
+        req=AdvanceTime(Context(self.identity,1,3,uuid4()),120,"fixture")
+        second=store.advance_time(req)
+        self.assertEqual(second["receipt"]["obligations"][0]["paid_minor"],"50000")
+        self.assertEqual(second["receipt"]["obligations"][0]["arrears_after_minor"],"0")
+        self.assertEqual(store.advance_time(req),second)
     def test_module_initialization_tycoon_iii_qualified_spending_and_refund(self):
         from tycoon_engine.host import AwakenHost
         from tycoon_engine.composite import PurchaseAndAdvance

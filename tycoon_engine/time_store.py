@@ -89,6 +89,12 @@ def period_handlers(package, periods):
     for identity,expected in ((enterprise,"enterprise"),(world,"world"),(host,"host_daily")):
         if identity is not None and handlers.get(identity)!=expected:
             raise StateError("missing configured period handler")
+    from .obligations import PREFIX
+    for p in periods:
+        if p.id.startswith(PREFIX):
+            if "economy" not in package.capabilities or len(p.id)<=len(PREFIX) or p.id in handlers:
+                raise StateError("invalid obligation period identity")
+            handlers[p.id]="obligation"
     if any(p.id not in handlers for p in periods):
         raise StateError("unconfigured period handler")
     return handlers
@@ -164,12 +170,16 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
     enterprise_apply=None
     close_ticks=[e["tick"] for e in events if e["kind"]=="period_due"
                  and handlers.get(e["source"])=="enterprise"]
-    if close_ticks:
+    obligation_ticks=[(e["tick"],e["source"]) for e in events if e["kind"]=="period_due"
+                      and handlers.get(e["source"])=="obligation"]
+    if close_ticks or obligation_ticks:
         from .economy import currencies
         from .enterprise import plan_closes
         summary,enterprise_apply=plan_closes(conn,binding['campaign_id'],request.context.request_id,close_ticks,currencies(package),opening_balances=opening_balances,
-            scheduled_credits=scheduled_credits)
+            scheduled_credits=scheduled_credits,due_obligations=obligation_ticks)
         details["enterprise"]=summary
+        if obligation_ticks:
+            details["obligations"]=summary["obligations"]
     world_apply=None
     if world is not None:
         world_summary,world_apply=world.result()
@@ -267,15 +277,19 @@ def verify_time(conn,binding,op,data,package):
         raise StateError("unexpected time random stream")
     close_ticks=[e["tick"] for e in rows if e["kind"]=="period_due"
                  and handlers.get(e["source"])=="enterprise"]
-    if close_ticks:
-        if "enterprise" not in receipt:
-            raise StateError("missing enterprise settlement")
+    obligation_ticks=[(e["tick"],e["source"]) for e in rows if e["kind"]=="period_due"
+                      and handlers.get(e["source"])=="obligation"]
+    if close_ticks or obligation_ticks:
+        if "enterprise" not in receipt or receipt.get("obligations",[])!=receipt["enterprise"].get("obligations",[]):
+            raise StateError("missing economic period settlement")
         from .enterprise import verify_closes
         verify_closes(conn,op["request_id"],receipt["enterprise"])
-    elif "enterprise" in receipt or conn.execute(
+        from .obligations import verify_due
+        verify_due(conn,binding,op,obligation_ticks)
+    elif "enterprise" in receipt or "obligations" in receipt or conn.execute(
             "SELECT 1 FROM tycoon.settlement WHERE request_id=%s AND kind='enterprise'",
             (op["request_id"],)).fetchone():
-        raise StateError("unexpected enterprise settlement")
+        raise StateError("unexpected economic period settlement")
     if "world" in package.capabilities:
         from .world import config as world_config,verify as verify_world
         period=world_config(package)["period"]

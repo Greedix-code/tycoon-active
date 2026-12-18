@@ -244,6 +244,20 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan_resolution(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
+    def register_obligation(self,request):
+        from .obligations import RegisterObligation,plan_register
+        if not isinstance(request,RegisterObligation):
+            raise StateError("unsupported obligation registration")
+        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
+    def end_obligation(self,request):
+        from .obligations import EndObligation,plan_end
+        if not isinstance(request,EndObligation):
+            raise StateError("unsupported obligation termination")
+        self._commit(request,lambda conn,s:plan_end(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
     def exchange(self,request):
         from .exchange import Exchange,plan
         if not isinstance(request,Exchange):
@@ -700,6 +714,12 @@ class CampaignStore:
             elif data["kind"]=="resolve_spending":
                 from .host_spending import verify_resolution
                 verify_resolution(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="register_obligation":
+                from .obligations import verify_register
+                verify_register(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="end_obligation":
+                from .obligations import verify_end
+                verify_end(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="exchange":
                 from .exchange import verify
                 verify(conn,s,op,data,self._runtime_package(conn))

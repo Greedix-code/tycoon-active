@@ -24,16 +24,17 @@ def _plain(row):
     return {k:(str(v) if isinstance(v,UUID) else v) for k,v in row.items()}
 
 
-def _fingerprint(closes,settlements,postings,balances,cursors):
+def _fingerprint(closes,settlements,postings,balances,cursors,obligations=()):
     return digest(canonical({
         "closes":sorted(closes,key=lambda x:(x["enterprise_id"],x["end_tick"])),
         "settlements":sorted(settlements,key=lambda x:x["id"]),
         "postings":sorted(postings,key=lambda x:(x["settlement_id"],x["account_id"])),
         "balances":balances,"cursors":cursors,
+        "obligations":sorted(obligations,key=lambda x:(x["obligation_id"],x["end_tick"])),
     }))
 
 
-def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_balances=None,scheduled_credits=()):
+def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_balances=None,scheduled_credits=(),due_obligations=()):
     """Plan every enterprise in one objective. Unsupported funding fails closed.
 
     Each close is a real balanced fictional settlement, not a forecast.
@@ -45,12 +46,28 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
         enterprises=conn.execute("SELECT * FROM tycoon.enterprise WHERE id=%s",(change.enterprise_id,)).fetchall()
     if change is not None and len(enterprises)!=1:
         raise StateError("unknown enterprise")
+    from .obligations import PREFIX,close_terms,accounts as obligation_accounts
+    due_by_tick=defaultdict(list)
+    for tick,source in due_obligations:
+        if not source.startswith(PREFIX):
+            raise StateError("invalid obligation period source")
+        key=source[len(PREFIX):]
+        if key in due_by_tick[tick]:
+            raise StateError("duplicate obligation period")
+        due_by_tick[tick].append(key)
+    obligation_ids=sorted({key for v in due_by_tick.values() for key in v})
+    obligations={r["id"]:r for r in conn.execute("SELECT * FROM tycoon.obligation WHERE id=ANY(%s)",(obligation_ids,)).fetchall()}
+    if len(obligations)!=len(obligation_ids) or any(not r["active"] or r["currency"] not in allowed for r in obligations.values()):
+        raise StateError("unknown or inactive obligation period")
+    for r in obligations.values():
+        obligation_accounts(conn,r["payer"],r["recipient"],r["currency"])
     selected={e["id"] for e in enterprises}
     shares=defaultdict(list)
     for row in conn.execute("SELECT * FROM tycoon.equity WHERE enterprise_id=ANY(%s) ORDER BY enterprise_id,holder_account",(sorted(selected),)).fetchall():
         shares[row["enterprise_id"]].append((row["holder_account"],_ratio(row,"share")))
     ids=sorted({r[k] for r in enterprises for k in ("cash_account","market_account")}
-               | {account for entries in shares.values() for account,_ in entries})
+               | {account for entries in shares.values() for account,_ in entries}
+               | {r[k] for r in obligations.values() for k in ("payer","recipient")})
     if change is not None and change.kind=="equity_purchase":
         ids=sorted(set(ids)|{change.buyer,change.seller})
     accounts={r["id"]:r for r in conn.execute(
@@ -62,6 +79,7 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
     if len(accounts)!=len(ids):
         raise StateError("enterprise account missing")
     closes,settlements,postings=[],[],[]
+    obligation_closes=[]
     cursors={}
     totals=defaultdict(lambda:{"revenue":"0","costs":"0","distributed":"0"})
     # Enterprise cash accounts cannot act as another enterprise's market or
@@ -86,17 +104,21 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
         if any(not 0<=Fraction(cursors[e["id"]][k])<1 for k in ("revenue_remainder","cost_remainder")):
             raise StateError("invalid accrual remainder")
 
-    def transfer(e,tick,leg,payer,recipient,amount):
+    def transfer(e,tick,leg,payer,recipient,amount,*,obligation=None):
         if not amount:
             return
         if balances[payer]<amount:
             raise StateError("unfunded enterprise settlement: "+e["id"])
-        source=str(request_id if leg=="equity_purchase" else uuid5(campaign_id,canonical(["enterprise",e["id"],tick,leg,payer,recipient])))
+        source=(str(uuid5(campaign_id,canonical(["obligation",obligation,tick,"due"])))
+                if obligation else str(request_id if leg=="equity_purchase"
+                else uuid5(campaign_id,canonical(["enterprise",e["id"],tick,leg,payer,recipient]))))
         balances[payer]-=amount
         balances[recipient]+=amount
-        settlements.append({"id":source,"request_id":str(request_id),"kind":"enterprise",
+        settlements.append({"id":source,"request_id":str(request_id),
+            "kind":"transfer" if obligation else "enterprise",
             "currency":accounts[payer]["currency"],"payer":payer,"recipient":recipient,
-            "amount":str(amount),"purpose":leg,"tick":tick,"asset_id":None,"original_id":None,
+            "amount":str(amount),"purpose":PREFIX+obligation if obligation else leg,
+            "tick":tick,"asset_id":None,"original_id":None,
             "external":accounts[payer]["control_id"]!=accounts[recipient]["control_id"]})
         postings.extend([{"settlement_id":source,"account_id":payer,"delta":str(-amount)},
                          {"settlement_id":source,"account_id":recipient,"delta":str(amount)}])
@@ -111,9 +133,9 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
             _,account,value=deposits.popleft()
             balances[account]+=value
             credit_totals[account]+=value
-    for tick in sorted(set(ticks)):
+    for tick in sorted(set(ticks)|set(due_by_tick)):
         deposit_until(tick)
-        for e in enterprises:
+        for e in (enterprises if tick in ticks else ()):
             cursor=cursors[e["id"]]
             start=cursor["last_tick"]
             if start>tick:
@@ -141,6 +163,21 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
             total=totals[accounts[cash]["currency"]]
             for k,v in (("revenue",revenue),("costs",costs),("distributed",distributed)):
                 total[k]=str(int(total[k])+v)
+        for key in sorted(due_by_tick.get(tick,())):
+            r=obligations[key]
+            previous=[x for x in obligation_closes if x["obligation_id"]==key]
+            start=previous[-1]["end_tick"] if previous else r["last_tick"]
+            if start+r["interval_ticks"]!=tick:
+                raise StateError("obligation period cursor mismatch")
+            current={**r,"last_tick":start}
+            if previous:
+                current["remainder"]=previous[-1]["remainder"]
+                current["arrears"]=int(previous[-1]["arrears_after_minor"])
+            close=close_terms(current,tick,balances[r["payer"]])
+            amount=int(close["paid_minor"])
+            if amount:
+                transfer({"id":key},tick,"obligation",r["payer"],r["recipient"],amount,obligation=key)
+            obligation_closes.append(close)
     deposit_until()
     change_result=None
     if change is not None:
@@ -172,7 +209,9 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
                            "rates_after":{k:str(Fraction(getattr(change,k))) for k in ("revenue","cost","distribution")}}
     balances={k:str(v) for k,v in balances.items()}
     summary={"count":len(closes),"totals_minor":dict(totals),
-             "digest":_fingerprint(closes,settlements,postings,balances,cursors)}
+             "digest":_fingerprint(closes,settlements,postings,balances,cursors,obligation_closes)}
+    if obligation_closes:
+        summary["obligations"]=obligation_closes
     if change_result is not None:
         summary["change"]=change_result
         summary["scope"]={"enterprise_id":change.enterprise_id,"account_ids":ids}
@@ -198,6 +237,13 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
                 cur.executemany("""UPDATE tycoon.enterprise SET last_tick=%s,
                     revenue_remainder=%s,cost_remainder=%s WHERE id=%s""",
                     [(r["last_tick"],r["revenue_remainder"],r["cost_remainder"],k) for k,r in cursors.items()])
+        if obligation_closes:
+            from .obligations import insert_close,update_cursor
+            for close in obligation_closes:
+                insert_close(conn,close,request_id)
+            for key in obligation_ids:
+                last=next(c for c in reversed(obligation_closes) if c["obligation_id"]==key)
+                update_cursor(conn,last)
         if change_result is not None:
             if change.kind=="equity_purchase":
                 conn.execute("DELETE FROM tycoon.equity WHERE enterprise_id=%s",(change.enterprise_id,))
@@ -218,11 +264,11 @@ def verify_closes(conn,request_id,summary):
     for r in conn.execute("SELECT * FROM tycoon.enterprise_close WHERE request_id=%s",(request_id,)).fetchall():
         closes.append({**_plain(r),**{k:str(int(r[k])) for k in ("revenue","costs","distributed")}})
     settlements=[]
-    for r in conn.execute("SELECT * FROM tycoon.settlement WHERE request_id=%s AND kind='enterprise'",(request_id,)).fetchall():
+    for r in conn.execute("SELECT * FROM tycoon.settlement WHERE request_id=%s AND (kind='enterprise' OR (kind='transfer' AND purpose LIKE 'obligation:%'))",(request_id,)).fetchall():
         settlements.append({**_plain(r),"amount":str(int(r["amount"]))})
     postings=[]
     for r in conn.execute("""SELECT p.* FROM tycoon.posting p JOIN tycoon.settlement s ON s.id=p.settlement_id
-        WHERE s.request_id=%s AND s.kind='enterprise'""",(request_id,)).fetchall():
+        WHERE s.request_id=%s AND (s.kind='enterprise' OR (s.kind='transfer' AND s.purpose LIKE 'obligation:%'))""",(request_id,)).fetchall():
         postings.append({**_plain(r),"delta":str(int(r["delta"]))})
     expected=[]
     for s in settlements:
@@ -247,6 +293,14 @@ def verify_closes(conn,request_id,summary):
         ids.update(r["holder_account"] for r in conn.execute("SELECT holder_account FROM tycoon.equity").fetchall())
     else:
         ids.update(scope["account_ids"])
+    obligation_closes=[]
+    for r in conn.execute("""SELECT c.*,o.payer,o.recipient FROM tycoon.obligation_close c
+        JOIN tycoon.obligation o ON o.id=c.obligation_id
+        WHERE c.request_id=%s AND NOT c.final ORDER BY c.end_tick,c.obligation_id""",(request_id,)).fetchall():
+        ids.update((r["payer"],r["recipient"]))
+        obligation_closes.append({k:(str(r[k]) if k.endswith("_minor") else r[k]) for k in
+            ("obligation_id","start_tick","end_tick","charge_minor","paid_minor",
+             "arrears_before_minor","arrears_after_minor","remainder")})
     balances={r["id"]:str(int(r["balance"])) for r in conn.execute(
         "SELECT id,balance FROM tycoon.account WHERE id=ANY(%s)",(sorted(ids),)).fetchall()}
     for r in closes:
@@ -254,5 +308,6 @@ def verify_closes(conn,request_id,summary):
         for k in ("revenue","costs","distributed"):
             total[k]=str(int(total[k])+int(r[k]))
     if (summary["count"]!=len(closes) or summary["totals_minor"]!=dict(totals)
-        or summary["digest"]!=_fingerprint(closes,settlements,postings,balances,cursors)):
+        or summary.get("obligations",[])!=obligation_closes
+        or summary["digest"]!=_fingerprint(closes,settlements,postings,balances,cursors,obligation_closes)):
         raise StateError("independent enterprise verification failed")

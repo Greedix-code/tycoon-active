@@ -176,6 +176,15 @@ class Gameplay:
         return self._execute(ref,lambda c:ResolvePendingSpending(c,identity(purchase_id),classification,
             evidence_ref,authority_ref),self.store.resolve_spending)
 
+    def register_obligation(self,ref,obligation_id,payer,recipient,currency,amount,interval_ticks,terms,authority_ref):
+        from .obligations import RegisterObligation
+        return self._execute(ref,lambda c:RegisterObligation(c,obligation_id,payer,recipient,currency,
+            amount_minor(self.package,currency,amount),interval_ticks,terms,authority_ref),self.store.register_obligation)
+
+    def end_obligation(self,ref,obligation_id,reason,authority_ref):
+        from .obligations import EndObligation
+        return self._execute(ref,lambda c:EndObligation(c,obligation_id,reason,authority_ref),self.store.end_obligation)
+
     def register_economic_entity(self,ref,entity_type,entity_id,owner_id,name,category,authority_ref,currency=None,control_id=None):
         from .economy import RegisterEconomicEntity
         return self._execute(ref,lambda c:RegisterEconomicEntity(c,entity_type,entity_id,owner_id,name,category,
