@@ -530,10 +530,10 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(c.execute("SELECT balance FROM tycoon.account WHERE id='test.issuer'").fetchone()["balance"],-250)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
 
-    def test_alternate_currency_award_direct(self):
+    def test_module_initialization_alternate_currency_award_direct(self):
         self.check_alternate_currency_award(False)
 
-    def test_alternate_currency_award_pending_completion(self):
+    def test_module_initialization_alternate_currency_award_pending_completion(self):
         self.check_alternate_currency_award(True)
 
     def test_module_initialization_tycoon_iii_specification_mastery_preserves_superior_skill(self):
