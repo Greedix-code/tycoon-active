@@ -241,6 +241,26 @@ class MasteryAwardEffect(StrictModel):
     definition_id: Label
     points: Numeric
 
+class DirectNumericChange(StrictModel):
+    action: Literal["delta","floor"]
+    definition: Label
+    amount: Numeric
+
+class DirectModifierChange(StrictModel):
+    action: Literal["modifier"]
+    definition: Label
+    amount: Numeric
+    slot: Label
+    duration: Positive
+
+class DirectGrantChange(StrictModel):
+    action: Literal["grant"]
+    definition: Label
+
+class CharacterAwardEffect(StrictModel):
+    kind: Literal["character_effect"]
+    changes: list[Annotated[DirectNumericChange | DirectModifierChange | DirectGrantChange,Field(discriminator="action")]]
+
 class PhysicalLotAwardEffect(StrictModel):
     kind: Literal["physical_lot"]
     condition: Narrative
@@ -274,7 +294,7 @@ class AwardSpecification(StrictModel):
     compatibility: Narrative
     activation: Label
     access: Narrative
-    effect: Annotated[CurrencyAwardEffect | MasteryAwardEffect | PhysicalLotAwardEffect | PendingAwardEffect,Field(discriminator="kind")]
+    effect: Annotated[CurrencyAwardEffect | MasteryAwardEffect | CharacterAwardEffect | PhysicalLotAwardEffect | PendingAwardEffect,Field(discriminator="kind")]
 
 class SpecifyHostAwardAction(Objective):
     kind: Literal["specify_host_award"]

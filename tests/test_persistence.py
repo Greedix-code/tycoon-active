@@ -1023,6 +1023,35 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(store.host_inventory("protagonist")["lots"],[])
         self.assertEqual(store.host_view("protagonist")["sp"],"90")
 
+    def test_module_initialization_tycoon_iii_shared_direct_character_effect(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward
+        from tycoon_engine.progression import read,snapshot
+        from dataclasses import replace
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("general_talent")
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","fixture"))["receipt"]["award"]
+        effect=dict(kind="character_effect",changes=[
+            dict(action="delta",definition="INT",amount="7/2"),
+            dict(action="floor",definition="business_finance",amount="500"),
+            dict(action="modifier",definition="PER",amount="5",slot="synthetic.effect",duration=60)])
+        spec=self.synthetic_spec(award,effect)
+        req=SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",UUID(award["credit_id"]),spec,"fixture")
+        bad={**effect,"changes":[dict(action="delta",definition="INT",amount="-1")]}
+        with self.assertRaisesRegex(StateError,"positive"):
+            store.specify_host_award(replace(req,specification={**spec,"effect":bad}))
+        result=store.specify_host_award(req)
+        self.assertEqual(result["receipt"]["award_specification"]["delivery_status"],"delivered")
+        self.assertEqual(store.specify_host_award(req),result)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            state=read(c,package,"protagonist",0)
+            self.assertEqual(state[0]["INT"],"367/2")
+            self.assertEqual(state[0]["business_finance"],"650")
+            self.assertEqual(snapshot(package,state,0)["effective"]["PER"],"110")
+            self.assertEqual(snapshot(package,state,60)["effective"]["PER"],"105")
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
             c.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(self.db)))

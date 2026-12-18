@@ -10,10 +10,14 @@ from collections.abc import Mapping
 from psycopg.types.json import Jsonb
 from .persistence import Context,StateError,canonical,digest,_payload
 from .host import require_active,config as host_config,host_accounts
-from .progression import definitions,exact,check_value,read,snapshot,persist_transition
+from .progression import definitions,exact,read,snapshot,persist_transition,apply_changes,validate_changes
 from . import host_cash as cash
 
 EFFECT="@host_mastery_grant"
+CHARACTER_EFFECT="@host_character_grant"
+CHARACTER_CATEGORIES={"cultivation_physique","intrinsic_ability","general_talent","inherent_resilience",
+                      "knowledge","spiritual_knowledge","cultivation_method","martial_technique",
+                      "martial_inheritance","skill_mastery"}
 
 
 def label(value):
@@ -58,6 +62,18 @@ def validate_spec(spec,award):
         label(e["definition_id"])
         if exact(e["points"])<=0 or str(exact(e["points"]))!=e["points"]:
             raise StateError("invalid mastery floor")
+    elif kind=="character_effect":
+        if (award["category"] not in CHARACTER_CATEGORIES or set(e)!={"kind","changes"}
+            or spec["quantity"]!="1" or spec["ownership"]!="host" or spec["activation"]!="automatic"
+            or not isinstance(e["changes"],list) or not e["changes"]):
+            raise StateError("invalid direct character award")
+        for change in e["changes"]:
+            if not isinstance(change,Mapping) or change.get("action") not in ("delta","floor","modifier","grant"):
+                raise StateError("invalid direct character change")
+            if change["action"]!="grant" and exact(change.get("amount"))<=0:
+                raise StateError("direct enhancement must be positive")
+            if award["category"]=="skill_mastery" and change["action"]!="floor":
+                raise StateError("direct mastery requires a floor")
     elif kind=="physical_lot":
         from .host_custody import PHYSICAL_CATEGORIES
         if (award["category"] not in PHYSICAL_CATEGORIES or set(e)!={"kind","condition","nonliving"}
@@ -122,18 +138,52 @@ def resolve_kind(package,spec):
         return "currency"
     if e["kind"]=="mastery_floor" and definitions(package)[0].get(e["definition_id"],{}).get("kind")=="skill":
         return "mastery_floor"
+    if e["kind"]=="character_effect":
+        defs,_=definitions(package)
+        if any(c.get("definition") not in defs for c in e["changes"]):
+            return "pending_domain"
+        validate_changes(defs,e["changes"])
+        if spec["category"]=="skill_mastery" and any(defs[c["definition"]]["kind"]!="skill" for c in e["changes"]):
+            raise StateError("mastery floor requires a skill")
+        return "character_effect"
     if e["kind"]=="physical_lot":
         return "physical_lot"
     return "pending_domain"
 
 
 def mastery(package,before,e):
-    key=e["definition_id"]
-    after=tuple(d.copy() for d in before)
-    v=max(exact(after[0][key]),exact(e["points"]))
-    check_value(definitions(package)[0][key],v)
-    after[0][key]=str(v)
+    after,_=apply_changes(package,before,[dict(definition=e["definition_id"],action="floor",amount=e["points"])],
+                         "mastery_floor",0)
     return after
+
+
+def character_receipt(package,before,after,changes,tick):
+    keys=sorted({c["definition"] for c in changes if c["action"] in ("delta","floor")})
+    slots=sorted({(c["definition"],c["slot"]) for c in changes if c["action"]=="modifier"})
+    grants=sorted({c["definition"] for c in changes if c["action"]=="grant"})
+    return dict(kind="character_effect",
+                prior_values={k:before[0][k] for k in keys},
+                prior_modifiers=[dict(definition_id=k,slot=s,prior=before[1].get((k,s))) for k,s in slots],
+                prior_grants={k:before[2].get(k) for k in grants},
+                before_digest=digest(canonical(snapshot(package,before,tick))),
+                state_digest=digest(canonical(snapshot(package,after,tick))))
+
+
+def reconstruct_before(after,receipt):
+    before=tuple(d.copy() for d in after)
+    before[0].update(receipt["prior_values"])
+    for m in receipt["prior_modifiers"]:
+        k=(m["definition_id"],m["slot"])
+        if m["prior"] is None:
+            before[1].pop(k,None)
+        else:
+            before[1][k]=m["prior"]
+    for k,prior in receipt["prior_grants"].items():
+        if prior is None:
+            before[2].pop(k,None)
+        else:
+            before[2][k]=prior
+    return before
 
 
 def mastery_receipt(package,before,after,tick,key):
@@ -167,6 +217,11 @@ def plan(conn,binding,request,package):
         after=mastery(package,before,e)
         delivery=mastery_receipt(package,before,after,tick,e["definition_id"])
         deliver=lambda:persist_transition(conn,rid,actor,EFFECT,source,tick,before,after)
+    elif kind=="character_effect":
+        before=read(conn,package,actor,tick)
+        after,_=apply_changes(package,before,e["changes"],source,tick)
+        delivery=character_receipt(package,before,after,e["changes"],tick)
+        deliver=lambda:persist_transition(conn,rid,actor,CHARACTER_EFFECT,source,tick,before,after)
     elif kind=="physical_lot":
         from .host_custody import title_and_lot,award_receipt,deliver as deliver_lot
         title,lot=title_and_lot(actor,cid,rid,spec)
@@ -225,6 +280,14 @@ def verify(conn,binding,op,data,package):
         if (cash_rows or apps!=[dict(source_id=source,request_id=rid,actor_id=actor,effect_id=EFFECT,tick=tick)]
             or d!=mastery_receipt(package,before,after,tick,key) or mastery(package,before,e)!=after):
             raise StateError("mastery award verification failed")
+    elif kind=="character_effect":
+        after=read(conn,package,actor,tick)
+        before=reconstruct_before(after,row["delivery"])
+        expected,_=apply_changes(package,before,e["changes"],source,tick)
+        if (cash_rows or apps!=[dict(source_id=source,request_id=rid,actor_id=actor,effect_id=CHARACTER_EFFECT,tick=tick)]
+            or expected!=after or row["delivery"]!=character_receipt(package,before,after,e["changes"],tick)
+            or conn.execute("SELECT 1 FROM tycoon.system_earned_xp WHERE request_id=%s",(rid,)).fetchone()):
+            raise StateError("direct character award verification failed")
     elif kind=="physical_lot":
         from .host_custody import title_and_lot,award_receipt,verify_award
         title,lot=title_and_lot(actor,cid,rid,spec)

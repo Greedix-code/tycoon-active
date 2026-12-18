@@ -53,22 +53,7 @@ def definitions(package):
         text(key)
         if not changes:
             raise StateError("empty effect")
-        for change in changes:
-            d=defs.get(change["definition"])
-            action=change["action"]
-            if not d:
-                raise StateError("unknown effect definition")
-            if action=="delta" and d["kind"] in NUMERIC:
-                exact(change["amount"])
-            elif action=="modifier" and d["kind"] in {"attribute","skill"}:
-                exact(change["amount"])
-                text(change["slot"])
-                if type(change["duration"]) is not int or change["duration"]<=0:
-                    raise StateError("invalid modifier duration")
-            elif action=="grant" and d["kind"] in GRANTS:
-                pass
-            else:
-                raise StateError("unsupported configured effect")
+        validate_changes(defs,changes)
     for key,rule in cfg.get("breakthroughs",{}).items():
         text(key)
         if rule["effect"] not in effects or not rule.get("requires"):
@@ -78,6 +63,32 @@ def definitions(package):
                 raise StateError("invalid breakthrough requirement")
             exact(minimum)
     return defs,effects
+
+
+def validate_changes(defs,changes):
+    """Shared typed domain effect validation; no arbitrary state replacement."""
+    from collections.abc import Mapping
+    if not isinstance(changes,(list,tuple)) or not changes:
+        raise StateError("empty or invalid effect")
+    for change in changes:
+        if not isinstance(change,Mapping) or not {"definition","action"}<=set(change):
+            raise StateError("invalid effect change")
+        d=defs.get(text(change["definition"]))
+        action=change["action"]
+        if not d:
+            raise StateError("unknown effect definition")
+        fields={"definition","action"}
+        if action in ("delta","floor") and d["kind"] in NUMERIC and set(change)==fields|{"amount"}:
+            exact(change["amount"])
+        elif action=="modifier" and d["kind"] in {"attribute","skill"} and set(change)==fields|{"amount","slot","duration"}:
+            exact(change["amount"])
+            text(change["slot"])
+            if type(change["duration"]) is not int or change["duration"]<=0:
+                raise StateError("invalid modifier duration")
+        elif action=="grant" and d["kind"] in GRANTS and set(change)==fields:
+            pass
+        else:
+            raise StateError("unsupported configured effect")
 
 
 def check_value(d,value):
@@ -184,12 +195,20 @@ def transition(package,before,effect_id,source_id,tick,*,reserved=False):
     if not reserved and effect_id in {r["effect"] for r in
             package.configuration["progression"].get("breakthroughs",{}).values()}:
         raise StateError("breakthrough requires reserved consent")
+    return apply_changes(package,before,effects[effect_id],source_id,tick)
+
+
+def apply_changes(package,before,changes,source_id,tick):
+    """One transition for configured effects and actual specified rewards."""
+    defs,_=definitions(package)
+    validate_changes(defs,changes)
     values,modifiers,grants=(d.copy() for d in before)
-    for change in effects[effect_id]:
+    for change in changes:
         k=change["definition"]
         action=change["action"]
-        if action=="delta":
-            value=exact(values[k])+exact(change["amount"])
+        if action in ("delta","floor"):
+            value=(exact(values[k])+exact(change["amount"]) if action=="delta"
+                   else max(exact(values[k]),exact(change["amount"])))
             check_value(defs[k],value)
             values[k]=str(value)
         elif action=="modifier":
