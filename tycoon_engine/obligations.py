@@ -147,6 +147,11 @@ def plan_end(conn,binding,request,package):
     acc=accounts(conn,r["payer"],r["recipient"],r["currency"])
     balances={k:int(v["balance"]) for k,v in acc.items()}
     close=close_terms(r,binding["tick"],balances[r["payer"]])
+    # A due close already settled at this exact tick. Closing the agreement
+    # must not create a second occurrence or silently pay its existing arrears.
+    if binding["tick"]==r["last_tick"]:
+        close={**close,"paid_minor":"0",
+               "arrears_after_minor":close["arrears_before_minor"]}
     amount=int(close["paid_minor"])
     settlement=None
     if amount:
@@ -160,7 +165,8 @@ def plan_end(conn,binding,request,package):
     def apply():
         if settlement:
             _settle(conn,settlement,balances)
-        insert_close(conn,close,request.context.request_id,final=True)
+        if close["start_tick"]<close["end_tick"]:
+            insert_close(conn,close,request.context.request_id,final=True)
         update_cursor(conn,close,ended_request=request.context.request_id)
         conn.execute("DELETE FROM tycoon.period WHERE id=%s",(PREFIX+r["id"],))
     return binding["tick"],True,dict(kind="end_obligation",obligation_id=r["id"],
@@ -192,9 +198,22 @@ def verify_end(conn,binding,op,data,package):
     rows=conn.execute("SELECT * FROM tycoon.obligation_close WHERE request_id=%s",(op["request_id"],)).fetchall()
     if (not r or r["active"] or r["ended_request"]!=op["request_id"] or r["last_tick"]!=binding["tick"]
         or conn.execute("SELECT 1 FROM tycoon.period WHERE id=%s",(PREFIX+r["id"],)).fetchone()
-        or len(rows)!=1 or not rows[0]["final"] or rows[0]["obligation_id"]!=r["id"]
-        or op["receipt"]["kind"]!="end_obligation" or op["receipt"]["reason"]!=data["reason"]):
+        or op["receipt"]["kind"]!="end_obligation" or op["receipt"]["reason"]!=data["reason"]
+        or op["receipt"]["obligation_id"]!=r["id"]):
         raise StateError("obligation termination verification failed")
+    if not rows:
+        summary=op["receipt"]["obligation_close"]
+        if (summary!={"obligation_id":r["id"],"start_tick":binding["tick"],
+            "end_tick":binding["tick"],"charge_minor":"0","paid_minor":"0",
+            "arrears_before_minor":str(int(r["arrears"])),
+            "arrears_after_minor":str(int(r["arrears"])),"remainder":r["remainder"]}
+            or op["receipt"]["settlement"] is not None
+            or conn.execute("SELECT 1 FROM tycoon.settlement WHERE request_id=%s",
+                            (op["request_id"],)).fetchone()):
+            raise StateError("same-tick obligation termination mismatch")
+        return
+    if len(rows)!=1 or not rows[0]["final"] or rows[0]["obligation_id"]!=r["id"]:
+        raise StateError("obligation final occurrence missing")
     close=rows[0]
     summary={k:(str(close[k]) if k.endswith("_minor") else close[k]) for k in
              ("obligation_id","start_tick","end_tick","charge_minor","paid_minor",
