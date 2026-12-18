@@ -396,7 +396,7 @@ def completion_terms(conn,package,actor,cid,consent_ref=None):
         raise StateError("original award specification mismatch")
     if spec["activation"]!="automatic" and not consent_ref:
         raise StateError("explicit activation or consent evidence required")
-    if resolve_kind(package,spec,activate=True) not in ("character_effect","mastery_floor"):
+    if resolve_kind(package,spec,activate=True,conn=conn,actor=actor) not in ("character_effect","mastery_floor","currency"):
         raise StateError("original effect adapter not available")
     return row,spec
 
@@ -407,8 +407,16 @@ def plan_completion(conn,binding,request,package):
     tick=binding["tick"]
     rid=request.context.request_id
     source=uuid5(cid,"specification_delivery")
-    before=read(conn,package,actor,tick)
     e=spec["effect"]
+    if e["kind"]=="currency":
+        c=award_currency_config(conn,package,actor,e["currency"])
+        balances={k:int(r["balance"]) for k,r in host_accounts(conn,c).items()}
+        event,settlement=cash.event(binding,c,source,rid,tick,"award",quantity(e["amount_minor"]),
+                                   cash.debt(conn,actor,c["currency"]))
+        result=dict(credit_id=str(cid),actor_id=actor,specification_digest=row["specification_digest"],
+                    delivery_status="delivered",delivery={"kind":"currency","cash":cash.plain(event)})
+        return tick,True,{"kind":"complete_host_award","award_completion":result},lambda:cash.apply(conn,event,settlement,balances)
+    before=read(conn,package,actor,tick)
     if e["kind"]=="mastery_floor":
         after=mastery(package,before,e)
         delivery=mastery_receipt(package,before,after,tick,e["definition_id"])
@@ -432,8 +440,25 @@ def verify_completion(conn,binding,op,data,package):
     rid=op["request_id"]
     source=uuid5(cid,"specification_delivery")
     result=op["receipt"]["award_completion"]
-    after=read(conn,package,actor,tick)
     e=spec["effect"]
+    if e["kind"]=="currency":
+        c=award_currency_config(conn,package,actor,e["currency"])
+        event,settlement=cash.event(binding,c,source,rid,tick,"award",quantity(e["amount_minor"]),
+                                   cash.debt(conn,actor,c["currency"],exclude_request=rid))
+        expected=dict(credit_id=str(cid),actor_id=actor,specification_digest=row["specification_digest"],
+                      delivery_status="delivered",delivery={"kind":"currency","cash":cash.plain(event)})
+        rows=conn.execute("SELECT * FROM tycoon.system_cash_event WHERE request_id=%s",(rid,)).fetchall()
+        if (result!=expected or rows!=[event]
+            or conn.execute("SELECT 1 FROM tycoon.progression_application WHERE request_id=%s",(rid,)).fetchone()
+            or conn.execute("SELECT 1 FROM tycoon.rng_draw WHERE request_id=%s",(rid,)).fetchone()):
+            raise StateError("currency award completion verification failed")
+        cash.verify(conn,event,settlement)
+        for k,a in host_accounts(conn,c).items():
+            total=conn.execute("SELECT COALESCE(sum(delta),0) AS n FROM tycoon.posting WHERE account_id=%s",(k,)).fetchone()["n"]
+            if a["balance"]!=total:
+                raise StateError("currency award balance verification failed")
+        return
+    after=read(conn,package,actor,tick)
     if e["kind"]=="mastery_floor":
         key=e["definition_id"]
         before=tuple(v.copy() for v in after)
