@@ -364,11 +364,19 @@ def runtime_actors(conn,package):
     from .modules import _freeze
     cfg=package.configuration["world"]
     actors=dict(cfg["actors"])
+    agendas=dict(cfg.get("agendas",{}))
     rows=conn.execute("""SELECT payload,receipt FROM tycoon.operation
-        WHERE verified AND receipt->>'kind'='runtime_world_actor'
+        WHERE verified AND receipt->>'kind' IN ('runtime_world_actor','register_world_agenda')
         ORDER BY result_revision,request_id""").fetchall()
     for row in rows:
         data=json.loads(row["payload"])
+        if data["kind"]=="register_world_agenda":
+            terms=agenda_profile_terms(data)
+            if terms is not None:
+                if data["profile"] in agendas or row["receipt"].get("agenda_profile")!=terms:
+                    raise StateError("runtime agenda profile journal mismatch")
+                agendas[data["profile"]]=_freeze(terms)
+            continue
         actor=actor_terms(data)
         identity=actor["id"]
         if (data["kind"]!="register_world_actor" or identity in actors
@@ -378,7 +386,7 @@ def runtime_actors(conn,package):
     if not rows:
         return package
     return replace(package,configuration={**package.configuration,
-        "world":{**cfg,"actors":actors}})
+        "world":{**cfg,"actors":actors,"agendas":agendas}})
 
 
 @dataclass(frozen=True)
@@ -416,9 +424,27 @@ class RegisterWorldAgenda:
     profile: str
     authority_ref: str
 
+    goal: int | None = None
+    increment: int | None = None
+    opportunity: str | None = None
+
     def payload(self):
-        return _payload(self,"register_world_agenda",agenda_id=text(self.agenda_id),
-                        actor_id=text(self.actor_id),profile=text(self.profile))
+        fields=dict(agenda_id=text(self.agenda_id),actor_id=text(self.actor_id),profile=text(self.profile))
+        if any(v is not None for v in (self.goal,self.increment,self.opportunity)):
+            fields.update(goal=self.goal,increment=self.increment,opportunity=self.opportunity)
+            agenda_profile_terms(fields)
+        return _payload(self,"register_world_agenda",**fields)
+
+
+def agenda_profile_terms(data):
+    if not any(k in data for k in ("goal","increment","opportunity")):
+        return None
+    goal=integer(data.get("goal"))
+    increment=integer(data.get("increment"))
+    opportunity=text(data.get("opportunity"))
+    if not goal or not increment or len(opportunity)>4000:
+        raise StateError("invalid runtime agenda profile")
+    return dict(goal=goal,increment=increment,opportunity=opportunity)
 
 
 def agenda_record(package,data):
@@ -426,7 +452,13 @@ def agenda_record(package,data):
          "profile":text(data["profile"]),"progress":0}
     if any(len(row[k])>200 for k in ("id","actor_id","profile")):
         raise StateError("invalid agenda identity")
-    list(agenda_terms(config(package),[row]))
+    cfg=config(package)
+    terms=agenda_profile_terms(data)
+    if terms is not None:
+        if row["profile"] in cfg.get("agendas",{}):
+            raise StateError("agenda profile already registered")
+        cfg={**cfg,"agendas":{**cfg.get("agendas",{}),row["profile"]:terms}}
+    list(agenda_terms(cfg,[row]))
     return row
 
 
@@ -438,11 +470,12 @@ def plan_agenda(conn,binding,request,package):
     def apply():
         conn.execute("INSERT INTO tycoon.world_agenda(id,actor_id,profile,progress) VALUES (%s,%s,%s,%s)",
                      (row["id"],row["actor_id"],row["profile"],row["progress"]))
-    return binding["tick"],True,{"kind":"register_world_agenda","world_agenda":row},apply
+    return binding["tick"],True,{"kind":"register_world_agenda","world_agenda":row,"agenda_profile":agenda_profile_terms(json.loads(request.payload()))},apply
 
 
 def verify_agenda(conn,binding,op,data,package):
     expected=agenda_record(package,data)
     actual=conn.execute("SELECT * FROM tycoon.world_agenda WHERE id=%s",(expected["id"],)).fetchone()
-    if actual!=expected or op["receipt"].get("world_agenda")!=expected:
+    if (actual!=expected or op["receipt"].get("world_agenda")!=expected
+        or op["receipt"].get("agenda_profile")!=agenda_profile_terms(data)):
         raise StateError("world agenda verification failed")

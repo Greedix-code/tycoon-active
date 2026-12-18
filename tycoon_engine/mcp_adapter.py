@@ -368,6 +368,9 @@ class RegisterWorldAgendaAction(Objective):
     agenda_id: Label
     actor_id: Label
     profile: Label
+    goal: int | None = None
+    increment: int | None = None
+    opportunity: Narrative | None = None
 
 WorldAction=Annotated[Develop | Manifest | RegisterWorldActorAction | RegisterWorldAgendaAction,Field(discriminator="kind")]
 

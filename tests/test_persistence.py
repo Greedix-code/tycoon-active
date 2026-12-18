@@ -2081,7 +2081,8 @@ class PersistenceTest(unittest.TestCase):
                 ["register_world_agenda","advance_time"]))
         gm=bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-agenda-gm")
         action=dict(kind="register_world_agenda",agenda_id="synthetic.agenda",
-                    actor_id="broker",profile="broker_search",authority_ref="fixture")
+                    actor_id="broker",profile="synthetic.novel_profile",authority_ref="fixture",
+                    goal=3,increment=1,opportunity="Synthetic opportunity")
         async def run():
             async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
                 scene=await self.mcp_result(client,"load",{})

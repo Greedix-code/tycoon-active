@@ -23,3 +23,5 @@ Source commit 09e9874b1764e6e8f32cb753e737cf3cc1ca1ce6; isolated test run 502069
 E1 actor checkpoint: immutable GM-only world actor registration via existing operation journal, world config overlay, authorized world dispatch, and focused replay/duplicate/authorization/restart regression. New regression pending. No new tables or modules. Agenda/tension registration and retirement remain open.
 
 E1 agenda checkpoint: authorized registration against existing agenda profiles, existing world_agenda table, independent verification and periodic advancement regression. Novel profile registration, tension registration and retirement remain open. Regression pending; restricted production grants remain part of launch preparation.
+
+E1 novel agenda profile checkpoint: optional complete goal/increment/opportunity terms on registration, verified journal overlay and existing timeline settlement. Actor registration CI 50209756798 succeeded. Agenda regression 50209984346 pending at checkpoint. Novel profile regression pending. No new schema.
