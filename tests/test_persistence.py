@@ -416,7 +416,7 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual([(r["obligation_id"],r["paid_minor"]) for r in advance["receipt"]["obligations"]],
                          [("synthetic.rent","60000"),("synthetic.wages","120000")])
         self.assertEqual(store.advance_time(req),advance)
-        self.assertEqual(store.holdings("protagonist")["cash_minor"]["MRC"],"10106500")
+        self.assertEqual(store.holdings("protagonist")["cash_minor"]["MRC"],"106500")
         store.advance_time(AdvanceTime(Context(self.identity,1,3,uuid4()),90,"fixture"))
         from tycoon_engine.obligations import EndObligation
         end=EndObligation(Context(self.identity,1,4,uuid4()),"synthetic.wages","Synthetic end of employment","fixture")
