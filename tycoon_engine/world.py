@@ -228,6 +228,8 @@ def verify(conn,binding,op,ticks,package,*,reactive_id=None):
         or [checked(r) for r in checks]!=summary["checks"]):
         raise StateError("world check verification failed")
     draws=verify_draws(conn,binding["campaign_id"],op["request_id"])
+    if reactive_id is None:
+        draws={k:v for k,v in draws.items() if v["stream"]=="world.conflict"}
     consumed=set()
     previous={}
     for row in checks:

@@ -217,6 +217,14 @@ class Gameplay:
         from .host_choices import StorePurchase
         return self._execute(ref,lambda c:StorePurchase(c,actor_id,item,quantity,attribute_id,authority_ref),self.store.host_store_purchase)
 
+    def register_host_offer(self,ref,actor_id,candidate_id,objective_key,objective,rank,predicate,authority_ref,deadline_tick=None):
+        from .host_offers import RegisterOffer
+        return self._execute(ref,lambda c:RegisterOffer(c,actor_id,identity(candidate_id),objective_key,objective,rank,predicate,deadline_tick,authority_ref),self.store.register_host_offer)
+
+    def decide_host_offer(self,ref,actor_id,offer_id,decision,authority_ref):
+        from .host_offers import DecideOffer
+        return self._execute(ref,lambda c:DecideOffer(c,actor_id,identity(offer_id),decision,authority_ref),self.store.decide_host_offer)
+
     def specify_host_award(self,ref,actor_id,credit_id,specification,authority_ref):
         from .host_specification import SpecifyHostAward
         return self._execute(ref,lambda c:SpecifyHostAward(c,actor_id,identity(credit_id),specification,authority_ref),
@@ -256,6 +264,10 @@ class Gameplay:
                 result=self.store.host_pending_awards(subject,limit)
             elif topic=="host_inventory":
                 result=self.store.host_inventory(subject,limit,offset)
+            elif topic=="host_offer_candidates":
+                result=self.store.host_offers(subject,limit,offset,pending=True)
+            elif topic=="host_offers":
+                result=self.store.host_offers(subject,limit,offset)
             elif topic=="host_status":
                 result=self.store.host_status(subject,limit,offset)
             elif topic=="host_appraisal":

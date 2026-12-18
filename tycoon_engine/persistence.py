@@ -334,6 +334,33 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan_store(conn,s,request,self._package))
         return self.verify(request.context.request_id)
 
+    def register_host_offer(self,request):
+        from .host_offers import RegisterOffer,plan_register
+        if not isinstance(request,RegisterOffer):
+            raise StateError("unsupported offer registration")
+        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def decide_host_offer(self,request):
+        from .host_offers import DecideOffer,plan_decide
+        if not isinstance(request,DecideOffer):
+            raise StateError("unsupported offer decision")
+        self._commit(request,lambda conn,s:plan_decide(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def host_offers(self,actor_id,limit=10,offset=0,*,pending=False):
+        from .host_offers import candidates,offers
+        from .host import config,require_active
+        if type(limit) is not int or not 1<=limit<=30 or type(offset) is not int or offset<0:
+            raise StateError("invalid offer inspection bounds")
+        with self._connect() as conn:
+            self._readonly(conn)
+            s=self._binding(conn)
+            if s["verification_required"] is not None or config(self._package) is None:
+                raise StateError("host offers unavailable")
+            require_active(conn,self._package,actor_id)
+            return {"revision":s["revision"],**(candidates if pending else offers)(conn,actor_id,limit,offset)}
+
     def specify_host_award(self,request):
         from .host_specification import SpecifyHostAward,plan
         if not isinstance(request,SpecifyHostAward):
@@ -573,6 +600,12 @@ class CampaignStore:
             elif data["kind"]=="host_store_purchase":
                 from .host_choices import verify_store
                 verify_store(conn,s,op,data,self._package)
+            elif data["kind"]=="register_host_offer":
+                from .host_offers import verify_register
+                verify_register(conn,s,op,data,self._package)
+            elif data["kind"]=="decide_host_offer":
+                from .host_offers import verify_decide
+                verify_decide(conn,s,op,data,self._package)
             elif data["kind"]=="specify_host_award":
                 from .host_specification import verify
                 verify(conn,s,op,data,self._package)

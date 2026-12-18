@@ -141,6 +141,10 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
     daily_summary,daily_apply,scheduled_credits=plan_daily(conn,binding,package,request.context.request_id,daily_ticks,after.tick,projection=host_projection)
     if daily_summary is not None:
         details["host_daily"]=daily_summary
+    from .host_offers import plan_checks
+    offer_checks,offer_apply=plan_checks(conn,binding,package,request.context.request_id,daily_ticks)
+    if offer_checks is not None:
+        details["host_offer_checks"]=offer_checks
     enterprise_apply=None
     close_ticks=[e["tick"] for e in events if e["kind"]=="period_due"
                  and handlers.get(e["source"])=="enterprise"]
@@ -160,6 +164,8 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
             progression_apply()
         if daily_apply is not None:
             daily_apply()
+        if offer_apply is not None:
+            offer_apply()
         if enterprise_apply is not None:
             enterprise_apply()
         if world_apply is not None:
@@ -214,6 +220,17 @@ def verify_time(conn,binding,op,data,package):
     from .host_daily import verify as verify_daily
     daily_ticks=[e["tick"] for e in rows if e["kind"]=="period_due" and handlers.get(e["source"])=="host_daily"]
     verify_daily(conn,binding,op,package,daily_ticks)
+    from .host_offers import verify_checks,STREAMS
+    verify_checks(conn,binding,op,package,daily_ticks)
+    # Both domains verify their independent stream sets, and no extra RNG
+    # stream may be smuggled into an otherwise valid time operation.
+    streams={r["stream"] for r in conn.execute(
+        "SELECT DISTINCT stream FROM tycoon.rng_draw WHERE request_id=%s",(op["request_id"],)).fetchall()}
+    allowed=set(STREAMS) if daily_ticks else set()
+    if any(e["kind"]=="period_due" and handlers.get(e["source"])=="world" for e in rows):
+        allowed.add("world.conflict")
+    if streams-allowed:
+        raise StateError("unexpected time random stream")
     close_ticks=[e["tick"] for e in rows if e["kind"]=="period_due"
                  and handlers.get(e["source"])=="enterprise"]
     if close_ticks:

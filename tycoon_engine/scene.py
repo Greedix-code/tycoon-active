@@ -224,6 +224,8 @@ def build(conn,binding,package,visibility="gm",limit=10,*,compact=False):
                 return result
             from .host_draw import pending
             result["host_pending_awards"]=pending(conn,host["actor_id"],limit)
+            from .host_offers import candidates
+            result["host_offer_candidates"]=candidates(conn,host["actor_id"],limit)
         from .rewards import public
         rows=conn.execute("""SELECT * FROM tycoon.reward WHERE actor_id=ANY(%s) AND status<>'delivered'
             ORDER BY selected_tick,id LIMIT %s""",(participants,limit+1)).fetchall()
@@ -258,7 +260,7 @@ def operation_context(conn,binding,package,request_id,limit=10,*,operation=None)
                      ending_date_time=calendar.date_at(receipt["tick"]).isoformat(timespec="minutes"))
     outcome={"kind":receipt.get("kind","record_fact"),**clock}
     for key in ("fact","visibility","scene","thread","settlement","title_owner","balances",
-                "reward","mission","directive","authorized_end","remaining","pending","purchase_completed","scheduled","formation","exchange","host","award","sign_in","store","host_spending","award_specification"):
+                "reward","mission","directive","authorized_end","remaining","pending","purchase_completed","scheduled","formation","exchange","host","award","sign_in","store","host_spending","award_specification","host_offer"):
         if key in receipt:
             outcome[key]=receipt[key]
     if receipt.get("kind")=="breakthrough":

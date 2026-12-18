@@ -12,3 +12,5 @@ Voluntary guided ordinary mastery now uses actual current host rates, including 
 Committed non-attribute award specifications have immutable records. Current-currency and existing mastery floor adapters settle through the authoritative services; other exact specifications remain owed pending a domain adapter. Pending records are not usable assets. Novel definitions and pending delivery continuation remain launch gates.
 
 Host status and owned-asset appraisal have read-only verified projections, restricted to actual current host state/ownership. Broader awareness, inventory custody, monitoring and strategic utility adapters remain outstanding.
+
+Independent elapsed-day mission/opportunity checks now reserve contextual candidate authority. The seven-day fallback reserves rather than silently fabricates an objective; actual timely issuance is still a launch gate. Verified candidates can register immutable future skill-rank objectives with optional deadlines and voluntary decisions. Automatic completion, recognition, source-linked XP/rewards, other predicate adapters and major-event checks remain outstanding.
