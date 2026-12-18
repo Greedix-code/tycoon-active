@@ -372,7 +372,15 @@ class RegisterWorldAgendaAction(Objective):
     increment: int | None = None
     opportunity: Narrative | None = None
 
-WorldAction=Annotated[Develop | Manifest | RegisterWorldActorAction | RegisterWorldAgendaAction,Field(discriminator="kind")]
+class RegisterWorldTensionAction(Objective):
+    kind: Literal["register_world_tension"]
+    tension_id: Label
+    actor_id: Label
+    target_id: Label
+    profile: Label
+    grievance: int
+
+WorldAction=Annotated[Develop | Manifest | RegisterWorldActorAction | RegisterWorldAgendaAction | RegisterWorldTensionAction,Field(discriminator="kind")]
 
 class Fact(Objective):
     kind: Literal["record_fact"]
@@ -452,7 +460,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:
         """Establish a world development or manifest a persisted directive. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Develop:game.develop_world,Manifest:game.manifest,RegisterWorldActorAction:game.register_world_actor,RegisterWorldAgendaAction:game.register_world_agenda})
+        return dispatch(ref,action,{Develop:game.develop_world,Manifest:game.manifest,RegisterWorldActorAction:game.register_world_actor,RegisterWorldAgendaAction:game.register_world_agenda,RegisterWorldTensionAction:game.register_world_tension})
 
     @server.tool(annotations=write)
     def narrative(ref: Reference,action: NarrativeAction) -> dict:

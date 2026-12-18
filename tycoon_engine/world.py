@@ -479,3 +479,47 @@ def verify_agenda(conn,binding,op,data,package):
     if (actual!=expected or op["receipt"].get("world_agenda")!=expected
         or op["receipt"].get("agenda_profile")!=agenda_profile_terms(data)):
         raise StateError("world agenda verification failed")
+
+
+@dataclass(frozen=True)
+class RegisterWorldTension:
+    context: Context
+    tension_id: str
+    actor_id: str
+    target_id: str
+    profile: str
+    grievance: int
+    authority_ref: str
+
+    def payload(self):
+        return _payload(self,"register_world_tension",tension_id=text(self.tension_id),
+                        actor_id=text(self.actor_id),target_id=text(self.target_id),
+                        profile=text(self.profile),grievance=integer(self.grievance))
+
+
+def tension_record(package,data):
+    row=dict(id=text(data["tension_id"]),actor_id=text(data["actor_id"]),
+             target_id=text(data["target_id"]),profile=text(data["profile"]),
+             grievance=integer(data["grievance"]),stage=0,last_check=None)
+    if row["actor_id"]==row["target_id"] or any(len(row[k])>200 for k in ("id","actor_id","target_id","profile")):
+        raise StateError("invalid world tension identity")
+    list(tension_terms(config(package),[row]))
+    return row
+
+
+def plan_tension(conn,binding,request,package):
+    import json
+    row=tension_record(package,json.loads(request.payload()))
+    if conn.execute("SELECT 1 FROM tycoon.world_tension WHERE id=%s",(row["id"],)).fetchone():
+        raise StateError("world tension already registered")
+    def apply():
+        conn.execute("""INSERT INTO tycoon.world_tension(id,actor_id,target_id,profile,grievance,stage,last_check)
+                     VALUES (%(id)s,%(actor_id)s,%(target_id)s,%(profile)s,%(grievance)s,%(stage)s,%(last_check)s)""",row)
+    return binding["tick"],True,{"kind":"register_world_tension","world_tension":row},apply
+
+
+def verify_tension(conn,binding,op,data,package):
+    expected=tension_record(package,data)
+    actual=conn.execute("SELECT * FROM tycoon.world_tension WHERE id=%s",(expected["id"],)).fetchone()
+    if actual!=expected or op["receipt"].get("world_tension")!=expected:
+        raise StateError("world tension verification failed")

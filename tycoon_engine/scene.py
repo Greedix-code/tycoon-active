@@ -263,7 +263,7 @@ def operation_context(conn,binding,package,request_id,limit=10,*,operation=None)
                      ending_date_time=calendar.date_at(receipt["tick"]).isoformat(timespec="minutes"))
     outcome={"kind":receipt.get("kind","record_fact"),**clock}
     for key in ("fact","visibility","scene","thread","settlement","title_owner","balances",
-                "reward","mission","directive","authorized_end","remaining","pending","purchase_completed","scheduled","formation","exchange","host","award","sign_in","store","host_spending","award_specification","host_offer","host_earned","host_expired_offers","site","site_claim","custody","resource_offer","resource_purchase","resource_use","definition","character","world_actor","world_agenda"):
+                "reward","mission","directive","authorized_end","remaining","pending","purchase_completed","scheduled","formation","exchange","host","award","sign_in","store","host_spending","award_specification","host_offer","host_earned","host_expired_offers","site","site_claim","custody","resource_offer","resource_purchase","resource_use","definition","character","world_actor","world_agenda","world_tension"):
         if key in receipt:
             outcome[key]=receipt[key]
     if receipt.get("kind")=="breakthrough":

@@ -25,3 +25,5 @@ E1 actor checkpoint: immutable GM-only world actor registration via existing ope
 E1 agenda checkpoint: authorized registration against existing agenda profiles, existing world_agenda table, independent verification and periodic advancement regression. Novel profile registration, tension registration and retirement remain open. Regression pending; restricted production grants remain part of launch preparation.
 
 E1 novel agenda profile checkpoint: optional complete goal/increment/opportunity terms on registration, verified journal overlay and existing timeline settlement. Actor registration CI 50209756798 succeeded. Agenda regression 50209984346 pending at checkpoint. Novel profile regression pending. No new schema.
+
+E1 tension checkpoint: authorized registration against existing conflict profiles, verified persistence and director participation regression. Novel conflict profiles and retirement/resolution remain open. Regression pending; no new tables.

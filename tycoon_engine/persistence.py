@@ -556,6 +556,13 @@ class CampaignStore:
                 raise StateError("verification required")
             return {"revision":s["revision"],"tick":s["tick"],**view(conn,self._runtime_package(conn),visibility,limit)}
 
+    def register_world_tension(self,request):
+        from .world import RegisterWorldTension,plan_tension
+        if not isinstance(request,RegisterWorldTension):
+            raise StateError("unsupported world tension registration")
+        self._commit(request,lambda conn,s:plan_tension(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
     def register_world_agenda(self,request):
         from .world import RegisterWorldAgenda,plan_agenda
         if not isinstance(request,RegisterWorldAgenda):
@@ -739,6 +746,9 @@ class CampaignStore:
             elif data["kind"]=="manifest_directive":
                 from .world import verify_manifestation
                 verify_manifestation(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="register_world_tension":
+                from .world import verify_tension
+                verify_tension(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="register_world_agenda":
                 from .world import verify_agenda
                 verify_agenda(conn,s,op,data,self._runtime_package(conn))

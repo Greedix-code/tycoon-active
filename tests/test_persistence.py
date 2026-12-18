@@ -93,6 +93,7 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(manifestation,resolved_request) ON tycoon.world_check TO {}",
                 "GRANT INSERT ON tycoon.world_agenda TO {}",
                 "GRANT UPDATE(progress) ON tycoon.world_agenda TO {}",
+                "GRANT INSERT ON tycoon.world_tension TO {}",
                 "GRANT UPDATE(stage,last_check,grievance) ON tycoon.world_tension TO {}",
                 "GRANT INSERT,UPDATE ON tycoon.actor_belief TO {}",
                 "GRANT INSERT,UPDATE ON tycoon.scene_anchor,tycoon.narrative_thread TO {}",
@@ -2102,6 +2103,36 @@ class PersistenceTest(unittest.TestCase):
         result=fresh.advance_time(self.time_request(1,6))
         agendas=result["receipt"]["world"]["agendas"]
         self.assertEqual(next(a for a in agendas if a["id"]=="synthetic.agenda")["completed_tick"],6)
+
+    def test_runtime_world_tension_registration(self):
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        from tycoon_engine.authority import bind_gm
+        self.seed_world()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds)
+                VALUES ('synthetic-tension-gm',%s,%s,%s)""",(self.role,self.identity,
+                ["register_world_tension"]))
+        gm=bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-tension-gm")
+        action=dict(kind="register_world_tension",tension_id="synthetic.tension",
+                    actor_id="rival",target_id="hero",profile="competition",grievance=5,authority_ref="fixture")
+        async def run():
+            async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
+                scene=await self.mcp_result(client,"load",{})
+                ref=scene["next_context"]
+                result=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                self.assertEqual(result["status"],"verified")
+                self.assertEqual(result["outcome"]["world_tension"]["stage"],0)
+                replay=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                self.assertEqual(replay["outcome"],result["outcome"])
+                duplicate=await self.mcp_result(client,"world",{"ref":result["next_context"],"action":action})
+                self.assertEqual(duplicate["status"],"rejected")
+        asyncio.run(run())
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        result=fresh.advance_time(self.time_request(1,2))
+        self.assertTrue(any(a["tension_id"]=="synthetic.tension" for a in result["receipt"]["world"]["checks"]))
 
     def test_world_independent_agenda_without_justified_conflict(self):
         self.seed_world()
