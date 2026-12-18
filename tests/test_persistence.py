@@ -59,6 +59,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/018_system_earned.sql").read_text())
                 c.execute((ROOT/"sql/019_system_achievement_expiry.sql").read_text())
                 c.execute((ROOT/"sql/020_system_offer_boundary.sql").read_text())
+                c.execute((ROOT/"sql/021_system_site_claim.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -95,7 +96,7 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp,xp_n,xp_d,xp_highwater) ON tycoon.system_host TO {}",
-                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification,tycoon.system_offer_check,tycoon.system_offer,tycoon.system_earned_xp TO {}",
+                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification,tycoon.system_offer_check,tycoon.system_offer,tycoon.system_earned_xp,tycoon.system_site_encounter,tycoon.system_site_claim TO {}",
                                "GRANT UPDATE(status,decided_request,completed_request,expired_request,expired_tick) ON tycoon.system_offer TO {}",
                                "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
             for grant in grants:
@@ -791,6 +792,59 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual([r["day_index"] for r in res["receipt"]["host_offer_checks"] if r["forced"]],[7])
         self.assertEqual(len(store.host_offers("protagonist",pending=True)["candidates"]),1)
         self.assertEqual(store.host_view("protagonist")["credits"]["standard"],10)
+
+    def test_module_initialization_tycoon_iii_site_claim_retention(self):
+        from tycoon_engine.host_sites import DiscoverSite,ClaimSite
+        from tycoon_engine.host import AwakenHost
+        from dataclasses import replace
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        self.assertEqual(store.host_status("protagonist")["available_site_claims"]["sites"],[])
+        evidence=RecordFact(Context(self.identity,1,2,uuid4()),"Synthetic first actual site encounter.","player","synthetic-authority")
+        store.record_fact(evidence)
+        req=DiscoverSite(Context(self.identity,1,3,uuid4()),"protagonist","synthetic.canonical.site","Synthetic site",
+                         "loc.veylan.halcyon_hq","meaningful","Synthetic independent significance",evidence.context.request_id,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"corroborated"):
+            store.discover_host_site(replace(req,location_id="synthetic.absent.location"))
+        with self.assertRaisesRegex(StateError,"verified current encounter"):
+            store.discover_host_site(replace(req,evidence_id=cause.context.request_id))
+        result=store.discover_host_site(req)
+        self.assertEqual(store.discover_host_site(req),result)
+        self.assertEqual(store.host_status("protagonist")["available_site_claims"]["sites"],
+                         [{"site_id":"synthetic.canonical.site","name":"Synthetic site","discovered_tick":0}])
+        with self.assertRaisesRegex(StateError,"already registered"):
+            store.discover_host_site(replace(req,context=Context(self.identity,1,4,uuid4()),site_id="synthetic.alias"))
+        before=store.host_view("protagonist")
+        claim=ClaimSite(Context(self.identity,1,4,uuid4()),"protagonist","synthetic.canonical.site",True,"synthetic-authority")
+        result=store.claim_host_site(claim)
+        self.assertEqual(result["receipt"]["site_claim"]["credit_class"],"premium")
+        self.assertEqual(store.host_view("protagonist")["credits"]["premium"],before["credits"]["premium"]+1)
+        self.assertEqual(store.claim_host_site(claim),result)
+        self.assertEqual(store.host_status("protagonist")["available_site_claims"]["sites"],[])
+        with self.assertRaisesRegex(StateError,"already claimed"):
+            store.claim_host_site(replace(claim,context=Context(self.identity,1,5,uuid4())))
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
+
+    def test_module_initialization_tycoon_iii_site_immediate_claim(self):
+        from tycoon_engine.host_sites import DiscoverSite,ClaimSite
+        package,store=self.initialize_draw_fixture(False)
+        evidence=RecordFact(Context(self.identity,1,2,uuid4()),"Synthetic epochal first encounter.","player","synthetic-authority")
+        store.record_fact(evidence)
+        req=DiscoverSite(Context(self.identity,1,3,uuid4()),"protagonist","synthetic.epochal.site","Synthetic site",
+                         "loc.veylan.halcyon_hq","epochal","Synthetic independent epochal significance",evidence.context.request_id,"synthetic-authority")
+        store.discover_host_site(req)
+        claim=ClaimSite(Context(self.identity,1,4,uuid4()),"protagonist","synthetic.epochal.site",False,"synthetic-authority")
+        result=store.claim_host_site(claim)
+        self.assertEqual(result["receipt"]["site_claim"]["credit_class"],"supreme")
+        self.assertEqual(result["receipt"]["award"]["credit_id"],result["receipt"]["site_claim"]["credit_id"])
+        self.assertEqual(store.host_view("protagonist")["credits"]["supreme"],0)
+        self.assertEqual(store.claim_host_site(claim),result)
+        self.assertEqual(store.host_status("protagonist")["available_site_claims"]["sites"],[])
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:

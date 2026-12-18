@@ -320,6 +320,20 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
         return self.verify(request.context.request_id)
 
+    def discover_host_site(self,request):
+        from .host_sites import DiscoverSite,plan_discover
+        if not isinstance(request,DiscoverSite):
+            raise StateError("unsupported site discovery")
+        self._commit(request,lambda conn,s:plan_discover(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def claim_host_site(self,request):
+        from .host_sites import ClaimSite,plan_claim
+        if not isinstance(request,ClaimSite):
+            raise StateError("unsupported site claim")
+        self._commit(request,lambda conn,s:plan_claim(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
     def daily_sign_in(self,request):
         from .host_choices import DailySignIn,plan_sign_in
         if not isinstance(request,DailySignIn):
@@ -594,6 +608,12 @@ class CampaignStore:
             elif data["kind"]=="awaken_host":
                 from .host import verify
                 verify(conn,s,op,data,self._package)
+            elif data["kind"]=="discover_host_site":
+                from .host_sites import verify_discover
+                verify_discover(conn,s,op,data,self._package)
+            elif data["kind"]=="claim_host_site":
+                from .host_sites import verify_claim
+                verify_claim(conn,s,op,data,self._package)
             elif data["kind"]=="daily_sign_in":
                 from .host_choices import verify_sign_in
                 verify_sign_in(conn,s,op,data,self._package)

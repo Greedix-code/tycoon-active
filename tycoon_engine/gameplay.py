@@ -211,6 +211,15 @@ class Gameplay:
         return self._execute(ref,lambda c:AwakenHost(c,actor_id,identity(cause_request),authority_ref),
                              self.store.awaken_host)
 
+    def discover_host_site(self,ref,actor_id,site_id,name,location_id,significance,significance_basis,evidence_id,authority_ref):
+        from .host_sites import DiscoverSite
+        return self._execute(ref,lambda c:DiscoverSite(c,actor_id,site_id,name,location_id,
+            significance,significance_basis,identity(evidence_id),authority_ref),self.store.discover_host_site)
+
+    def claim_host_site(self,ref,actor_id,site_id,retain,authority_ref):
+        from .host_sites import ClaimSite
+        return self._execute(ref,lambda c:ClaimSite(c,actor_id,site_id,retain,authority_ref),self.store.claim_host_site)
+
     def daily_sign_in(self,ref,actor_id,retain,authority_ref):
         from .host_choices import DailySignIn
         return self._execute(ref,lambda c:DailySignIn(c,actor_id,retain,authority_ref),self.store.daily_sign_in)

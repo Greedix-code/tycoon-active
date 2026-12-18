@@ -41,8 +41,9 @@ def status(conn,binding,package,actor,limit=10,offset=0):
     claimed=bool(conn.execute("SELECT 1 FROM tycoon.system_sign_in WHERE actor_id=%s AND day_index=%s",(actor,day)).fetchone())
     from .host_earned import achievements
     earned_achievements=achievements(conn,package,actor,limit,offset)
+    from .host_sites import available as available_sites
     return {"revision":binding["revision"],"tick":binding["tick"],"host":h,
-            "achievements":earned_achievements,
+            "achievements":earned_achievements,"available_site_claims":available_sites(conn,actor,limit,offset),
             "holdings":holdings(conn,package,actor),"known_system_obligations_minor":obligations,
             "attributes":groups["attribute"],"skills":groups["skill"],
             "skills_truncated":len(skills)>offset+limit,"skill_count":len(skills),

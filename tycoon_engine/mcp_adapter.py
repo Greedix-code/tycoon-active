@@ -176,6 +176,22 @@ class CreditClaim(Objective):
     actor_id: Label
     credit_class: Literal["standard","premium","supreme"]
 
+class DiscoverHostSiteAction(Objective):
+    kind: Literal["discover_host_site"]
+    actor_id: Label
+    site_id: Label
+    name: Label
+    location_id: Label
+    significance: Literal["meaningful","epochal"]
+    significance_basis: Narrative
+    evidence_id: Label
+
+class ClaimHostSiteAction(Objective):
+    kind: Literal["claim_host_site"]
+    actor_id: Label
+    site_id: Label
+    retain: bool = False
+
 class DailySignInAction(Objective):
     kind: Literal["daily_sign_in"]
     actor_id: Label
@@ -248,7 +264,7 @@ class DecideHostOfferAction(Objective):
     offer_id: Label
     decision: Literal["accept","decline"]
 
-SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DailySignInAction | StorePurchaseAction | SpecifyHostAwardAction | RegisterHostOfferAction | DecideHostOfferAction,Field(discriminator="kind")]
+SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DiscoverHostSiteAction | ClaimHostSiteAction | DailySignInAction | StorePurchaseAction | SpecifyHostAwardAction | RegisterHostOfferAction | DecideHostOfferAction,Field(discriminator="kind")]
 
 class Develop(Objective):
     kind: Literal["develop"]
@@ -339,7 +355,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def system(ref: Reference,action: SystemAction) -> dict:
         """Resolve host awakening from verified evidence, owned credit claims, mission decisions, reward specifications and reward activation. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,StorePurchaseAction:game.host_store_purchase,SpecifyHostAwardAction:game.specify_host_award,RegisterHostOfferAction:game.register_host_offer,DecideHostOfferAction:game.decide_host_offer})
+        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,DiscoverHostSiteAction:game.discover_host_site,ClaimHostSiteAction:game.claim_host_site,StorePurchaseAction:game.host_store_purchase,SpecifyHostAwardAction:game.specify_host_award,RegisterHostOfferAction:game.register_host_offer,DecideHostOfferAction:game.decide_host_offer})
 
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:
