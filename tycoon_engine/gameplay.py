@@ -217,6 +217,11 @@ class Gameplay:
         from .host_choices import StorePurchase
         return self._execute(ref,lambda c:StorePurchase(c,actor_id,item,quantity,attribute_id,authority_ref),self.store.host_store_purchase)
 
+    def specify_host_award(self,ref,actor_id,credit_id,specification,authority_ref):
+        from .host_specification import SpecifyHostAward
+        return self._execute(ref,lambda c:SpecifyHostAward(c,actor_id,identity(credit_id),specification,authority_ref),
+                             self.store.specify_host_award)
+
     def claim_credit(self,ref,actor_id,credit_class,authority_ref):
         from .host_draw import ClaimCredit
         return self._execute(ref,lambda c:ClaimCredit(c,actor_id,credit_class,authority_ref),
@@ -249,6 +254,8 @@ class Gameplay:
                 result=self.store.reward_view(subject,limit)
             elif topic=="pending_awards":
                 result=self.store.host_pending_awards(subject,limit)
+            elif topic=="host_inventory":
+                result=self.store.host_inventory(subject,limit,offset)
             elif topic in readers:
                 result=readers[topic](subject)
             else:

@@ -93,6 +93,7 @@ def public(row):
 def pending(conn,actor_id,limit=10):
     rows=conn.execute("""SELECT a.* FROM tycoon.system_award a JOIN tycoon.system_draw_credit c
         ON c.id=a.credit_id WHERE c.actor_id=%s AND a.status='pending_specification'
+        AND NOT EXISTS (SELECT 1 FROM tycoon.system_award_specification s WHERE s.credit_id=a.credit_id)
         ORDER BY a.selected_tick,a.credit_id LIMIT %s""",(actor_id,limit+1)).fetchall()
     return {"awards":[public(r) for r in rows[:limit]],"truncated":len(rows)>limit}
 

@@ -54,6 +54,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/013_system_day.sql").read_text())
                 c.execute((ROOT/"sql/014_system_choices.sql").read_text())
                 c.execute((ROOT/"sql/015_system_spending.sql").read_text())
+                c.execute((ROOT/"sql/016_system_award_specification.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -90,7 +91,7 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp,xp_n,xp_d,xp_highwater) ON tycoon.system_host TO {}",
-                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock TO {}",
+                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification TO {}",
                                "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
             for grant in grants:
                 c.execute(sql.SQL(grant).format(sql.Identifier(self.role)))
@@ -188,7 +189,7 @@ class PersistenceTest(unittest.TestCase):
                 seed=n.to_bytes(32,"big")
                 theme=select(seed,"system.draw.theme",0,purpose(g,credit,"theme"),g["themes"])
                 category=select(seed,"system.draw.category",0,purpose(g,credit,"category"),[(k,1) for k in g["categories"][theme]])
-                if (category=="attribute")==attribute:
+                if (category==attribute if isinstance(attribute,str) else (category=="attribute")==attribute):
                     c.execute("UPDATE tycoon.rng_seed SET seed=%s",(seed,))
                     break
             else:
@@ -426,6 +427,64 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(store.host_view("protagonist")["level"],"2")
         with psycopg.connect(self.owner,row_factory=dict_row) as c:
             self.assertEqual(read(c,package,"protagonist",60)[0]["business_finance"],"714")
+
+    def synthetic_spec(self,award,effect,quantity="1",unit="grant"):
+        return dict(name="Synthetic test award",category=award["category"],rarity=award["rarity"],
+                    quantity=quantity,unit=unit,scope="Synthetic isolated test scope",
+                    intrinsic_significance="Synthetic test calibration",conditions="none",duration="permanent",
+                    ownership="host",compatibility="synthetic fixture",activation="automatic",access="immediate",
+                    effect=effect)
+
+    def test_tycoon_iii_specification_currency_and_replay(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward
+        from dataclasses import replace
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("currency")
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","synthetic-authority"))["receipt"]["award"]
+        spec=self.synthetic_spec(award,dict(kind="currency",currency="MRC",amount_minor="250000"),"250000","MRC")
+        req=SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",UUID(award["credit_id"]),spec,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"committed classification"):
+            store.specify_host_award(replace(req,specification={**spec,"rarity":"wrong"}))
+        result=store.specify_host_award(req)
+        self.assertEqual(result["receipt"]["award_specification"]["delivery_status"],"delivered")
+        self.assertEqual(store.holdings("protagonist")["cash_minor"],{"MRC":"10296500"})
+        self.assertEqual(store.specify_host_award(req),result)
+        self.assertEqual(store.host_pending_awards("protagonist")["awards"],[])
+        self.assertEqual(len(store.host_inventory("protagonist")["awards"]),1)
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+        with self.assertRaisesRegex(StateError,"already specified"):
+            store.specify_host_award(replace(req,context=Context(self.identity,1,4,uuid4())))
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
+
+    def test_tycoon_iii_specification_mastery_preserves_superior_skill(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward
+        from tycoon_engine.progression import read
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("skill_mastery")
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","synthetic-authority"))["receipt"]["award"]
+        spec=self.synthetic_spec(award,dict(kind="mastery_floor",definition_id="business_finance",points="500"))
+        result=store.specify_host_award(SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",UUID(award["credit_id"]),spec,"synthetic-authority"))
+        self.assertEqual(result["receipt"]["award_specification"]["delivery"]["after"],"650")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(read(c,package,"protagonist",0)[0]["business_finance"],"650")
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+
+    def test_tycoon_iii_specification_unsupported_preserves_entitlement(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("cultivation_physique")
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","synthetic-authority"))["receipt"]["award"]
+        spec=self.synthetic_spec(award,dict(kind="pending_domain",domain="progression",definition="synthetic physique",magnitude="exact test entitlement",requirements="requires integration"))
+        result=store.specify_host_award(SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",UUID(award["credit_id"]),spec,"synthetic-authority"))
+        self.assertEqual(result["receipt"]["award_specification"]["delivery_status"],"pending_adapter")
+        self.assertEqual(store.host_pending_awards("protagonist")["awards"],[])
+        self.assertEqual(store.host_inventory("protagonist")["awards"][0]["delivery_status"],"pending_adapter")
+        store.claim_credit(ClaimCredit(Context(self.identity,1,4,uuid4()),"protagonist","standard","synthetic-authority"))
+        self.assertEqual(store.host_view("protagonist")["credits"]["standard"],1)
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:

@@ -1,0 +1,213 @@
+"""Commit one actual specification for a selected award, without rerolling.
+
+Currency and existing mastery floors settle through authoritative services.
+Other exact entitlements are recorded, but never presented as usable until
+their actual adapter exists. No live catalog or award generation in this file.
+"""
+from dataclasses import dataclass
+from uuid import UUID,uuid5
+from collections.abc import Mapping
+from psycopg.types.json import Jsonb
+from .persistence import Context,StateError,canonical,digest,_payload
+from .host import require_active,config as host_config,host_accounts
+from .progression import definitions,exact,check_value,read,snapshot,persist_transition
+from . import host_cash as cash
+
+EFFECT="@host_mastery_grant"
+
+
+def label(value):
+    if not isinstance(value,str) or not value.strip() or len(value)>4000:
+        raise StateError("invalid specification text")
+    return value
+
+
+def quantity(value):
+    if not isinstance(value,str) or not value.isascii() or not value.isdecimal():
+        raise StateError("exact positive integer quantity required")
+    n=int(value)
+    if n<=0 or str(n)!=value:
+        raise StateError("invalid award quantity")
+    return n
+
+
+def validate_spec(spec,award):
+    fields={"name","category","rarity","quantity","unit","scope","intrinsic_significance",
+            "conditions","duration","ownership","compatibility","activation","access","effect"}
+    if not isinstance(spec,Mapping) or set(spec)!=fields:
+        raise StateError("incomplete award specification")
+    for k in fields-{"effect","quantity"}:
+        label(spec[k])
+    quantity(spec["quantity"])
+    if spec["category"]!=award["category"] or spec["rarity"]!=award["rarity"]:
+        raise StateError("specification conflicts with committed classification")
+    e=spec["effect"]
+    if not isinstance(e,Mapping):
+        raise StateError("typed award effect required")
+    kind=e.get("kind")
+    if kind=="currency":
+        if (award["category"] not in ("currency","spiritual_currency")
+            or set(e)!={"kind","currency","amount_minor"} or spec["unit"]!=e["currency"]
+            or quantity(e["amount_minor"])!=quantity(spec["quantity"])):
+            raise StateError("currency effect conflicts with committed award")
+        label(e["currency"])
+    elif kind=="mastery_floor":
+        if (award["category"]!="skill_mastery" or set(e)!={"kind","definition_id","points"}
+            or spec["quantity"]!="1"):
+            raise StateError("mastery effect conflicts with committed award")
+        label(e["definition_id"])
+        if exact(e["points"])<=0 or str(exact(e["points"]))!=e["points"]:
+            raise StateError("invalid mastery floor")
+    elif kind=="pending_domain":
+        if set(e)!={"kind","domain","definition","magnitude","requirements"}:
+            raise StateError("incomplete domain effect")
+        for k in set(e)-{"kind"}:
+            label(e[k])
+    else:
+        raise StateError("unknown award effect")
+    if kind in ("currency","mastery_floor") and spec["activation"]!="automatic":
+        raise StateError("automatic adapter cannot apply consent-dependent award")
+    return dict(spec)
+
+
+@dataclass(frozen=True)
+class SpecifyHostAward:
+    context: Context
+    actor_id: str
+    credit_id: UUID
+    specification: dict
+    authority_ref: str
+
+    def payload(self):
+        if not isinstance(self.credit_id,UUID) or not isinstance(self.specification,dict):
+            raise StateError("invalid award specification identity")
+        return _payload(self,"specify_host_award",actor_id=label(self.actor_id),
+                        credit_id=str(self.credit_id),specification=self.specification)
+
+
+def selected(conn,actor,cid):
+    row=conn.execute("""SELECT a.* FROM tycoon.system_award a
+        JOIN tycoon.system_draw_credit c ON c.id=a.credit_id
+        JOIN tycoon.operation o ON o.request_id=a.selected_request
+        WHERE a.credit_id=%s AND c.actor_id=%s AND c.status='consumed' AND o.verified""",
+        (cid,actor)).fetchone()
+    if not row or row["status"]!="pending_specification":
+        raise StateError("no eligible committed award")
+    return row
+
+
+def public(record):
+    return {k:str(v) if isinstance(v,UUID) else v for k,v in record.items()}
+
+
+def inventory(conn,actor,limit=10,offset=0):
+    rows=conn.execute("""SELECT credit_id,tick,specification,delivery_status,delivery
+        FROM tycoon.system_award_specification WHERE actor_id=%s
+        ORDER BY tick,credit_id LIMIT %s OFFSET %s""",(actor,limit+1,offset)).fetchall()
+    return {"awards":[public(r) for r in rows[:limit]],"truncated":len(rows)>limit}
+
+
+def resolve_kind(package,spec):
+    e=spec["effect"]
+    if e["kind"]=="currency" and e["currency"]==host_config(package)["currency"]:
+        return "currency"
+    if e["kind"]=="mastery_floor" and definitions(package)[0].get(e["definition_id"],{}).get("kind")=="skill":
+        return "mastery_floor"
+    return "pending_domain"
+
+
+def mastery(package,before,e):
+    key=e["definition_id"]
+    after=tuple(d.copy() for d in before)
+    v=max(exact(after[0][key]),exact(e["points"]))
+    check_value(definitions(package)[0][key],v)
+    after[0][key]=str(v)
+    return after
+
+
+def mastery_receipt(package,before,after,tick,key):
+    return dict(kind="mastery_floor",definition_id=key,before=before[0][key],after=after[0][key],
+                before_digest=digest(canonical(snapshot(package,before,tick))),
+                state_digest=digest(canonical(snapshot(package,after,tick))))
+
+
+def plan(conn,binding,request,package):
+    actor,cid=request.actor_id,request.credit_id
+    require_active(conn,package,actor)
+    award=selected(conn,actor,cid)
+    if conn.execute("SELECT 1 FROM tycoon.system_award_specification WHERE credit_id=%s",(cid,)).fetchone():
+        raise StateError("award already specified")
+    spec=validate_spec(request.specification,award)
+    kind=resolve_kind(package,spec)
+    tick=binding["tick"]
+    source=uuid5(cid,"specification_delivery")
+    rid=request.context.request_id
+    e=spec["effect"]
+    deliver=lambda:None
+    if kind=="currency":
+        c=host_config(package)
+        balances={k:int(r["balance"]) for k,r in host_accounts(conn,c).items()}
+        event,settlement=cash.event(binding,c,source,rid,tick,"award",quantity(e["amount_minor"]),
+                                   cash.debt(conn,actor,c["currency"]))
+        delivery={"kind":kind,"cash":cash.plain(event)}
+        deliver=lambda:cash.apply(conn,event,settlement,balances)
+    elif kind=="mastery_floor":
+        before=read(conn,package,actor,tick)
+        after=mastery(package,before,e)
+        delivery=mastery_receipt(package,before,after,tick,e["definition_id"])
+        deliver=lambda:persist_transition(conn,rid,actor,EFFECT,source,tick,before,after)
+    else:
+        delivery={"kind":"pending_domain","reason":"required_domain_adapter_unavailable"}
+    row=dict(credit_id=cid,request_id=rid,actor_id=actor,tick=tick,specification=spec,
+             specification_digest=digest(canonical(spec)),
+             delivery_status="pending_adapter" if kind=="pending_domain" else "delivered",delivery=delivery)
+    def apply():
+        conn.execute("""INSERT INTO tycoon.system_award_specification
+            (credit_id,request_id,actor_id,tick,specification,specification_digest,delivery_status,delivery)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (cid,rid,actor,tick,Jsonb(spec),row["specification_digest"],row["delivery_status"],Jsonb(delivery)))
+        deliver()
+    return tick,True,{"kind":"host_award_specification","award_specification":public(row)},apply
+
+
+def verify(conn,binding,op,data,package):
+    actor,cid=data["actor_id"],UUID(data["credit_id"])
+    require_active(conn,package,actor)
+    spec=validate_spec(data["specification"],selected(conn,actor,cid))
+    kind=resolve_kind(package,spec)
+    tick=binding["tick"]
+    source=uuid5(cid,"specification_delivery")
+    rid=op["request_id"]
+    row=conn.execute("SELECT * FROM tycoon.system_award_specification WHERE credit_id=%s",(cid,)).fetchone()
+    if (not row or row["request_id"]!=rid or row["actor_id"]!=actor or row["tick"]!=tick
+        or row["specification"]!=spec or row["specification_digest"]!=digest(canonical(spec))
+        or row["delivery_status"]!=("pending_adapter" if kind=="pending_domain" else "delivered")
+        or public(row)!=op["receipt"]["award_specification"]):
+        raise StateError("award specification verification failed")
+    if conn.execute("SELECT 1 FROM tycoon.rng_draw WHERE request_id=%s",(rid,)).fetchone():
+        raise StateError("specification cannot reroll award")
+    apps=conn.execute("SELECT * FROM tycoon.progression_application WHERE request_id=%s",(rid,)).fetchall()
+    cash_rows=conn.execute("SELECT * FROM tycoon.system_cash_event WHERE request_id=%s",(rid,)).fetchall()
+    e=spec["effect"]
+    if kind=="currency":
+        c=host_config(package)
+        event,settlement=cash.event(binding,c,source,rid,tick,"award",quantity(e["amount_minor"]),
+                                   cash.debt(conn,actor,c["currency"],exclude_request=rid))
+        if apps or cash_rows!=[event] or row["delivery"]!={"kind":kind,"cash":cash.plain(event)}:
+            raise StateError("currency award verification failed")
+        cash.verify(conn,event,settlement)
+        for k,a in host_accounts(conn,c).items():
+            total=conn.execute("SELECT COALESCE(sum(delta),0) AS n FROM tycoon.posting WHERE account_id=%s",(k,)).fetchone()["n"]
+            if a["balance"]!=total:
+                raise StateError("currency award balance verification failed")
+    elif kind=="mastery_floor":
+        d=row["delivery"]
+        key=e["definition_id"]
+        after=read(conn,package,actor,tick)
+        before=tuple(v.copy() for v in after)
+        before[0][key]=d["before"]
+        if (cash_rows or apps!=[dict(source_id=source,request_id=rid,actor_id=actor,effect_id=EFFECT,tick=tick)]
+            or d!=mastery_receipt(package,before,after,tick,key) or mastery(package,before,e)!=after):
+            raise StateError("mastery award verification failed")
+    elif apps or cash_rows or row["delivery"]!={"kind":"pending_domain","reason":"required_domain_adapter_unavailable"}:
+        raise StateError("unsupported award applied prematurely")

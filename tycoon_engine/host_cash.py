@@ -25,7 +25,7 @@ def event(binding,c,source,request_id,tick,kind,gross,prior,available=0):
         settlement=dict(id=uuid5(binding["campaign_id"],canonical(["host_cash",str(source)])),
             request_id=request_id,kind="system_credit" if posted>0 else "system_debit",
             currency=c["currency"],payer=payer,recipient=recipient,amount=abs(posted),
-            purpose="host_daily_dividend" if kind=="daily" else "host_spending_adjustment",
+            purpose={"daily":"host_daily_dividend","spending":"host_spending_adjustment","award":"host_currency_award"}[kind],
             tick=tick,asset_id=None,original_id=None,external=False)
     row=dict(source_id=source,request_id=request_id,actor_id=c["actor_id"],currency=c["currency"],kind=kind,
              tick=tick,gross_minor=gross,posted_minor=posted,debt_before=prior,debt_after=after,

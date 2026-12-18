@@ -334,6 +334,26 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan_store(conn,s,request,self._package))
         return self.verify(request.context.request_id)
 
+    def specify_host_award(self,request):
+        from .host_specification import SpecifyHostAward,plan
+        if not isinstance(request,SpecifyHostAward):
+            raise StateError("unsupported award specification")
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def host_inventory(self,actor_id,limit=10,offset=0):
+        from .host_specification import inventory
+        from .host import require_active
+        if type(limit) is not int or not 1<=limit<=30 or type(offset) is not int or offset<0:
+            raise StateError("invalid inventory inspection bounds")
+        with self._connect() as conn:
+            self._readonly(conn)
+            s=self._binding(conn)
+            if s["verification_required"] is not None:
+                raise StateError("verification required")
+            require_active(conn,self._package,actor_id)
+            return {"revision":s["revision"],**inventory(conn,actor_id,limit,offset)}
+
     def claim_credit(self,request):
         from .host_draw import ClaimCredit,plan
         if not isinstance(request,ClaimCredit):
@@ -529,6 +549,9 @@ class CampaignStore:
             elif data["kind"]=="host_store_purchase":
                 from .host_choices import verify_store
                 verify_store(conn,s,op,data,self._package)
+            elif data["kind"]=="specify_host_award":
+                from .host_specification import verify
+                verify(conn,s,op,data,self._package)
             elif data["kind"]=="claim_credit":
                 from .host_draw import verify
                 verify(conn,s,op,data,self._package)

@@ -8,3 +8,5 @@ Daily sign-in supports retained credit or immediate committed draw through the s
 Direct MRC purchase/refund eligibility now accepts explicit independent consideration evidence, freezes the actual rate, and journals exact net XP, irreversible threshold crossings, points and same-currency obligations. Unclassified purchases retain their original pending terms; the resolution adapter, broader expenditure categories and evolution capability delivery are still outstanding. Daily dividends offset recoverable obligations. This remains development only.
 
 Voluntary guided ordinary mastery now uses actual current host rates, including the prospective rate after an opening composite purchase. No cultivation guidance adapter, independent earned XP or novel-definition registration is claimed.
+
+Committed non-attribute award specifications have immutable records. Current-currency and existing mastery floor adapters settle through the authoritative services; other exact specifications remain owed pending a domain adapter. Pending records are not usable assets. Novel definitions and pending delivery continuation remain launch gates.

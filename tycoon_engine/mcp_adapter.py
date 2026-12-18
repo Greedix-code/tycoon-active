@@ -188,7 +188,46 @@ class StorePurchaseAction(Objective):
     quantity: int
     attribute_id: Label | None = None
 
-SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DailySignInAction | StorePurchaseAction,Field(discriminator="kind")]
+class CurrencyAwardEffect(StrictModel):
+    kind: Literal["currency"]
+    currency: Label
+    amount_minor: Numeric
+
+class MasteryAwardEffect(StrictModel):
+    kind: Literal["mastery_floor"]
+    definition_id: Label
+    points: Numeric
+
+class PendingAwardEffect(StrictModel):
+    kind: Literal["pending_domain"]
+    domain: Label
+    definition: Narrative
+    magnitude: Narrative
+    requirements: Narrative
+
+class AwardSpecification(StrictModel):
+    name: Label
+    category: Label
+    rarity: Label
+    quantity: Numeric
+    unit: Label
+    scope: Narrative
+    intrinsic_significance: Narrative
+    conditions: Narrative
+    duration: Narrative
+    ownership: Narrative
+    compatibility: Narrative
+    activation: Label
+    access: Narrative
+    effect: Annotated[CurrencyAwardEffect | MasteryAwardEffect | PendingAwardEffect,Field(discriminator="kind")]
+
+class SpecifyHostAwardAction(Objective):
+    kind: Literal["specify_host_award"]
+    actor_id: Label
+    credit_id: Label
+    specification: AwardSpecification
+
+SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DailySignInAction | StorePurchaseAction | SpecifyHostAwardAction,Field(discriminator="kind")]
 
 class Develop(Objective):
     kind: Literal["develop"]
@@ -242,7 +281,7 @@ def build_test_server(game: Gameplay):
         return game.load()
 
     @server.tool(annotations=read)
-    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards","host","pending_awards"],
+    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards","host","pending_awards","host_inventory"],
                 subject: Label,limit: Limit=10,offset: Tick=0) -> dict:
         """Retrieve targeted GM campaign detail without changing state."""
         return game.inspect(topic,subject,limit,offset)
@@ -279,7 +318,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def system(ref: Reference,action: SystemAction) -> dict:
         """Resolve host awakening from verified evidence, owned credit claims, mission decisions, reward specifications and reward activation. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,StorePurchaseAction:game.host_store_purchase})
+        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,StorePurchaseAction:game.host_store_purchase,SpecifyHostAwardAction:game.specify_host_award})
 
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:
