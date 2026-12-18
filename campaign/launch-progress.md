@@ -21,3 +21,5 @@ Runtime definition/character checkpoint: reused the operation journal for immuta
 Source commit 09e9874b1764e6e8f32cb753e737cf3cc1ca1ce6; isolated test run 50206986122 succeeded (175/175, 92.199 s). No expansion closed.
 
 E1 actor checkpoint: immutable GM-only world actor registration via existing operation journal, world config overlay, authorized world dispatch, and focused replay/duplicate/authorization/restart regression. New regression pending. No new tables or modules. Agenda/tension registration and retirement remain open.
+
+E1 agenda checkpoint: authorized registration against existing agenda profiles, existing world_agenda table, independent verification and periodic advancement regression. Novel profile registration, tension registration and retirement remain open. Regression pending; restricted production grants remain part of launch preparation.

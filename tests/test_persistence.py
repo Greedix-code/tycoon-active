@@ -91,6 +91,7 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(status,progress,updated_request,reward_source) ON tycoon.milestone TO {}",
                 "GRANT INSERT ON tycoon.world_check TO {}",
                 "GRANT UPDATE(manifestation,resolved_request) ON tycoon.world_check TO {}",
+                "GRANT INSERT ON tycoon.world_agenda TO {}",
                 "GRANT UPDATE(progress) ON tycoon.world_agenda TO {}",
                 "GRANT UPDATE(stage,last_check,grievance) ON tycoon.world_tension TO {}",
                 "GRANT INSERT,UPDATE ON tycoon.actor_belief TO {}",
@@ -2066,6 +2067,40 @@ class PersistenceTest(unittest.TestCase):
                                          "Denied actor","Synthetic motive","fixture")
         self.assertEqual(result["reason"],"authority_denied")
         self.assertEqual(fresh.load()["revision"],1)
+
+    def test_runtime_world_agenda_authorized_registration(self):
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        from tycoon_engine.authority import bind_gm
+        self.seed_world()
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds)
+                VALUES ('synthetic-agenda-gm',%s,%s,%s)""",(self.role,self.identity,
+                ["register_world_agenda","advance_time"]))
+        gm=bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-agenda-gm")
+        action=dict(kind="register_world_agenda",agenda_id="synthetic.agenda",
+                    actor_id="broker",profile="broker_search",authority_ref="fixture")
+        async def run():
+            async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
+                scene=await self.mcp_result(client,"load",{})
+                ref=scene["next_context"]
+                result=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                self.assertEqual(result["status"],"verified")
+                self.assertEqual(result["outcome"]["world_agenda"]["progress"],0)
+                replay=await self.mcp_result(client,"world",{"ref":ref,"action":action})
+                self.assertEqual(replay["outcome"],result["outcome"])
+                duplicate=await self.mcp_result(client,"world",{"ref":result["next_context"],"action":action})
+                self.assertEqual(duplicate["status"],"rejected")
+                invalid=await self.mcp_result(client,"world",{"ref":result["next_context"],
+                    "action":{**action,"agenda_id":"invalid","actor_id":"unknown"}})
+                self.assertEqual(invalid["status"],"rejected")
+        asyncio.run(run())
+        fresh=bind_gm(self.runtime,self.identity,self.package,verified_principal="synthetic-agenda-gm")
+        result=fresh.advance_time(self.time_request(1,6))
+        agendas=result["receipt"]["world"]["agendas"]
+        self.assertEqual(next(a for a in agendas if a["id"]=="synthetic.agenda")["completed_tick"],6)
 
     def test_world_independent_agenda_without_justified_conflict(self):
         self.seed_world()

@@ -406,3 +406,43 @@ def verify_actor(conn,binding,op,data,package):
     if (op["receipt"].get("kind")!="runtime_world_actor"
         or op["receipt"].get("world_actor")!=actor):
         raise StateError("runtime world actor verification failed")
+
+
+@dataclass(frozen=True)
+class RegisterWorldAgenda:
+    context: Context
+    agenda_id: str
+    actor_id: str
+    profile: str
+    authority_ref: str
+
+    def payload(self):
+        return _payload(self,"register_world_agenda",agenda_id=text(self.agenda_id),
+                        actor_id=text(self.actor_id),profile=text(self.profile))
+
+
+def agenda_record(package,data):
+    row={"id":text(data["agenda_id"]),"actor_id":text(data["actor_id"]),
+         "profile":text(data["profile"]),"progress":0}
+    if any(len(row[k])>200 for k in ("id","actor_id","profile")):
+        raise StateError("invalid agenda identity")
+    list(agenda_terms(config(package),[row]))
+    return row
+
+
+def plan_agenda(conn,binding,request,package):
+    import json
+    row=agenda_record(package,json.loads(request.payload()))
+    if conn.execute("SELECT 1 FROM tycoon.world_agenda WHERE id=%s",(row["id"],)).fetchone():
+        raise StateError("world agenda already registered")
+    def apply():
+        conn.execute("INSERT INTO tycoon.world_agenda(id,actor_id,profile,progress) VALUES (%s,%s,%s,%s)",
+                     (row["id"],row["actor_id"],row["profile"],row["progress"]))
+    return binding["tick"],True,{"kind":"register_world_agenda","world_agenda":row},apply
+
+
+def verify_agenda(conn,binding,op,data,package):
+    expected=agenda_record(package,data)
+    actual=conn.execute("SELECT * FROM tycoon.world_agenda WHERE id=%s",(expected["id"],)).fetchone()
+    if actual!=expected or op["receipt"].get("world_agenda")!=expected:
+        raise StateError("world agenda verification failed")

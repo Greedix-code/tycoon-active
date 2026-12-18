@@ -363,7 +363,13 @@ class RegisterWorldActorAction(Objective):
     name: Label
     motive: Narrative
 
-WorldAction=Annotated[Develop | Manifest | RegisterWorldActorAction,Field(discriminator="kind")]
+class RegisterWorldAgendaAction(Objective):
+    kind: Literal["register_world_agenda"]
+    agenda_id: Label
+    actor_id: Label
+    profile: Label
+
+WorldAction=Annotated[Develop | Manifest | RegisterWorldActorAction | RegisterWorldAgendaAction,Field(discriminator="kind")]
 
 class Fact(Objective):
     kind: Literal["record_fact"]
@@ -443,7 +449,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:
         """Establish a world development or manifest a persisted directive. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Develop:game.develop_world,Manifest:game.manifest,RegisterWorldActorAction:game.register_world_actor})
+        return dispatch(ref,action,{Develop:game.develop_world,Manifest:game.manifest,RegisterWorldActorAction:game.register_world_actor,RegisterWorldAgendaAction:game.register_world_agenda})
 
     @server.tool(annotations=write)
     def narrative(ref: Reference,action: NarrativeAction) -> dict:
