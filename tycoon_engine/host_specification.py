@@ -81,6 +81,14 @@ def validate_spec(spec,award):
             or spec["activation"]!="manual" or spec["access"]!="system_custody"):
             raise StateError("physical lot requires owned nonliving goods and deliberate retrieval")
         label(e["condition"])
+    elif kind=="factual_entitlement":
+        if (set(e)!={"kind","entitlement_type","terms"}
+            or e["entitlement_type"] not in ("knowledge","service","access","capability")
+            or spec["ownership"]!="host"):
+            raise StateError("invalid factual entitlement")
+        label(e["terms"])
+        if award["category"] in ("currency","spiritual_currency","skill_mastery"):
+            raise StateError("factual entitlement cannot replace quantitative award")
     elif kind=="pending_domain":
         if set(e)!={"kind","domain","definition","magnitude","requirements"}:
             raise StateError("incomplete domain effect")
@@ -155,6 +163,8 @@ def resolve_kind(package,spec):
         return "character_effect"
     if e["kind"]=="physical_lot":
         return "physical_lot"
+    if e["kind"]=="factual_entitlement":
+        return "factual_entitlement"
     return "pending_domain"
 
 
@@ -234,6 +244,9 @@ def plan(conn,binding,request,package):
         title,lot=title_and_lot(actor,cid,rid,spec)
         delivery=award_receipt(title,lot)
         deliver=lambda:deliver_lot(conn,title,lot)
+    elif kind=="factual_entitlement":
+        delivery={"kind":kind,"entitlement_type":e["entitlement_type"],"terms":e["terms"],
+                  "exercise_status":"not_exercised"}
     else:
         delivery={"kind":"pending_domain","reason":"required_domain_adapter_unavailable"}
     row=dict(credit_id=cid,request_id=rid,actor_id=actor,tick=tick,specification=spec,
@@ -301,6 +314,10 @@ def verify(conn,binding,op,data,package):
         if apps or cash_rows or row["delivery"]!=award_receipt(title,lot):
             raise StateError("physical award delivery verification failed")
         verify_award(conn,title,lot)
+    elif kind=="factual_entitlement":
+        if apps or cash_rows or row["delivery"]!={"kind":kind,"entitlement_type":e["entitlement_type"],
+                "terms":e["terms"],"exercise_status":"not_exercised"}:
+            raise StateError("factual entitlement verification failed")
     elif apps or cash_rows or row["delivery"]!={"kind":"pending_domain","reason":"required_domain_adapter_unavailable"}:
         raise StateError("unsupported award applied prematurely")
 

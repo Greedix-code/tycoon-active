@@ -302,6 +302,11 @@ class MoveHostCustodyAction(Objective):
     direction: Literal["deposit","retrieve"]
     evidence_id: Label
 
+class FactualEntitlementAwardEffect(StrictModel):
+    kind: Literal["factual_entitlement"]
+    entitlement_type: Literal["knowledge","service","access","capability"]
+    terms: Narrative
+
 class PendingAwardEffect(StrictModel):
     kind: Literal["pending_domain"]
     domain: Label
@@ -323,7 +328,7 @@ class AwardSpecification(StrictModel):
     compatibility: Narrative
     activation: Label
     access: Narrative
-    effect: Annotated[CurrencyAwardEffect | MasteryAwardEffect | CharacterAwardEffect | PhysicalLotAwardEffect | PendingAwardEffect,Field(discriminator="kind")]
+    effect: Annotated[CurrencyAwardEffect | MasteryAwardEffect | CharacterAwardEffect | PhysicalLotAwardEffect | FactualEntitlementAwardEffect | PendingAwardEffect,Field(discriminator="kind")]
 
 class CompleteHostAwardAction(Objective):
     kind: Literal["complete_host_award"]

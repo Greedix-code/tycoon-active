@@ -529,6 +529,24 @@ class PersistenceTest(unittest.TestCase):
         with self.assertRaises(StateError):
             fresh.complete_host_award(CompleteHostAward(Context(self.identity,1,6,uuid4()),"protagonist",cid,"fixture"))
 
+    def test_module_initialization_tycoon_iii_factual_entitlement(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("knowledge")
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","fixture"))["receipt"]["award"]
+        spec=self.synthetic_spec(award,dict(kind="factual_entitlement",entitlement_type="knowledge",
+            terms="Synthetic authoritative knowledge"))
+        spec["ownership"]="host"
+        req=SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",UUID(award["credit_id"]),spec,"fixture")
+        result=store.specify_host_award(req)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(store.specify_host_award(req),result)
+        row=store.host_inventory("protagonist")["awards"][0]
+        self.assertEqual(row["delivery_status"],"delivered")
+        self.assertEqual(row["delivery"]["exercise_status"],"not_exercised")
+        self.assertEqual(row["specification"],spec)
+
     def test_module_initialization_tycoon_iii_specification_unsupported_preserves_entitlement(self):
         from tycoon_engine.host_draw import ClaimCredit
         from tycoon_engine.host_specification import SpecifyHostAward
