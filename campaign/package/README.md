@@ -6,11 +6,11 @@ This directory is **not an approved playable installation**. The package carries
 
 The copied engine plus this package have isolated test coverage for the opening profile and initial holdings, dormant/awakened host boundary, verified time and ordinary scheduling, existing economy and enterprise operations, GM-operable recurring contracts with arrears and read-only inspection, System credits/draws/store and typed reward continuation, dynamic registration of relevant characters and world records, and acquired cultivation methods, resources, foundations, breakthroughs and earned advancement. These paths are **development-verified**, not evidence of complete gameplay integration.
 
-The latest verified source is `f4c5e96fc3d18ab5c239ba576b3faf4788b25909` (2026-12-18). Isolated development CI [50321683506](https://github.com/Greedix-code/tycoon-active/actions/runs/50321683506) passed **195/195 tests** against disposable PostgreSQL 16.
+The latest verified source is `bf4206972a9d357f38f62146555e907cb7c1fd89` (2026-12-18). Isolated development CI [50322951915](https://github.com/Greedix-code/tycoon-active/actions/runs/50322951915) passed **196/196 tests** against disposable PostgreSQL 16.
 
 ## Outstanding before runtime validation or launch
 
-- Complete genuinely qualifying complex consideration and partial beneficial ownership. The common recurring wage/rent/contract mechanism is development-verified; outstanding terminated-contract arrears need a final collection route where applicable. Previously pending-purchase classification remains verified.
+- Complete genuinely qualifying complex consideration and partial beneficial ownership. The common recurring wage/rent/contract mechanism, including post-termination settlement of retained arrears, is development-verified. Previously pending-purchase classification remains verified.
 - Complete general objective/achievement and significant-event recognition, reusing existing journals.
 - Reconcile exact approved initial appointments, contracts, work commitments, permissions, authority and other campaign bindings.
 - Reconcile the **complete local SQL installation** (`sql/001_foundation.sql` through `sql/024_obligations.sql`), local schema identity, restricted grants and verified backup/restore compatibility.
