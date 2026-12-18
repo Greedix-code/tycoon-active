@@ -500,7 +500,7 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(read(c,package,"protagonist",0)[0]["business_finance"],"650")
         self.assertEqual(store.host_view("protagonist")["xp"],"0")
 
-    def test_pending_typed_award_completion(self):
+    def test_module_initialization_tycoon_iii_pending_typed_award_completion(self):
         from tycoon_engine.host_draw import ClaimCredit
         from tycoon_engine.host_specification import SpecifyHostAward,CompleteHostAward
         from tycoon_engine.progression import RegisterDefinition
