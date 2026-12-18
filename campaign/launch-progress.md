@@ -29,3 +29,7 @@ E1 novel agenda profile checkpoint: optional complete goal/increment/opportunity
 E1 tension checkpoint: authorized registration against existing conflict profiles, verified persistence and director participation regression. Novel conflict profiles and retirement/resolution remain open. Regression pending; no new tables.
 
 E1 novel conflict profile checkpoint: inline optional profile terms validated by existing director config, verified journal overlay, existing tension settlement and synthetic participation regression. Prior dynamic agenda and tension CI runs 50210337743 and 50210389686 succeeded. New regression pending. No schema changes.
+
+## Consolidated execution directive
+
+User approved six delivery batches: finish E1, then E2, E3, E4, E5, then campaign integration and launch preparation. Internal commits and isolated regressions are not user approval checkpoints. Reuse existing machinery; no new design phase, speculative extensions, or redesign of accepted mechanics. Implement only remaining approved requirements, test through existing authorized operations, and report batch completion or concrete blockers. Do not claim acceptance without regression evidence. Preserve discovery. Integrated runtime validation, deployment, initialization and gameplay remain separately authorized. This directive supersedes granular milestone reporting, not approved mechanical requirements.
