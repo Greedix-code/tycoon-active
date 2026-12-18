@@ -737,6 +737,8 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(pending["kind"],"host_offer")
         self.assertEqual(result["receipt"]["tick"],1440)
         self.assertEqual(pending["target"],2880)
+        self.assertIsNone(store.scene_context(visibility="player")["pending"])
+        self.assertNotIn("host_offer_candidates",store.scene_context(visibility="player"))
         self.assertEqual(len(result["receipt"]["host_daily"]["days"]),1)
         self.assertEqual(store.advance_time(req),result)
         with self.assertRaisesRegex(StateError,"specify all"):

@@ -163,8 +163,11 @@ def build(conn,binding,package,visibility="gm",limit=10,*,compact=False):
             current_appointments=[appointment(r,calendar) for r in current[:limit]],
             current_appointments_truncated=len(current)>limit)
         pending=conn.execute("SELECT id,kind,tick,target,appointment_id FROM tycoon.time_pending").fetchone()
-        # A private world directive's identity and intended outcome are not player data.
-        result["pending"]=pending if gm or not pending or pending["kind"]!="world" else {"kind":"world","tick":pending["tick"]}
+        # Private generation/manifestation work is not a player decision.
+        if not gm and pending and pending["kind"]=="host_offer":
+            result["pending"]=None
+        else:
+            result["pending"]=pending if gm or not pending or pending["kind"]!="world" else {"kind":"world","tick":pending["tick"]}
         if gm and not compact:
             acts=conn.execute("""SELECT id,end_tick,progress_n,progress_d FROM tycoon.activity
                 WHERE NOT halted AND start_tick<=%s AND end_tick>%s ORDER BY end_tick,id LIMIT %s""",

@@ -68,7 +68,8 @@ class Gameplay:
             result["required_decision"]={"id":pending["id"],"kind":pending["kind"],
                 "choices":["start"] if pending["kind"]=="appointment" else
                           ["manifest","continue"] if pending["kind"]=="world" else
-                          ["specify_offer","continue"] if pending["kind"]=="host_offer" else ["continue"]}
+                          (["register_host_offer"] if scene.get("host_offer_candidates",{}).get("candidates") else ["continue"])
+                          if pending["kind"]=="host_offer" else ["continue"]}
             if result["status"]=="verified":
                 result["status"]="blocked"
         return result
