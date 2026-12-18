@@ -26,7 +26,8 @@ def point_balance(conn,package,actor):
     daily=conn.execute("SELECT COALESCE(sum(points),0) AS n FROM tycoon.system_day WHERE actor_id=%s",(actor,)).fetchone()["n"]
     spent=conn.execute("SELECT COALESCE(sum(total_points),0) AS n FROM tycoon.system_store_purchase WHERE actor_id=%s",(actor,)).fetchone()["n"]
     minted=conn.execute("SELECT COALESCE(sum(points_minted),0) AS n FROM tycoon.system_spend_adjustment WHERE actor_id=%s",(actor,)).fetchone()["n"]
-    return int(c["sp"]+daily+minted-spent)
+    earned=conn.execute("SELECT COALESCE(sum(points_minted),0) AS n FROM tycoon.system_earned_xp WHERE actor_id=%s",(actor,)).fetchone()["n"]
+    return int(c["sp"]+daily+minted+earned-spent)
 
 
 def insert_credit(conn,credit):

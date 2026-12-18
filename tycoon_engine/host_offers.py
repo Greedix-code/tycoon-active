@@ -180,15 +180,15 @@ def terms(conn,binding,package,data,rid):
     return dict(id=source["id"],actor_id=actor,kind=source["kind"],objective_key=data["objective_key"],
                 objective=data["objective"],rank=data["rank"],predicate=p,deadline_tick=deadline,
                 offered_tick=tick,offered_request=rid,reward_class=klass,reward_quantity=n,
-                status="offered",decided_request=None)
+                status="offered",decided_request=None,completed_request=None)
 
 
 def plan_register(conn,binding,request,package):
     import json
     row=terms(conn,binding,package,json.loads(request.payload()),request.context.request_id)
     if conn.execute("""SELECT 1 FROM tycoon.system_offer WHERE id=%s OR
-        (actor_id=%s AND kind=%s AND objective_key=%s)""",
-        (row["id"],row["actor_id"],row["kind"],row["objective_key"])).fetchone():
+        (actor_id=%s AND kind=%s AND (objective_key=%s OR predicate=%s))""",
+        (row["id"],row["actor_id"],row["kind"],row["objective_key"],Jsonb(row["predicate"]))).fetchone():
         raise StateError("objective already registered")
     def apply():
         conn.execute("""INSERT INTO tycoon.system_offer

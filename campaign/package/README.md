@@ -14,3 +14,5 @@ Committed non-attribute award specifications have immutable records. Current-cur
 Host status and owned-asset appraisal have read-only verified projections, restricted to actual current host state/ownership. Broader awareness, inventory custody, monitoring and strategic utility adapters remain outstanding.
 
 Independent elapsed-day mission/opportunity checks now reserve contextual candidate authority. The seven-day fallback reserves rather than silently fabricates an objective; actual timely issuance is still a launch gate. Verified candidates can register immutable future skill-rank objectives with optional deadlines and voluntary decisions. Automatic completion, recognition, source-linked XP/rewards, other predicate adapters and major-event checks remain outstanding.
+
+Continuous earned skill-rank crossings and accepted matching objectives now have a source-linked XP/credit journal. Chronological host rates, daily dividends and refund reconciliation use actual crossing boundaries. Other independent progression sources, achievements, qualitative objectives, deadline expiry and timely creative offer issuance are not yet complete.

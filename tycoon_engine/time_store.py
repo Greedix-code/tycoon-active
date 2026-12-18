@@ -138,7 +138,10 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
             details["milestone_progress"]=timeline.milestones.summary()
     from .host_daily import plan as plan_daily
     daily_ticks=[e["tick"] for e in events if e["kind"]=="period_due" and handlers.get(e["source"])=="host_daily"]
-    daily_summary,daily_apply,scheduled_credits=plan_daily(conn,binding,package,request.context.request_id,daily_ticks,after.tick,projection=host_projection)
+    earned_summary,earned_apply=timeline.earned.result(len(daily_ticks))
+    if earned_summary is not None:
+        details["host_earned"]=earned_summary
+    daily_summary,daily_apply,scheduled_credits=plan_daily(conn,binding,package,request.context.request_id,daily_ticks,after.tick,projection=host_projection,earned=timeline.earned)
     if daily_summary is not None:
         details["host_daily"]=daily_summary
     from .host_offers import plan_checks
@@ -162,6 +165,8 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
     def apply():
         if progression_apply is not None:
             progression_apply()
+        if earned_apply is not None:
+            earned_apply()
         if daily_apply is not None:
             daily_apply()
         if offer_apply is not None:
@@ -219,6 +224,8 @@ def verify_time(conn,binding,op,data,package):
     handlers=period_handlers(package,state.periods)
     from .host_daily import verify as verify_daily
     daily_ticks=[e["tick"] for e in rows if e["kind"]=="period_due" and handlers.get(e["source"])=="host_daily"]
+    from .host_earned import verify as verify_earned
+    verify_earned(conn,binding,op,package,len(daily_ticks))
     verify_daily(conn,binding,op,package,daily_ticks)
     from .host_offers import verify_checks,STREAMS
     verify_checks(conn,binding,op,package,daily_ticks)

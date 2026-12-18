@@ -56,6 +56,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/015_system_spending.sql").read_text())
                 c.execute((ROOT/"sql/016_system_award_specification.sql").read_text())
                 c.execute((ROOT/"sql/017_system_offers.sql").read_text())
+                c.execute((ROOT/"sql/018_system_earned.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -92,8 +93,8 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp,xp_n,xp_d,xp_highwater) ON tycoon.system_host TO {}",
-                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification,tycoon.system_offer_check,tycoon.system_offer TO {}",
-                               "GRANT UPDATE(status,decided_request) ON tycoon.system_offer TO {}",
+                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification,tycoon.system_offer_check,tycoon.system_offer,tycoon.system_earned_xp TO {}",
+                               "GRANT UPDATE(status,decided_request,completed_request) ON tycoon.system_offer TO {}",
                                "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
             for grant in grants:
                 c.execute(sql.SQL(grant).format(sql.Identifier(self.role)))
@@ -571,6 +572,55 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual([r["day_index"] for r in rows if r["forced"]],[7,14])
         self.assertEqual(len(rows),28)
         self.assertEqual([r["day_index"] for r in rows if r["candidate"]],[7,14])
+
+    def test_module_initialization_tycoon_iii_automatic_mission_completion(self):
+        from tycoon_engine.host import AwakenHost
+        from tycoon_engine.host_offers import RegisterOffer,DecideOffer,purpose,choices
+        from tycoon_engine.rng import select
+        from tycoon_engine.scheduling import ScheduleActivity
+        from uuid import UUID
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind) VALUES ('vendor','vendor','vendor','MRC','ordinary')")
+            for n in range(10000):
+                seed=n.to_bytes(32,"big")
+                if select(seed,"system.offer.mission",0,purpose("protagonist",1,"mission"),choices("mission"))=="yes":
+                    c.execute("UPDATE tycoon.rng_seed SET seed=%s",(seed,))
+                    break
+            else:
+                self.fail("synthetic seed not found")
+        purchase=Payment(Context(self.identity,1,2,uuid4()),"purchase","protagonist.checking","vendor","MRC",500000,"synthetic_purchase","synthetic-authority",None,"synthetic-independent-consideration")
+        store.settle_payment(purchase)
+        store.advance_time(AdvanceTime(Context(self.identity,1,3,uuid4()),1440,"synthetic-authority"))
+        mission=next(r for r in store.host_offers("protagonist",pending=True)["candidates"] if r["kind"]=="mission")
+        reg=RegisterOffer(Context(self.identity,1,4,uuid4()),"protagonist",UUID(mission["id"]),
+            "synthetic-study","Reach a future defined mastery rank.","moderate",
+            {"kind":"skill_rank","definition_id":"business_finance","rank_id":"proficient"},None,"synthetic-authority")
+        store.register_host_offer(reg)
+        store.decide_host_offer(DecideOffer(Context(self.identity,1,5,uuid4()),"protagonist",UUID(mission["id"]),"accept","synthetic-authority"))
+        store.schedule(ScheduleActivity(Context(self.identity,1,6,uuid4()),"guided_practice_business_finance","protagonist",1440,1350,"synthetic-authority"))
+        req=AdvanceTime(Context(self.identity,1,7,uuid4()),2880,"synthetic-authority")
+        result=store.advance_time(req)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual([r["track"] for r in result["receipt"]["host_earned"]["events"]],["mastery","mission"])
+        self.assertEqual([r["tick"] for r in result["receipt"]["host_earned"]["events"]],[2790,2790])
+        self.assertEqual(store.host_view("protagonist")["xp"],"11")
+        self.assertEqual(store.host_view("protagonist")["level"],"2")
+        self.assertEqual(store.host_view("protagonist")["sp"],"131")
+        self.assertEqual(store.host_view("protagonist")["credits"]["standard"],10)
+        self.assertEqual(store.host_offers("protagonist")["offers"][0]["status"],"completed")
+        self.assertEqual(result["receipt"]["host_daily"]["dividend_minor"],"2000000")
+        self.assertEqual(store.advance_time(req),result)
+        # A subsequent refund reconciles both independent and spending XP.
+        refund=Refund(Context(self.identity,1,8,uuid4()),purchase.context.request_id,500000,"synthetic-return")
+        store.settle_payment(refund)
+        self.assertEqual(store.host_view("protagonist")["xp"],"6")
+        self.assertEqual(store.host_view("protagonist")["level"],"2")
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:

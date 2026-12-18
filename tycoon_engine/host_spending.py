@@ -145,7 +145,9 @@ def verify(conn,binding,op,data,package,source,later_deltas):
     if rule["classification"]!="eligible":
         if record or "cash" in receipt:
             raise StateError("unclassified consideration credited")
-        if source["kind"]=="purchase" and freeze_plain(freeze(conn,c,package,source,data.get("eligibility_ref"),state(h)))!=receipt["classification"]:
+        earned=conn.execute("SELECT before_state FROM tycoon.system_earned_xp WHERE request_id=%s ORDER BY ordinal LIMIT 1",(op["request_id"],)).fetchone()
+        opening=earned["before_state"] if earned else state(h)
+        if source["kind"]=="purchase" and freeze_plain(freeze(conn,c,package,source,data.get("eligibility_ref"),opening))!=receipt["classification"]:
             raise StateError("host classification changed")
         return
     gross,xp=adjustment(conn,source,rule)
@@ -162,11 +164,17 @@ def verify(conn,binding,op,data,package,source,later_deltas):
     # Reconstruct prior net XP from independent source-linked entries.
     prior_xp=sum((Fraction(r["xp_delta"]) for r in conn.execute(
         "SELECT xp_delta FROM tycoon.system_spend_adjustment WHERE actor_id=%s AND source_id<>%s",(c["actor_id"],source["id"])).fetchall()),Fraction())
+    from .host_earned import recognized
+    prior_xp+=recognized(conn,c["actor_id"],op["request_id"])[0]
     if prior_xp!=Fraction(before["xp"]):
         raise StateError("host XP source reconciliation failed")
     actual=state(h)
     daily=int(conn.execute("SELECT COALESCE(sum(points),0) AS n FROM tycoon.system_day WHERE request_id=%s",(op["request_id"],)).fetchone()["n"])
-    actual["sp"]=str(int(actual["sp"])-daily)
+    earned=conn.execute("SELECT before_state FROM tycoon.system_earned_xp WHERE request_id=%s ORDER BY ordinal LIMIT 1",(op["request_id"],)).fetchone()
+    if earned:
+        actual=earned["before_state"]
+    else:
+        actual["sp"]=str(int(actual["sp"])-daily)
     if actual!=after:
         raise StateError("host progression state verification failed")
     from .host_choices import point_balance
@@ -180,6 +188,6 @@ def verify(conn,binding,op,data,package,source,later_deltas):
     if receipt["cash"]!=cash.plain(row) or receipt["balances"]!={k:str(v) for k,v in final.items()}:
         raise StateError("host spending balance verification failed")
     cash.verify(conn,row,settlement)
-    actual_unlocks=conn.execute("SELECT stage,threshold_level,status FROM tycoon.system_evolution_unlock WHERE request_id=%s ORDER BY stage",(op["request_id"],)).fetchall()
+    actual_unlocks=conn.execute("SELECT stage,threshold_level,status FROM tycoon.system_evolution_unlock WHERE request_id=%s AND stage<=%s ORDER BY stage",(op["request_id"],int(after["evolution"]))).fetchall()
     if actual_unlocks!=[dict(stage=i,threshold_level=n,status="pending_adapter") for i,n in enumerate(unlocks,int(before["evolution"])+1)]:
         raise StateError("host evolution entitlement verification failed")

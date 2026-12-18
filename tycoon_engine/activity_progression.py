@@ -72,6 +72,8 @@ class Timeline:
         self.sources=set()
         self.host_projection=host_projection
         self.guided_host=None
+        from .host_earned import EarnedPlan
+        self.earned=EarnedPlan(conn,binding,request_id,package,host_projection)
         from .milestones import MilestonePlan
         self.milestones=MilestonePlan(conn,binding,request_id,package)
 
@@ -139,8 +141,8 @@ class Timeline:
                 h=self.guided_host
                 if h["status"]!="active" or h["actor_id"]!=actor:
                     raise StateError("guided mastery requires an active host")
-                if self.host_projection and "after" in self.host_projection:
-                    h=self.host_projection["after"]
+                if self.earned.actor==actor:
+                    h=self.earned.current
                 factor=3+Fraction(int(h["level"])-1,5)+2*int(h["evolution"])
                 for key in policy["outputs"]:
                     rates[key]*=factor
@@ -185,6 +187,12 @@ class Timeline:
             for k,v in rates.items():
                 base=exact(values[k])
                 d=self.defs[k]
+                if actor==self.earned.actor and d["kind"]=="skill" and v>0:
+                    for rank in d.get("ranks",()):
+                        threshold=exact(rank["at"])
+                        if base<threshold:
+                            boundary=min(boundary,tick+ceil((threshold-base)/v))
+                            break
                 if v<0 and "min" in d:
                     boundary=min(boundary,tick+floor((base-exact(d["min"]))/(-v)))
                 elif v>0 and "max" in d:
@@ -234,6 +242,7 @@ class Timeline:
             source=uuid5(self.binding["campaign_id"],canonical(["continuous",interval]))
             self.intervals.append({"source_id":str(source),**interval})
             self.record(actor,CONTINUOUS,source,boundary,before,after,ranks)
+            self.earned.cross(actor,source,boundary,before,after,self.defs)
 
     def result(self,end_tick):
         if not self.writes:

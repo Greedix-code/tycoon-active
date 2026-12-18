@@ -36,10 +36,11 @@ def day_index(awakening_tick,tick):
     return (tick-awakening_tick)//INTERVAL
 
 
-def rows(binding,c,d,h,request_id,ticks,prior):
-    amount=d["reference_minor"]*d["dividend_u"]*int(h["level"])*2**int(h["evolution"])
+def rows(binding,c,d,h,request_id,ticks,prior,*,rates_at=None):
     result=[]
     for ordinal,tick in enumerate(ticks):
+        rate_state=rates_at(tick) if rates_at else h
+        amount=d["reference_minor"]*d["dividend_u"]*int(rate_state["level"])*2**int(rate_state["evolution"])
         day,rem=divmod(tick-h["awakening_tick"],INTERVAL)
         if day<=0 or rem:
             raise StateError("invalid host daily boundary")
@@ -49,7 +50,7 @@ def rows(binding,c,d,h,request_id,ticks,prior):
         event,cash=cash_domain.event(binding,c,source,request_id,tick,"daily",amount,prior)
         prior=event["debt_after"]
         record=dict(actor_id=c["actor_id"],day_index=day,tick=tick,request_id=request_id,
-                    level=int(h["level"]),evolution=int(h["evolution"]),dividend_minor=amount,
+                    level=int(rate_state["level"]),evolution=int(rate_state["evolution"]),dividend_minor=amount,
                     points=d["points"],credit_id=credit["id"],settlement_id=cash["id"] if cash else None)
         result.append((record,credit,cash,event))
     return result
@@ -70,7 +71,7 @@ def expected_ticks(h,opening,ending):
     return [at+day*INTERVAL for day in range(first,last+1)]
 
 
-def plan(conn,binding,package,request_id,ticks,ending,*,projection=None):
+def plan(conn,binding,package,request_id,ticks,ending,*,projection=None,earned=None):
     d=config(package)
     if d is None:
         if ticks:
@@ -89,7 +90,10 @@ def plan(conn,binding,package,request_id,ticks,ending,*,projection=None):
     if projection and "after" in projection:
         h={**h,**{k:int(projection["after"][k]) for k in ("level","evolution","sp")}}
         prior_debt=int(projection["cash"]["debt_after"])
-    entries=rows(binding,c,d,h,request_id,ticks,prior_debt)
+    rates_at=earned.at if earned is not None and earned.rows else None
+    if rates_at:
+        h={**h,**{k:int(earned.current[k]) for k in ("level","evolution","sp")}}
+    entries=rows(binding,c,d,h,request_id,ticks,prior_debt,rates_at=rates_at)
     prior=conn.execute("SELECT count(*) AS n FROM tycoon.system_day WHERE actor_id=%s",(c["actor_id"],)).fetchone()["n"]
     if prior!=entries[0][0]["day_index"]-1:
         raise StateError("missing or repeated host daily accrual")
@@ -139,7 +143,11 @@ def verify(conn,binding,op,package,ticks):
     opening_spend=op["receipt"].get("host_spending",{})
     if "cash" in opening_spend:
         prior=int(opening_spend["cash"]["debt_after"])
-    entries=rows(binding,c,d,h,op["request_id"],ticks,prior)
+    earned=conn.execute("""SELECT tick,before_state,after_state FROM tycoon.system_earned_xp
+        WHERE request_id=%s ORDER BY ordinal""",(op["request_id"],)).fetchall()
+    def rate_at(tick):
+        return next((r["after_state"] for r in reversed(earned) if r["tick"]<=tick),earned[0]["before_state"])
+    entries=rows(binding,c,d,h,op["request_id"],ticks,prior,rates_at=rate_at if earned else None)
     if ([plain(r) for r in records]!=[plain(r) for r,_,_,_ in entries]
         or [_serial(r) for r in actual_cash]!=[_serial(s) for _,_,s,_ in entries if s]):
         raise StateError("host daily settlement verification failed")
