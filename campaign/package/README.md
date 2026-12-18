@@ -6,11 +6,11 @@ This directory is **not an approved playable installation**. The package carries
 
 The copied engine plus this package have isolated test coverage for the opening profile and initial holdings, dormant/awakened host boundary, verified time and ordinary scheduling, existing economy and enterprise operations, System credits/draws/store and typed reward continuation, dynamic registration of relevant characters and world records, and acquired cultivation methods, resources, foundations, breakthroughs and earned advancement. These paths are **development-verified**, not evidence of complete gameplay integration.
 
-The latest verified source is `ba2ea46e59c42972030aa67ce65073a8f2be87fc` (2026-12-18). Isolated development CI [50309322370](https://github.com/Greedix-code/tycoon-active/actions/runs/50309322370) passed **192/192 tests** against disposable PostgreSQL 16.
+The latest verified source is `5bb43b175974675f6074bd803d928df16c29193b` (2026-12-18). Isolated development CI [50318319533](https://github.com/Greedix-code/tycoon-active/actions/runs/50318319533) passed **193/193 tests** against disposable PostgreSQL 16.
 
 ## Outstanding before runtime validation or launch
 
-- Complete recurring economic obligations, real qualifying consideration/partial ownership and pending spending classification correction.
+- Complete recurring economic obligations, genuinely qualifying complex consideration, and partial beneficial ownership. Previously pending-purchase classification and settlement have a verified isolated correction route.
 - Complete general objective/achievement and significant-event recognition, reusing existing journals.
 - Reconcile exact approved initial appointments, contracts, work commitments, permissions, authority and other campaign bindings.
 - Reconcile the **complete local SQL installation** (`sql/001_foundation.sql` through `sql/023_system_resource_store.sql`), local schema identity, restricted grants and verified backup/restore compatibility.
