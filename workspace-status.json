@@ -47,14 +47,14 @@
     "targets_closed": 0,
     "total_targets": 9,
     "latest_verified_development_test": {
-      "commit": "5bb43b175974675f6074bd803d928df16c29193b",
-      "run": 50318319533,
-      "passed": 193,
-      "total": 193
+      "commit": "f4c5e96fc3d18ab5c239ba576b3faf4788b25909",
+      "run": 50321683506,
+      "passed": 195,
+      "total": 195
     },
-    "latest_source_commit": "5bb43b175974675f6074bd803d928df16c29193b",
+    "latest_source_commit": "f4c5e96fc3d18ab5c239ba576b3faf4788b25909",
     "latest_source_test": {
-      "run": 50318319533,
+      "run": 50321683506,
       "status": "completed",
       "conclusion": "success"
     },
@@ -78,12 +78,12 @@
     "shared_character_effect": "verified",
     "runtime_definition_registration": "verified",
     "runtime_world_actor_registration": "verified",
-    "latest_verified_commit": "5bb43b175974675f6074bd803d928df16c29193b",
-    "latest_verified_run": 50318319533,
+    "latest_verified_commit": "f4c5e96fc3d18ab5c239ba576b3faf4788b25909",
+    "latest_verified_run": 50321683506,
     "checklist": {
       "total": 56,
-      "resolved": 9,
-      "unresolved": 47,
+      "resolved": 11,
+      "unresolved": 45,
       "record": "campaign/launch-progress.md"
     }
   }
