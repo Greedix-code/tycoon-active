@@ -251,9 +251,9 @@ class Gameplay:
         return self._execute(ref,lambda c:BuyResource(c,actor_id,offer_id,terms_digest,quantity,authority_ref),
                              self.store.buy_host_resource)
 
-    def use_host_resource(self,ref,actor_id,asset_id,quantity,evidence_id,authority_ref):
+    def use_host_resource(self,ref,actor_id,asset_id,quantity,evidence_id,authority_ref,method_id=None):
         from .host_resources import UseResource
-        return self._execute(ref,lambda c:UseResource(c,actor_id,asset_id,quantity,identity(evidence_id),authority_ref),
+        return self._execute(ref,lambda c:UseResource(c,actor_id,asset_id,quantity,identity(evidence_id),authority_ref,method_id),
                              self.store.use_host_resource)
 
     def move_host_custody(self,ref,actor_id,asset_id,direction,evidence_id,authority_ref):

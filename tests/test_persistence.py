@@ -1227,6 +1227,44 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(read(c,package,"protagonist",0)[0]["business_finance"],"653")
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
 
+    def test_module_initialization_cultivation_resource_conversion(self):
+        from tycoon_engine.host_resources import RegisterResource,BuyResource,UseResource
+        from tycoon_engine.host_custody import MoveCustody
+        from tycoon_engine.progression import RegisterDefinition,ApplyEffect
+        from dataclasses import replace
+        package,store=self.initialize_draw_fixture(False)
+        def ctx():
+            return Context(self.identity,1,store.load()["revision"],uuid4())
+        def register(key,kind,**kw):
+            store.register_definition(RegisterDefinition(ctx(),key,kind,key,"Synthetic fixture",[],"fixture",**kw))
+        register("synthetic.instruction","knowledge")
+        register("synthetic.learn","method",changes=[dict(definition="synthetic.instruction",action="grant")])
+        register("synthetic.convert","cultivation_method",continuous={
+            "knowledge":"synthetic.instruction","rates":{"cultivation_refinement":"1/6"},
+            "rate_policy":{"kind":"cultivation","definition":"WILL","outputs":["cultivation_refinement"]},
+            "system_guided":True,"resource_yield":"1/2"})
+        reg=RegisterResource(ctx(),"protagonist","synthetic.elixir","Synthetic resource","common","unit",
+            "cultivation_refinement","7/3","intact","Compatible use",False,"fixture")
+        offer=store.register_host_resource(reg)["receipt"]["resource_offer"]
+        lot=store.buy_host_resource(BuyResource(ctx(),"protagonist",offer["id"],offer["terms_digest"],2,"fixture"))["receipt"]["resource_purchase"]["lot"]
+        aid=lot["asset_id"]
+        ev=RecordFact(ctx(),"Synthetic local placement.","player","fixture")
+        store.record_fact(ev)
+        store.move_host_custody(MoveCustody(ctx(),"protagonist",aid,"retrieve",ev.context.request_id,"fixture"))
+        ev=RecordFact(ctx(),"Synthetic compatible resource use.","player","fixture")
+        store.record_fact(ev)
+        use=UseResource(ctx(),"protagonist",aid,2,ev.context.request_id,"fixture","synthetic.convert")
+        with self.assertRaisesRegex(StateError,"learned compatible"):
+            store.use_host_resource(use)
+        store.apply_progression(ApplyEffect(ctx(),"protagonist","synthetic.learn",uuid4(),"fixture"))
+        use=replace(use,context=ctx())
+        result=store.use_host_resource(use)
+        self.assertEqual(result["receipt"]["resource_use"]["use"]["points_delta"],"14/3")
+        self.assertEqual(result["receipt"]["resource_use"]["lot"]["custody"],"consumed")
+        self.assertEqual(store.use_host_resource(use),result)
+        self.assertEqual(store.character_view("protagonist")["base"]["cultivation_refinement"],"14/3")
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+
     def test_module_initialization_tycoon_iii_unique_resource_offer(self):
         from tycoon_engine.host_resources import RegisterResource,BuyResource
         from dataclasses import replace

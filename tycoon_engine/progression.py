@@ -384,7 +384,8 @@ def definition_terms(data):
         d.update(initial="0",min="0")
     if kind=="cultivation_method":
         c=data.get("continuous")
-        if not isinstance(c,dict) or set(c)!={"knowledge","rates","rate_policy","system_guided"}:
+        if (not isinstance(c,dict) or not {"knowledge","rates","rate_policy","system_guided"}<=set(c)
+            or set(c)-{"knowledge","rates","rate_policy","system_guided","resource_yield"}):
             raise StateError("invalid cultivation method terms")
         p=c["rate_policy"]
         if (not isinstance(p,dict) or set(p)!={"kind","definition","outputs"} or p["kind"]!="cultivation"
@@ -398,6 +399,11 @@ def definition_terms(data):
         d["continuous"]={"knowledge":text(c["knowledge"]),"rates":rates,
                          "rate_policy":{"kind":"cultivation","definition":text(p["definition"]),"outputs":[output]},
                          "system_guided":c["system_guided"]}
+        if "resource_yield" in c:
+            y=exact(c["resource_yield"])
+            if y<=0:
+                raise StateError("positive resource conversion yield required")
+            d["continuous"]["resource_yield"]=str(y)
     elif data.get("continuous") is not None:
         raise StateError("continuous terms require cultivation method")
     if kind=="cultivation_realm":

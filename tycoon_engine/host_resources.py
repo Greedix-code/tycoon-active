@@ -70,8 +70,12 @@ class RegisterResource:
 def offer_terms(package,data,rid,tick):
     d=definitions(package)[0].get(data["skill_id"],{})
     value=exact(data["points_per_unit"])
-    if d.get("kind")!="skill" or value<=0 or str(value)!=data["points_per_unit"]:
-        raise StateError("resource requires exact defined skill effect")
+    if d.get("kind") not in ("skill","resource") or value<=0 or str(value)!=data["points_per_unit"]:
+        raise StateError("resource requires exact defined progression effect")
+    if d["kind"]=="resource" and not any(m.get("rate_policy",{}).get("kind")=="cultivation"
+        and data["skill_id"] in m["rate_policy"]["outputs"] and "resource_yield" in m
+        for m in package.configuration["progression"].get("methods",{}).values()):
+        raise StateError("resource requires registered cultivation conversion")
     row=dict(id=data["offer_id"],actor_id=data["actor_id"],request_id=rid,tick=tick,
         **{k:data[k] for k in ("name","rarity","unit","skill_id","points_per_unit","condition","requirements","unique_item")},
         unit_price=unit_price(package,data["rarity"]))
@@ -145,7 +149,7 @@ def purchase_terms(conn,binding,package,data,rid):
     purchase=dict(request_id=rid,actor_id=actor,tick=binding["tick"],item=item,quantity=q,
                   unit_price=price,total_points=q*price,attribute_id=None)
     aid="store."+str(uuid5(rid,"physical_lot"))
-    title=dict(id=aid,owner_id=actor,name=offer["name"],category="skill_resource",
+    title=dict(id=aid,owner_id=actor,name=offer["name"],category=("cultivation_resource" if definitions(package)[0][offer["skill_id"]]["kind"]=="resource" else "skill_resource"),
                valuation_currency=None,valuation_minor=None,valuation_tick=None,valuation_source=None)
     lot=dict(asset_id=aid,credit_id=None,store_request=rid,quantity=q,unit=offer["unit"],
         condition=offer["condition"],custody="system",location_id=None,updated_request=rid)
@@ -197,12 +201,16 @@ class UseResource:
     quantity: int
     evidence_id: UUID
     authority_ref: str
+    method_id: str | None = None
 
     def payload(self):
         if not isinstance(self.evidence_id,UUID):
             raise StateError("invalid resource use evidence")
-        return _payload(self,"use_host_resource",actor_id=label(self.actor_id),asset_id=label(self.asset_id),
+        fields=dict(actor_id=label(self.actor_id),asset_id=label(self.asset_id),
                         quantity=str(positive(self.quantity)),evidence_id=str(self.evidence_id))
+        if self.method_id is not None:
+            fields["method_id"]=label(self.method_id)
+        return _payload(self,"use_host_resource",**fields)
 
 
 def use_terms(conn,binding,package,data,revision):
@@ -238,10 +246,45 @@ def apply_effect(package,before,key,delta):
     return after
 
 
+def conversion_delta(conn,package,data,offer,before,q):
+    key=offer["skill_id"]
+    delta=exact(offer["points_per_unit"])*q
+    method_id=data.get("method_id")
+    if definitions(package)[0][key]["kind"]=="skill":
+        if method_id is not None:
+            raise StateError("fixed skill grants cannot use cultivation assistance")
+        return delta
+    method=package.configuration["progression"].get("methods",{}).get(method_id,{})
+    if (method.get("rate_policy",{}).get("kind")!="cultivation" or key not in method["rate_policy"]["outputs"]
+        or "resource_yield" not in method or method.get("knowledge") not in before[2]):
+        raise StateError("learned compatible resource conversion method required")
+    from .breakthrough import rules,eligible
+    if any(rule.get("cultivation",{}).get("refinement")==key and eligible(before,rule)
+           for rule in rules(package).values()):
+        raise StateError("cultivation breakthrough decision required before further conversion")
+    delta*=exact(method["resource_yield"])
+    if method.get("system_guided"):
+        from .advancement_rate import guided_multiplier
+        h=host_read(conn,package,data["actor_id"])
+        delta*=guided_multiplier("cultivation",int(h["level"]),int(h["evolution"]))
+    return delta
+
+
+def converted_state(package,before,key,delta,rid,tick):
+    after=apply_effect(package,before,key,delta)
+    if definitions(package)[0][key]["kind"]=="resource":
+        from .breakthrough import cultivation_minor_changes
+        from .progression import apply_changes
+        changes=cultivation_minor_changes(package,after,key)
+        if changes:
+            after,_=apply_changes(package,after,changes,rid,tick)
+    return after
+
+
 def use_record(binding,actor,lot,offer,eid,rid,q,before,after,package):
     return dict(request_id=rid,actor_id=actor,asset_id=lot["asset_id"],evidence_id=eid,tick=binding["tick"],
         quantity=q,before_quantity=int(lot["quantity"]),skill_id=offer["skill_id"],
-        points_delta=str(exact(offer["points_per_unit"])*q),
+        points_delta=str(exact(after[0][offer["skill_id"]])-exact(before[0][offer["skill_id"]])) ,
         before_digest=digest(canonical(snapshot(package,before,binding["tick"]))),
         after_digest=digest(canonical(snapshot(package,after,binding["tick"]))))
 
@@ -270,7 +313,8 @@ def plan_use(conn,binding,request,package):
         raise StateError("resource use evidence already used")
     rid=request.context.request_id
     before=read(conn,package,request.actor_id,binding["tick"])
-    after=apply_effect(package,before,offer["skill_id"],exact(offer["points_per_unit"])*q)
+    delta=conversion_delta(conn,package,data,offer,before,q)
+    after=converted_state(package,before,offer["skill_id"],delta,rid,binding["tick"])
     record=use_record(binding,request.actor_id,lot,offer,eid,rid,q,before,after,package)
     remaining=after_lot(lot,q,rid)
     def apply():
@@ -281,7 +325,10 @@ def plan_use(conn,binding,request,package):
         conn.execute("""UPDATE tycoon.system_physical_lot SET quantity=%(quantity)s,custody=%(custody)s,
             location_id=%(location_id)s,updated_request=%(updated_request)s WHERE asset_id=%(asset_id)s""",remaining)
         persist_transition(conn,rid,request.actor_id,EFFECT,rid,binding["tick"],before,after)
-    return binding["tick"],True,{"kind":"host_resource_use","resource_use":use_public(record,remaining)},apply
+    receipt={"kind":"host_resource_use","resource_use":use_public(record,remaining)}
+    if data.get("method_id") is not None:
+        receipt["conversion_before"]={k:v for k,v in before[0].items() if v!=after[0][k]}
+    return binding["tick"],True,receipt,apply
 
 
 def verify_use(conn,binding,op,data,package):
@@ -297,12 +344,18 @@ def verify_use(conn,binding,op,data,package):
     after=read(conn,package,data["actor_id"],binding["tick"])
     before=tuple(v.copy() for v in after)
     key=offer["skill_id"]
-    delta=exact(offer["points_per_unit"])*q
-    before[0][key]=str(exact(after[0][key])-delta)
+    if data.get("method_id") is not None:
+        prior=op["receipt"].get("conversion_before",{})
+        if key not in prior or set(prior)-set(before[0]):
+            raise StateError("missing conversion opening values")
+        before[0].update(prior)
+    else:
+        before[0][key]=str(exact(after[0][key])-exact(offer["points_per_unit"])*q)
+    delta=conversion_delta(conn,package,data,offer,before,q)
     record=use_record(binding,data["actor_id"],prior_lot,offer,eid,rid,q,before,after,package)
     apps=conn.execute("SELECT * FROM tycoon.progression_application WHERE request_id=%s",(rid,)).fetchall()
     if (row!=record or q>prior_lot["quantity"] or after_lot(prior_lot,q,rid)!=lot
-        or apply_effect(package,before,key,delta)!=after
+        or converted_state(package,before,key,delta,rid,binding["tick"])!=after
         or apps!=[dict(source_id=rid,request_id=rid,actor_id=data["actor_id"],effect_id=EFFECT,tick=binding["tick"])]
         or op["receipt"]["resource_use"]!=use_public(record,lot)):
         raise StateError("resource use verification failed")

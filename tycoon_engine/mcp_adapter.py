@@ -254,6 +254,7 @@ class UseHostResourceAction(Objective):
     asset_id: Label
     quantity: int
     evidence_id: Label
+    method_id: Label | None = None
 
 class StorePurchaseAction(Objective):
     kind: Literal["host_store_purchase"]
