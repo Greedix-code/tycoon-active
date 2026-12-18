@@ -237,6 +237,13 @@ class CampaignStore:
         self._commit_payment(request)
         return self.verify(request.context.request_id)
 
+    def resolve_spending(self,request):
+        from .host_spending import ResolvePendingSpending,plan_resolution
+        if not isinstance(request,ResolvePendingSpending):
+            raise StateError("unsupported spending resolution")
+        self._commit(request,lambda conn,s:plan_resolution(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
     def exchange(self,request):
         from .exchange import Exchange,plan
         if not isinstance(request,Exchange):
@@ -690,6 +697,9 @@ class CampaignStore:
             elif data["kind"] in ("payment","refund"):
                 from .economy import verify_economy
                 verify_economy(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="resolve_spending":
+                from .host_spending import verify_resolution
+                verify_resolution(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="exchange":
                 from .exchange import verify
                 verify(conn,s,op,data,self._runtime_package(conn))

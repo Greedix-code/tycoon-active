@@ -1,15 +1,72 @@
-"""Direct settled purchase/refund adapter. Actual independence evidence is required.
+"""Frozen spending eligibility, direct settlement and evidence-backed correction.
 
-Ambiguous or unsupported consideration is durably recorded as pending; this
-slice does not guess beneficial interest or automatically settle pending cases.
+The original purchase receipt and rate never change. Pending classification can
+be resolved with a separate verified GM operation and a source-linked adjustment.
 """
 from fractions import Fraction
+from dataclasses import dataclass
+from uuid import UUID
 from psycopg.types.json import Jsonb
-from .persistence import StateError
+from .persistence import StateError, _payload
 from .host import config as host_config,read as host_read,host_accounts
 from .host_progress import state,advance
 from . import host_cash as cash
 
+
+
+@dataclass(frozen=True)
+class ResolvePendingSpending:
+    context: object
+    purchase_id: UUID
+    classification: str
+    evidence_ref: str
+    authority_ref: str
+
+    def payload(self):
+        if not isinstance(self.purchase_id,UUID) or self.classification not in ("eligible","excluded"):
+            raise StateError("invalid spending resolution")
+        if not isinstance(self.evidence_ref,str) or not self.evidence_ref.strip():
+            raise StateError("spending resolution requires evidence")
+        return _payload(self,"resolve_spending",purchase_id=str(self.purchase_id),
+                        classification=self.classification,evidence_ref=self.evidence_ref)
+
+
+def resolution(conn,purchase_id,*,prior_to=None):
+    """Return the committed later decision, optionally as of a historical revision."""
+    row=conn.execute("""SELECT receipt,result_revision FROM tycoon.operation
+        WHERE verified AND receipt->>'kind'='resolve_spending'
+        AND receipt->>'purchase_id'=%s ORDER BY result_revision DESC LIMIT 1""",
+        (str(purchase_id),)).fetchone()
+    if row and (prior_to is None or row["result_revision"]<prior_to):
+        return row["receipt"]
+    return None
+
+
+def effective(conn,rule,purchase_id,*,prior_to=None):
+    result=dict(rule)
+    settled=resolution(conn,purchase_id,prior_to=prior_to)
+    if settled:
+        result["classification"]=settled["classification"]
+        result["evidence"]=settled["evidence_ref"]
+    return result
+
+
+def remaining(conn,purchase_id,*,prior_to=None):
+    source=conn.execute("SELECT * FROM tycoon.settlement WHERE id=%s",(purchase_id,)).fetchone()
+    if not source or source["kind"]!="purchase":
+        raise StateError("unknown original spending purchase")
+    if prior_to is None:
+        paid=conn.execute("""SELECT COALESCE(sum(amount),0) AS n FROM tycoon.settlement
+            WHERE original_id=%s AND kind='refund'""",(purchase_id,)).fetchone()["n"]
+    else:
+        paid=conn.execute("""SELECT COALESCE(sum(s.amount),0) AS n FROM tycoon.settlement s
+            JOIN tycoon.operation o ON o.request_id=s.request_id
+            WHERE s.original_id=%s AND s.kind='refund' AND o.result_revision<%s""",
+            (purchase_id,prior_to)).fetchone()["n"]
+    net=int(source["amount"])-int(paid)
+    if net<0:
+        raise StateError("invalid remaining spending")
+    return source,net
 
 def own_interest(conn,actor,owner):
     # Conservative graph: any attributable equity in the recipient makes the
@@ -75,6 +132,8 @@ def plan(conn,binding,package,source,balances,evidence):
         return None,balances,lambda:None
     before=state(h)
     rule=freeze(conn,c,package,source,evidence,before) if source["kind"]=="purchase" else conn.execute("SELECT * FROM tycoon.system_spend WHERE purchase_id=%s",(source["original_id"],)).fetchone()
+    if source["kind"]=="refund" and rule:
+        rule=effective(conn,rule,source["original_id"])
     if not rule:
         return None,balances,lambda:None
     new_rule=source["kind"]=="purchase"
@@ -131,6 +190,8 @@ def verify(conn,binding,op,data,package,source,later_deltas):
     receipt=op["receipt"].get("host_spending")
     rid=source["id"] if source["kind"]=="purchase" else source["original_id"]
     rule=conn.execute("SELECT * FROM tycoon.system_spend WHERE purchase_id=%s",(rid,)).fetchone() if rid else None
+    if source["kind"]=="refund" and rule:
+        rule=effective(conn,rule,rid,prior_to=op["result_revision"])
     if source["kind"] not in ("purchase","refund") or h["status"]!="active":
         if receipt:
             raise StateError("unexpected host spending")
@@ -143,7 +204,7 @@ def verify(conn,binding,op,data,package,source,later_deltas):
         raise StateError("host spending classification verification failed")
     record=conn.execute("SELECT * FROM tycoon.system_spend_adjustment WHERE source_id=%s",(source["id"],)).fetchone()
     if rule["classification"]!="eligible":
-        if record or "cash" in receipt:
+        if "cash" in receipt or (record and not (source["kind"]=="purchase" and resolution(conn,rid))):
             raise StateError("unclassified consideration credited")
         earned=conn.execute("SELECT before_state FROM tycoon.system_earned_xp WHERE request_id=%s ORDER BY ordinal LIMIT 1",(op["request_id"],)).fetchone()
         opening=earned["before_state"] if earned else state(h)
@@ -191,3 +252,137 @@ def verify(conn,binding,op,data,package,source,later_deltas):
     actual_unlocks=conn.execute("SELECT stage,threshold_level,status FROM tycoon.system_evolution_unlock WHERE request_id=%s AND stage<=%s ORDER BY stage",(op["request_id"],int(after["evolution"]))).fetchall()
     if actual_unlocks!=[dict(stage=i,threshold_level=n,status="pending_adapter") for i,n in enumerate(unlocks,int(before["evolution"])+1)]:
         raise StateError("host evolution entitlement verification failed")
+
+
+def plan_resolution(conn,binding,request,package):
+    c=host_config(package)
+    if c is None or host_read(conn,package,c["actor_id"])["status"]!="active":
+        raise StateError("spending resolution requires active host")
+    if resolution(conn,request.purchase_id):
+        raise StateError("spending purchase already resolved")
+    frozen=conn.execute("SELECT * FROM tycoon.system_spend WHERE purchase_id=%s",
+                        (request.purchase_id,)).fetchone()
+    if not frozen or frozen["classification"]!="pending" or frozen["actor_id"]!=c["actor_id"]:
+        raise StateError("spending purchase is not pending")
+    original,net=remaining(conn,request.purchase_id)
+    details=dict(kind="resolve_spending",purchase_id=str(request.purchase_id),
+                 classification=request.classification,evidence_ref=request.evidence_ref,
+                 net_consideration_minor=str(net),original_rate=frozen["rate"])
+    if request.classification=="excluded":
+        return binding["tick"],True,details,lambda:None
+    accounts={r["id"]:r for r in conn.execute(
+        "SELECT * FROM tycoon.account WHERE id=ANY(%s)",
+        ([original["payer"],original["recipient"]],)).fetchall()}
+    buyer,seller=accounts[original["payer"]],accounts[original["recipient"]]
+    if (not original["external"] or original["currency"]!=c["currency"]
+        or c["actor_id"] not in (buyer["owner_id"],buyer["control_id"])
+        or buyer["owner_id"]==seller["owner_id"]
+        or c["actor_id"] in (seller["owner_id"],seller["control_id"])
+        or own_interest(conn,c["actor_id"],seller["owner_id"])):
+        raise StateError("independent consideration not established")
+    from .host_choices import point_balance
+    h=host_read(conn,package,c["actor_id"])
+    if int(h["sp"])!=point_balance(conn,package,c["actor_id"]):
+        raise StateError("host points do not reconcile")
+    before=state(h)
+    rate=Fraction(frozen["rate"])
+    gross=(net*rate)//1
+    xp=Fraction(net,1000*int(frozen["reference_minor"]))
+    after,minted,unlocks=advance(before,xp)
+    owned=host_accounts(conn,c)
+    start={k:int(v["balance"]) for k,v in owned.items()}
+    prior=cash.debt(conn,c["actor_id"],c["currency"])
+    row,settlement=cash.event(binding,c,request.purchase_id,request.context.request_id,
+                               binding["tick"],"spending",gross,prior,start[c["account"]])
+    final=start.copy()
+    if settlement:
+        final[settlement["payer"]]-=settlement["amount"]
+        final[settlement["recipient"]]+=settlement["amount"]
+    details["host_spending"]=dict(cash=cash.plain(row),xp_delta=str(xp),
+        before=before,after=after,points_minted=str(minted),
+        unlocks=[str(n) for n in unlocks],balances={k:str(v) for k,v in final.items()})
+    def apply():
+        cash.apply(conn,row,settlement,start.copy())
+        conn.execute("""INSERT INTO tycoon.system_spend_adjustment
+            (source_id,purchase_id,actor_id,xp_delta,points_minted,before_state,after_state)
+            VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+            (request.purchase_id,request.purchase_id,c["actor_id"],str(xp),
+             minted,Jsonb(before),Jsonb(after)))
+        q=Fraction(after["xp"])
+        conn.execute("""UPDATE tycoon.system_host SET xp_n=%s,xp_d=%s,
+            xp_highwater=%s,level=%s,evolution=%s,sp=%s WHERE actor_id=%s""",
+            (q.numerator,q.denominator,int(after["highwater"]),int(after["level"]),
+             int(after["evolution"]),int(after["sp"]),c["actor_id"]))
+        for i,n in enumerate(unlocks,int(before["evolution"])+1):
+            conn.execute("INSERT INTO tycoon.system_evolution_unlock VALUES (%s,%s,%s,%s,'pending_adapter')",
+                         (c["actor_id"],i,n,request.context.request_id))
+    return binding["tick"],True,details,apply
+
+
+def verify_resolution(conn,binding,op,data,package):
+    c=host_config(package)
+    if c is None:
+        raise StateError("spending resolution missing host")
+    frozen=conn.execute("SELECT * FROM tycoon.system_spend WHERE purchase_id=%s",
+                        (UUID(data["purchase_id"]),)).fetchone()
+    if not frozen or frozen["classification"]!="pending" or frozen["actor_id"]!=c["actor_id"]:
+        raise StateError("invalid original spending classification")
+    source,net=remaining(conn,UUID(data["purchase_id"]),prior_to=op["result_revision"])
+    receipt=op["receipt"]
+    if any(receipt.get(k)!=v for k,v in dict(
+        kind="resolve_spending",purchase_id=data["purchase_id"],
+        classification=data["classification"],evidence_ref=data["evidence_ref"],
+        original_rate=frozen["rate"],net_consideration_minor=str(net)).items()):
+        raise StateError("spending resolution receipt mismatch")
+    linked=conn.execute("""SELECT * FROM tycoon.system_spend_adjustment
+        WHERE source_id=%s""",(source["id"],)).fetchone()
+    cash_row=conn.execute("SELECT * FROM tycoon.system_cash_event WHERE source_id=%s",
+                          (source["id"],)).fetchone()
+    if data["classification"]=="excluded":
+        if linked or cash_row or "host_spending" in receipt:
+            raise StateError("excluded spending produced entitlement")
+        return
+    accounts={r["id"]:r for r in conn.execute(
+        "SELECT * FROM tycoon.account WHERE id=ANY(%s)",
+        ([source["payer"],source["recipient"]],)).fetchall()}
+    buyer,seller=accounts[source["payer"]],accounts[source["recipient"]]
+    if (not source["external"] or source["currency"]!=c["currency"]
+        or c["actor_id"] not in (buyer["owner_id"],buyer["control_id"])
+        or buyer["owner_id"]==seller["owner_id"]
+        or c["actor_id"] in (seller["owner_id"],seller["control_id"])
+        or own_interest(conn,c["actor_id"],seller["owner_id"])):
+        raise StateError("resolved consideration invalid")
+    result=receipt.get("host_spending")
+    if not result or not linked or not cash_row:
+        raise StateError("spending correction settlement missing")
+    before=result["before"]
+    gross=(net*Fraction(frozen["rate"]))//1
+    xp=Fraction(net,1000*int(frozen["reference_minor"]))
+    after,minted,unlocks=advance(before,xp)
+    if (linked["purchase_id"]!=source["id"] or linked["actor_id"]!=c["actor_id"]
+        or linked["xp_delta"]!=str(xp) or int(linked["points_minted"])!=minted
+        or linked["before_state"]!=before or linked["after_state"]!=after
+        or result["after"]!=after or result["xp_delta"]!=str(xp)
+        or result["points_minted"]!=str(minted)
+        or result["unlocks"]!=[str(n) for n in unlocks]):
+        raise StateError("spending correction XP mismatch")
+    from .host_choices import point_balance
+    h=host_read(conn,package,c["actor_id"])
+    if state(h)!=after or int(h["sp"])!=point_balance(conn,package,c["actor_id"]):
+        raise StateError("spending correction host state mismatch")
+    owned=host_accounts(conn,c)
+    posted=int(result["cash"]["posted_minor"])
+    before_cash={k:int(v["balance"]) for k,v in owned.items()}
+    before_cash[c["account"]]-=posted
+    before_cash[c["issuer"]]+=posted
+    prior=cash.debt(conn,c["actor_id"],c["currency"],exclude_request=op["request_id"])
+    expected,settlement=cash.event(binding,c,source["id"],op["request_id"],
+        binding["tick"],"spending",gross,prior,before_cash[c["account"]])
+    if result["cash"]!=cash.plain(expected) or result["balances"]!={k:str(v["balance"]) for k,v in owned.items()}:
+        raise StateError("spending correction cash mismatch")
+    cash.verify(conn,expected,settlement)
+    actual=conn.execute("""SELECT stage,threshold_level,status FROM tycoon.system_evolution_unlock
+        WHERE request_id=%s ORDER BY stage""",(op["request_id"],)).fetchall()
+    if actual!=[dict(stage=i,threshold_level=n,status="pending_adapter") for i,n in enumerate(
+        unlocks,int(before["evolution"])+1)]:
+        raise StateError("spending correction evolution mismatch")

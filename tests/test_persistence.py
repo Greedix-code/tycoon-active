@@ -397,6 +397,58 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(store.host_view("protagonist")["sp"],"120")
         self.assertEqual(store.settle_payment(refund),r)
 
+
+    def test_module_initialization_tycoon_iii_pending_spending_resolution(self):
+        """A later judgment settles only refunded-net consideration at frozen terms."""
+        import asyncio
+        from mcp.client import Client
+        from tycoon_engine.gameplay import Gameplay
+        from tycoon_engine.mcp_adapter import build_test_server
+        from tycoon_engine.host import AwakenHost
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","fixture")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",
+                                    cause.context.request_id,"fixture"))
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind) VALUES ('vendor','vendor','vendor','MRC','ordinary')")
+        purchase=Payment(Context(self.identity,1,2,uuid4()),"purchase","protagonist.checking",
+                         "vendor","MRC",1000000,"synthetic_purchase","fixture")
+        original=store.settle_payment(purchase)
+        self.assertEqual(original["receipt"]["host_spending"]["classification"]["classification"],"pending")
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+        refunded=store.settle_payment(Refund(Context(self.identity,1,3,uuid4()),
+                                             purchase.context.request_id,500000,"fixture"))
+        self.assertEqual(refunded["receipt"]["host_spending"]["classification"]["classification"],"pending")
+        game=Gameplay(store)
+        async def run():
+            async with Client(build_test_server(game),mode="legacy") as client:
+                ref=(await self.mcp_result(client,"load",{}))["next_context"]
+                action={"kind":"resolve_spending","purchase_id":str(purchase.context.request_id),
+                        "classification":"eligible","evidence_ref":"GM attests verified independent vendor consideration",
+                        "authority_ref":"fixture"}
+                result=await self.mcp_result(client,"commerce",{"ref":ref,"action":action})
+                self.assertEqual(result["status"],"verified")
+                self.assertEqual(result["outcome"]["net_consideration_minor"],"500000")
+                self.assertEqual(result["outcome"]["host_spending"]["cash"]["gross_minor"],"1000000")
+                self.assertEqual(result["outcome"]["host_spending"]["xp_delta"],"5")
+                self.assertEqual((await self.mcp_result(client,"commerce",{"ref":ref,"action":action}))["status"],"verified")
+                retry=await self.mcp_result(client,"commerce",{"ref":result["next_context"],"action":action})
+                self.assertEqual(retry["status"],"rejected")
+                self.assertEqual(store.host_view("protagonist")["xp"],"5")
+        asyncio.run(run())
+        final=store.settle_payment(Refund(Context(self.identity,1,5,uuid4()),
+                                          purchase.context.request_id,500000,"fixture"))
+        self.assertEqual(final["receipt"]["host_spending"]["xp_delta"],"-5")
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+        self.assertEqual(store.settle_payment(Refund(Context(self.identity,1,5,uuid4()),
+                                                      purchase.context.request_id,500000,"fixture")),final)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_spend_adjustment").fetchone()["n"],2)
+            self.assertEqual(c.execute("SELECT classification FROM tycoon.system_spend").fetchone()["classification"],"pending")
+
     def test_module_initialization_tycoon_iii_cash_obligation(self):
         from tycoon_engine.host import AwakenHost
         package=self.batch_day_fixture()
