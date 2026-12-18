@@ -2,8 +2,8 @@
 
 A successful check reserves contextual generation; it is not a completed
 objective or a reward. Actual generation is GM-owned and source-linked.
-The seven-day fallback currently reserves a candidate, not a player-facing
-offer until specification; timely issuance and completion are launch gates.
+Contextual mode stops at a positive check until the actual offer is
+registered. A disposable batch fixture retains the older isolated check path.
 """
 from dataclasses import dataclass
 from uuid import UUID,uuid5
@@ -45,6 +45,86 @@ def last_candidate(conn,actor,exclude=None):
         (actor,exclude,exclude)).fetchone()["n"]
 
 
+def contextual_mode(package):
+    if host_config(package) is None:
+        return False
+    mode=package.configuration["system"].get("offer_boundary_mode","contextual")
+    if mode=="contextual":
+        return True
+    if mode=="batch_fixture" and package.configuration["time"].get("development_only") is True:
+        return False
+    raise StateError("invalid contextual offer mode")
+
+
+def last_issued(conn,actor,awakening_tick,at_tick):
+    tick=conn.execute("""SELECT max(offered_tick) AS n FROM tycoon.system_offer
+        WHERE actor_id=%s AND kind='mission' AND offered_tick<=%s""",(actor,at_tick)).fetchone()["n"]
+    return day_index(awakening_tick,tick) if tick is not None else 0
+
+
+def unresolved(conn,actor):
+    return conn.execute("""SELECT c.id,c.tick,c.kind FROM tycoon.system_offer_check c
+        WHERE c.actor_id=%s AND c.candidate
+        AND NOT EXISTS (SELECT 1 FROM tycoon.system_offer f WHERE f.id=c.id)
+        ORDER BY c.tick,c.kind,c.id""",(actor,)).fetchall()
+
+
+class OfferBoundaryPlan:
+    """Plan checks at actual elapsed-day boundaries before the next interval."""
+    def __init__(self,conn,binding,package,request_id):
+        self.conn,self.binding,self.package,self.rid=conn,binding,package,request_id
+        self.actor=None
+        self.rows=[]
+        self.rng=None
+        if contextual_mode(package):
+            actor=host_config(package)["actor_id"]
+            h=host_read(conn,package,actor)
+            if h["status"]=="active":
+                self.actor=actor
+                self.at=h["awakening_tick"]
+                self.last=last_issued(conn,actor,self.at,binding["tick"])
+                self.waiting=unresolved(conn,actor)
+                if any(r["tick"]!=binding["tick"] for r in self.waiting):
+                    raise StateError("contextual offer boundary was skipped")
+
+    def step(self,tick,due):
+        if self.actor is None:
+            return None
+        if self.waiting:
+            if any(r["tick"]!=tick for r in self.waiting):
+                raise StateError("unresolved contextual offer")
+            return str(self.waiting[0]["id"])
+        if not due:
+            return None
+        if self.rng is None:
+            self.rng=RandomPlan(self.conn,self.binding["campaign_id"],self.rid)
+        rows=expected(self.binding,self.actor,self.at,self.rid,[tick],self.last,self.rng.draw)
+        self.rows.extend(rows)
+        self.waiting=[r for r in rows if r["candidate"]]
+        return str(self.waiting[0]["id"]) if self.waiting else None
+
+    def result(self,ticks):
+        if not self.rows:
+            if ticks:
+                raise StateError("missing contextual day checks")
+            return None,None
+        if [r["tick"] for r in self.rows if r["kind"]=="mission"]!=list(ticks):
+            raise StateError("contextual day checks do not match elapsed boundaries")
+        rows=self.rows
+        def apply():
+            self.rng.apply()
+            insert_checks(self.conn,rows)
+        return [public(r) for r in rows],apply
+
+
+def insert_checks(conn,rows):
+    with conn.cursor() as cur:
+        cur.executemany("""INSERT INTO tycoon.system_offer_check
+            (id,actor_id,day_index,tick,kind,request_id,selected,forced,candidate)
+            VALUES (%(id)s,%(actor_id)s,%(day_index)s,%(tick)s,%(kind)s,%(request_id)s,
+                    %(selected)s,%(forced)s,%(candidate)s)""",rows)
+
+
 def public(row):
     return {k:str(v) if isinstance(v,UUID) else v for k,v in row.items()}
 
@@ -79,11 +159,7 @@ def plan_checks(conn,binding,package,request_id,ticks):
     rows=expected(binding,actor,h["awakening_tick"],request_id,ticks,last_candidate(conn,actor),rng.draw)
     def apply():
         rng.apply()
-        with conn.cursor() as cur:
-            cur.executemany("""INSERT INTO tycoon.system_offer_check
-                (id,actor_id,day_index,tick,kind,request_id,selected,forced,candidate)
-                VALUES (%(id)s,%(actor_id)s,%(day_index)s,%(tick)s,%(kind)s,%(request_id)s,
-                        %(selected)s,%(forced)s,%(candidate)s)""",rows)
+        insert_checks(conn,rows)
     return [public(r) for r in rows],apply
 
 
@@ -109,8 +185,16 @@ def verify_checks(conn,binding,op,package,ticks):
             raise StateError("offer draw context verification failed")
         used.add(identity)
         return r["selected"]
-    rows=expected(binding,actor,h["awakening_tick"],op["request_id"],ticks,
-                  last_candidate(conn,actor,op["request_id"]),draw)
+    if contextual_mode(package):
+        from .persistence import operation_opening_tick
+        opening=operation_opening_tick(conn,binding,op)
+        last=last_issued(conn,actor,h["awakening_tick"],opening)
+        rows=expected(binding,actor,h["awakening_tick"],op["request_id"],ticks,last,draw)
+        if any(r["candidate"] and r["tick"]!=binding["tick"] for r in rows):
+            raise StateError("contextual candidate passed without issuance")
+    else:
+        rows=expected(binding,actor,h["awakening_tick"],op["request_id"],ticks,
+                      last_candidate(conn,actor,op["request_id"]),draw)
     if actual!=rows or used!=set(draws) or op["receipt"].get("host_offer_checks")!=[public(r) for r in rows]:
         raise StateError("offer check verification failed")
 
@@ -162,6 +246,8 @@ def terms(conn,binding,package,data,rid):
     if not source:
         raise StateError("no verified offer candidate")
     tick=binding["tick"]
+    if contextual_mode(package) and tick!=source["tick"]:
+        raise StateError("offer must be specified at its contextual boundary")
     deadline=data["deadline_tick"]
     if deadline is not None and deadline<=tick:
         raise StateError("objective deadline is not future")

@@ -105,6 +105,15 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
     handlers=period_handlers(package,before.periods)
     from .activity_progression import Timeline
     timeline=Timeline(conn,binding,request.context.request_id,package,host_projection=host_projection)
+    from .host_offers import OfferBoundaryPlan,contextual_mode,unresolved
+    offer_timeline=OfferBoundaryPlan(conn,binding,package,request.context.request_id)
+    strict_offers=contextual_mode(package)
+    if strict_offers:
+        timeline.offer_boundary=lambda tick,due_periods:offer_timeline.step(
+            tick,any(handlers.get(p)=="host_daily" for p in due_periods))
+        if (isinstance(request,ResumeTime) and before.pending and before.pending.kind=="host_offer"
+            and offer_timeline.waiting):
+            raise StateError("specify all contextual offers before continuation")
     world=None
     if "world" in package.capabilities:
         from .world import WorldTimeline
@@ -148,7 +157,8 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
     expiry,expiry_apply=plan_expiry(conn,binding,package,request.context.request_id,after.tick,timeline.earned)
     if expiry is not None:
         details["host_expired_offers"]=expiry
-    offer_checks,offer_apply=plan_checks(conn,binding,package,request.context.request_id,daily_ticks)
+    offer_checks,offer_apply=(offer_timeline.result(daily_ticks) if strict_offers else
+                              plan_checks(conn,binding,package,request.context.request_id,daily_ticks))
     if offer_checks is not None:
         details["host_offer_checks"]=offer_checks
     enterprise_apply=None
@@ -235,6 +245,17 @@ def verify_time(conn,binding,op,data,package):
     from .host_offers import verify_checks,verify_expiry,STREAMS
     verify_expiry(conn,binding,op,package)
     verify_checks(conn,binding,op,package,daily_ticks)
+    from .host_offers import contextual_mode,unresolved
+    if contextual_mode(package):
+        from .host import config as host_config
+        waiting=unresolved(conn,host_config(package)["actor_id"])
+        if any(r["tick"]!=state.tick for r in waiting):
+            raise StateError("contextual offer boundary verification failed")
+        if waiting and (not state.pending or (state.pending.kind!="world" and
+                (state.pending.kind!="host_offer" or state.pending.id!="host_offer:"+str(waiting[0]["id"])))):
+            raise StateError("missing contextual offer continuation")
+        if not waiting and state.pending and state.pending.kind=="host_offer":
+            raise StateError("unexpected contextual offer continuation")
     # Both domains verify their independent stream sets, and no extra RNG
     # stream may be smuggled into an otherwise valid time operation.
     streams={r["stream"] for r in conn.execute(

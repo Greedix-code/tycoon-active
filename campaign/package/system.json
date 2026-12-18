@@ -161,5 +161,6 @@
       "rank": "moderate",
       "name": "Earned mastery"
     }
-  }
+  },
+  "offer_boundary_mode": "contextual"
 }

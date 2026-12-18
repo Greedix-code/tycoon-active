@@ -67,7 +67,8 @@ class Gameplay:
         if pending:
             result["required_decision"]={"id":pending["id"],"kind":pending["kind"],
                 "choices":["start"] if pending["kind"]=="appointment" else
-                          ["manifest","continue"] if pending["kind"]=="world" else ["continue"]}
+                          ["manifest","continue"] if pending["kind"]=="world" else
+                          ["specify_offer","continue"] if pending["kind"]=="host_offer" else ["continue"]}
             if result["status"]=="verified":
                 result["status"]="blocked"
         return result

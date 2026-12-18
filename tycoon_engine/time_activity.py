@@ -120,7 +120,7 @@ class Occurrence:
 @dataclass(frozen=True)
 class Pending:
     id: str
-    kind: Literal["appointment", "work_limit", "resource_limit", "world"]
+    kind: Literal["appointment", "work_limit", "resource_limit", "world", "host_offer"]
     tick: int
     target: int
     appointment_id: str | None = None
@@ -202,7 +202,7 @@ def validate(state):
             if not any(a.id == p.appointment_id and a.required and a.status == "upcoming"
                        and a.start == state.tick for a in state.appointments):
                 raise TimeError("missing pending appointment")
-        elif p.kind not in ("work_limit","resource_limit","world") or p.appointment_id is not None:
+        elif p.kind not in ("work_limit","resource_limit","world","host_offer") or p.appointment_id is not None:
             raise TimeError("invalid pending kind")
 
 
@@ -261,11 +261,17 @@ def _advance(state, target, calendar, max_boundaries, domain):
                 p = replace(p, next_tick=following)
             periods.append(p)
         state = replace(state, appointments=tuple(appointments), periods=tuple(periods))
+        offer=None
+        if domain is not None and hasattr(domain,"offer_boundary"):
+            offer=domain.offer_boundary(tick,due_periods)
         if domain is not None and hasattr(domain,"world_boundary"):
             blocking=domain.world_boundary(tick,due_periods)
             if blocking:
                 pending=Pending("world:"+blocking,"world",tick,target)
                 return TimeResult(replace(state,pending=pending),tuple(events),target)
+        if offer:
+            pending=Pending("host_offer:"+offer,"host_offer",tick,target)
+            return TimeResult(replace(state,pending=pending),tuple(events),target)
         due = next((a for a in state.appointments
                     if a.required and a.status == "upcoming" and a.start == tick), None)
         if due:

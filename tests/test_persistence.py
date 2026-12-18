@@ -58,6 +58,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/017_system_offers.sql").read_text())
                 c.execute((ROOT/"sql/018_system_earned.sql").read_text())
                 c.execute((ROOT/"sql/019_system_achievement_expiry.sql").read_text())
+                c.execute((ROOT/"sql/020_system_offer_boundary.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -175,12 +176,27 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_draw_credit").fetchone()["n"],4)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.reward").fetchone()["n"],0)
 
+    def batch_day_fixture(self):
+        """Explicit disposable package for isolated daily ledger tests.
+        Production-like contextual boundary behavior is tested separately."""
+        from tempfile import TemporaryDirectory
+        import shutil
+        temp=TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root=Path(temp.name)/"package"
+        shutil.copytree(ROOT/"campaign/package",root)
+        path=root/"system.json"
+        data=json.loads(path.read_text())
+        data["offer_boundary_mode"]="batch_fixture"
+        path.write_text(json.dumps(data))
+        return load_package(root)
+
     def initialize_draw_fixture(self,attribute):
         """Select a deterministic synthetic test seed, never a live campaign seed."""
         from tycoon_engine.host import AwakenHost
         from tycoon_engine.host_draw import config,purpose
         from tycoon_engine.rng import select
-        package=load_package(ROOT/"campaign/package")
+        package=self.batch_day_fixture()
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic scene evidence.","gm","synthetic-authority")
@@ -263,7 +279,7 @@ class PersistenceTest(unittest.TestCase):
 
     def test_module_initialization_tycoon_iii_elapsed_days(self):
         from tycoon_engine.host import AwakenHost
-        package=load_package(ROOT/"campaign/package")
+        package=self.batch_day_fixture()
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         store.advance_time(AdvanceTime(Context(self.identity,1,0,uuid4()),2000,"synthetic-authority"))
@@ -288,7 +304,7 @@ class PersistenceTest(unittest.TestCase):
     def test_module_initialization_tycoon_iii_daily_purchase_composite(self):
         from tycoon_engine.host import AwakenHost
         from tycoon_engine.composite import PurchaseAndAdvance
-        package=load_package(ROOT/"campaign/package")
+        package=self.batch_day_fixture()
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
@@ -344,7 +360,7 @@ class PersistenceTest(unittest.TestCase):
     def test_module_initialization_tycoon_iii_qualified_spending_and_refund(self):
         from tycoon_engine.host import AwakenHost
         from tycoon_engine.composite import PurchaseAndAdvance
-        package=load_package(ROOT/"campaign/package")
+        package=self.batch_day_fixture()
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
@@ -370,7 +386,7 @@ class PersistenceTest(unittest.TestCase):
 
     def test_module_initialization_tycoon_iii_cash_obligation(self):
         from tycoon_engine.host import AwakenHost
-        package=load_package(ROOT/"campaign/package")
+        package=self.batch_day_fixture()
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
@@ -524,7 +540,7 @@ class PersistenceTest(unittest.TestCase):
         from tycoon_engine.rng import select
         from dataclasses import replace
         from uuid import UUID
-        package=load_package(ROOT/"campaign/package")
+        package=self.batch_day_fixture()
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
@@ -580,7 +596,7 @@ class PersistenceTest(unittest.TestCase):
         from tycoon_engine.rng import select
         from tycoon_engine.scheduling import ScheduleActivity
         from uuid import UUID
-        package=load_package(ROOT/"campaign/package")
+        package=self.batch_day_fixture()
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
@@ -659,7 +675,7 @@ class PersistenceTest(unittest.TestCase):
         from tycoon_engine.rng import select
         from tycoon_engine.scheduling import ScheduleActivity
         from uuid import UUID
-        package=load_package(ROOT/"campaign/package")
+        package=self.batch_day_fixture()
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
@@ -692,6 +708,85 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(store.host_view("protagonist")["xp"],"1")
         self.assertEqual(store.host_view("protagonist")["credits"]["standard"],4)
         self.assertEqual(store.advance_time(req),result)
+
+    def test_module_initialization_tycoon_iii_contextual_offer_boundary(self):
+        from tycoon_engine.host import AwakenHost
+        from tycoon_engine.host_offers import RegisterOffer,DecideOffer,purpose,choices
+        from tycoon_engine.rng import select
+        from uuid import UUID
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        # Two independent positive checks at first boundary, no checks on day two.
+        with psycopg.connect(self.owner) as c:
+            for n in range(10000):
+                seed=n.to_bytes(32,"big")
+                if all(select(seed,"system.offer."+k,0,purpose("protagonist",1,k),choices(k))=="yes"
+                       and select(seed,"system.offer."+k,1,purpose("protagonist",2,k),choices(k))=="no"
+                       for k in ("mission","opportunity")):
+                    c.execute("UPDATE tycoon.rng_seed SET seed=%s",(seed,))
+                    break
+            else:
+                self.fail("synthetic seed not found")
+        req=AdvanceTime(Context(self.identity,1,2,uuid4()),2880,"synthetic-authority")
+        result=store.advance_time(req)
+        pending=result["receipt"]["pending"]
+        self.assertEqual(pending["kind"],"host_offer")
+        self.assertEqual(result["receipt"]["tick"],1440)
+        self.assertEqual(pending["target"],2880)
+        self.assertEqual(len(result["receipt"]["host_daily"]["days"]),1)
+        self.assertEqual(store.advance_time(req),result)
+        with self.assertRaisesRegex(StateError,"specify all"):
+            store.advance_time(ResumeTime(Context(self.identity,1,3,uuid4()),pending["id"],"continue","synthetic-authority"))
+        rows=store.host_offers("protagonist",pending=True)["candidates"]
+        self.assertEqual(len(rows),2)
+        for i,row in enumerate(rows):
+            store.register_host_offer(RegisterOffer(Context(self.identity,1,3+i,uuid4()),"protagonist",
+                UUID(row["id"]),"synthetic-"+row["kind"],"Future mastery objective.","minor",
+                {"kind":"skill_rank","definition_id":"business_finance","rank_id":"proficient"},None,"synthetic-authority"))
+            if i==0:
+                with self.assertRaisesRegex(StateError,"specify all"):
+                    store.advance_time(ResumeTime(Context(self.identity,1,4,uuid4()),pending["id"],"continue","synthetic-authority"))
+        # Offers are voluntary; no acceptance needed to resume.
+        res=store.advance_time(ResumeTime(Context(self.identity,1,5,uuid4()),pending["id"],"continue","synthetic-authority"))
+        self.assertIsNone(res["receipt"]["pending"])
+        self.assertEqual(res["receipt"]["tick"],2880)
+        self.assertEqual({x["offered_tick"] for x in store.host_offers("protagonist")["offers"]},{1440})
+        self.assertEqual({x["status"] for x in store.host_offers("protagonist")["offers"]},{"offered"})
+        self.assertEqual(store.host_view("protagonist")["credits"]["standard"],5)
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw WHERE stream LIKE 'system.offer.%'").fetchone()["n"],4)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw WHERE stream LIKE 'system.draw.%'").fetchone()["n"],0)
+
+    def test_module_initialization_tycoon_iii_contextual_fallback(self):
+        from tycoon_engine.host import AwakenHost
+        from tycoon_engine.host_offers import purpose,choices
+        from tycoon_engine.rng import select
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        with psycopg.connect(self.owner) as c:
+            for n in range(10000):
+                seed=n.to_bytes(32,"big")
+                if all(select(seed,"system.offer."+k,d-1,purpose("protagonist",d,k),choices(k))=="no"
+                       for k in ("mission","opportunity") for d in range(1,8)):
+                    c.execute("UPDATE tycoon.rng_seed SET seed=%s",(seed,))
+                    break
+            else:
+                self.fail("synthetic seed not found")
+        res=store.advance_time(AdvanceTime(Context(self.identity,1,2,uuid4()),11520,"synthetic-authority"))
+        # The world check shares this boundary; world manifestation may take priority.
+        self.assertEqual(res["receipt"]["tick"],10080)
+        self.assertEqual([r["day_index"] for r in res["receipt"]["host_offer_checks"] if r["forced"]],[7])
+        self.assertEqual(len(store.host_offers("protagonist",pending=True)["candidates"]),1)
+        self.assertEqual(store.host_view("protagonist")["credits"]["standard"],10)
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
