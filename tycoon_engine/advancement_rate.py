@@ -18,7 +18,7 @@ def power_band(value):
 def rate_band(kind,value):
     """Return exact multiplier and adjacent thresholds for chronological splitting."""
     value=exact(value)
-    if kind=="learning":
+    if kind in ("learning","cultivation"):
         if value<200:
             thresholds=(50,90,120,160,200)
             factors=(Fraction(1,2),Fraction(3,4),Fraction(1),Fraction(3,2),Fraction(2))
@@ -40,3 +40,14 @@ def rate_band(kind,value):
             return factor,lower,Fraction(upper)
         lower=Fraction(upper)
     raise StateError("invalid advancement band")
+
+
+def guided_multiplier(kind,level,evolution):
+    """Apply only to eligible positive ordinary outputs, not input costs."""
+    if type(level) is not int or level<1 or type(evolution) is not int or evolution<0:
+        raise StateError("invalid guided advancement state")
+    if kind=="learning":
+        return 3+Fraction(level-1,5)+2*evolution
+    if kind=="cultivation":
+        return 2+Fraction(level-1,10)+evolution
+    raise StateError("unsupported guided advancement policy")
