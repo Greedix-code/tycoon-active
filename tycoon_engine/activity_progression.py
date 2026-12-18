@@ -14,7 +14,7 @@ from .progression import (NUMERIC, check_value, definitions, exact, read, snapsh
                           transition, persist_transition)
 
 CONTINUOUS="@continuous"
-from .advancement_rate import rate_band
+from .advancement_rate import rate_band,guided_multiplier
 
 
 def methods(package):
@@ -33,20 +33,20 @@ def methods(package):
         if policy is not None:
             from collections.abc import Mapping
             if (not isinstance(policy,Mapping) or set(policy)!={"kind","definition","outputs"}
-                or policy["kind"] not in ("learning","conditioning")
+                or policy["kind"] not in ("learning","conditioning","cultivation")
                 or policy["definition"] not in defs or defs[policy["definition"]]["kind"]!="attribute"
                 or not policy["outputs"] or len(set(policy["outputs"]))!=len(policy["outputs"])
                 or method.get("steps")):
                 raise StateError("invalid dynamic advancement policy")
-            expected="skill" if policy["kind"]=="learning" else "attribute"
+            expected={"learning":"skill","conditioning":"attribute","cultivation":"resource"}[policy["kind"]]
             if any(k not in method["rates"] or defs[k]["kind"]!=expected
                    or exact(method["rates"][k])<=0 for k in policy["outputs"]):
                 raise StateError("invalid dynamic advancement outputs")
             if policy["kind"]=="conditioning" and tuple(policy["outputs"])!=(policy["definition"],):
                 raise StateError("conditioning policy must target its own base attribute")
         guided=method.get("system_guided",False)
-        if type(guided) is not bool or (guided and (not policy or policy["kind"]!="learning")):
-            raise StateError("invalid guided mastery method")
+        if type(guided) is not bool or (guided and (not policy or policy["kind"] not in ("learning","cultivation"))):
+            raise StateError("invalid guided advancement method")
         for step in method.get("steps",()):
             if step["definition"] not in defs or defs[step["definition"]]["kind"] not in NUMERIC:
                 raise StateError("invalid continuous threshold")
@@ -133,7 +133,6 @@ class Timeline:
                     rates[key]*=factor
             if method.get("system_guided",False):
                 from .host import config as host_config,read as host_read
-                from fractions import Fraction
                 if host_config(self.package) is None:
                     raise StateError("guided mastery requires an active host")
                 if self.guided_host is None:
@@ -143,7 +142,7 @@ class Timeline:
                     raise StateError("guided mastery requires an active host")
                 if self.earned.actor==actor:
                     h=self.earned.current
-                factor=3+Fraction(int(h["level"])-1,5)+2*int(h["evolution"])
+                factor=guided_multiplier(policy["kind"],int(h["level"]),int(h["evolution"]))
                 for key in policy["outputs"]:
                     rates[key]*=factor
             entries[a.id]=(actor,method,rates)
