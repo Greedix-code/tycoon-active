@@ -318,6 +318,7 @@ def runtime_package(conn,package):
     from .modules import _freeze
     cfg=package.configuration["progression"]
     defs=dict(cfg["definitions"])
+    effects=dict(cfg.get("effects",{}))
     added=[]
     rows=conn.execute("""SELECT payload,receipt FROM tycoon.operation
         WHERE verified AND receipt->>'kind'='runtime_definition'
@@ -325,14 +326,20 @@ def runtime_package(conn,package):
     for row in rows:
         data=json.loads(row["payload"])
         key,d=definition_terms(data)
+        if d["kind"]=="method":
+            if key in effects or data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
+                raise StateError("runtime method journal mismatch")
+            validate_changes(defs,d["changes"])
+            effects[key]=_freeze(d["changes"])
+            continue
         if key in defs or data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
             raise StateError("runtime definition journal mismatch")
         defs[key]=_freeze(d)
         added.append(key)
-    if not added:
+    if not rows:
         return package
     return replace(package,configuration={**package.configuration,"progression":{
-        **cfg,"definitions":defs,"runtime_definition_ids":tuple(added)}})
+        **cfg,"definitions":defs,"effects":effects,"runtime_definition_ids":tuple(added)}})
 
 
 def definition_terms(data):
@@ -341,11 +348,18 @@ def definition_terms(data):
     description=text(data["description"])
     kind=data["definition_kind"]
     ranks=data["ranks"]
-    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability"}:
+    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability","method"}:
         raise StateError("invalid runtime definition")
     if not isinstance(ranks,list) or len(ranks)>30 or (kind!="skill" and ranks):
         raise StateError("invalid runtime ranks")
     d={"kind":kind,"name":name,"description":description}
+    if kind=="method":
+        changes=data.get("changes")
+        if not isinstance(changes,list) or not changes or len(changes)>100:
+            raise StateError("invalid advancement method effects")
+        d["changes"]=changes
+    elif data.get("changes"):
+        raise StateError("effects require advancement method")
     if kind=="skill":
         d.update(initial="0",min="0",ranks=[])
         previous=Fraction()
@@ -373,16 +387,25 @@ class RegisterDefinition:
     ranks: list
     authority_ref: str
 
+    changes: list | None = None
+
     def payload(self):
         fields=dict(definition_id=self.definition_id,definition_kind=self.definition_kind,
                     name=self.name,description=self.description,ranks=self.ranks)
+        if self.changes is not None:
+            fields["changes"]=self.changes
         definition_terms(fields)
         return _payload(self,"register_definition",**fields)
 
 
 def definition_record(package,data):
     key,d=definition_terms(data)
-    if key in definitions(package)[0]:
+    defs,effects=definitions(package)
+    if d["kind"]=="method":
+        if key in effects:
+            raise StateError("method already registered")
+        validate_changes(defs,d["changes"])
+    elif key in defs:
         raise StateError("definition already registered")
     return {"id":key,**d}
 
