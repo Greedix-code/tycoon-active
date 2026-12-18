@@ -1088,7 +1088,13 @@ class PersistenceTest(unittest.TestCase):
                     values={"INT":"110"},authority_ref="fixture")})
                 self.assertEqual(result["status"],"verified")
                 self.assertEqual(store.character_view("synthetic.actor")["base"]["INT"],"110")
-                selected=await self.mcp_result(client,"system",{"ref":result["next_context"],"action":dict(
+                method=await self.mcp_result(client,"character",{"ref":result["next_context"],"action":dict(
+                    kind="register_definition",definition_id="synthetic.method",definition_kind="method",
+                    name="Synthetic method",description="Synthetic training",authority_ref="fixture",
+                    changes=[dict(definition="synthetic.novel_skill",action="delta",amount="2")])})
+                self.assertEqual(method["status"],"verified")
+                self.assertEqual(method["outcome"]["definition"]["kind"],"method")
+                selected=await self.mcp_result(client,"system",{"ref":method["next_context"],"action":dict(
                     kind="claim_credit",actor_id="protagonist",credit_class="standard",authority_ref="fixture")})
                 self.assertEqual(selected["status"],"verified")
                 award=selected["outcome"]["award"]
