@@ -328,6 +328,8 @@ class Gameplay:
                 result=self.store.host_offers(subject,limit,offset,pending=True)
             elif topic=="host_offers":
                 result=self.store.host_offers(subject,limit,offset)
+            elif topic=="obligations":
+                result=self.store.obligation_view(subject,limit,offset)
             elif topic=="host_status":
                 result=self.store.host_status(subject,limit,offset)
             elif topic=="host_appraisal":

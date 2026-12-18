@@ -235,3 +235,22 @@ def verify_due(conn,binding,op,due_events):
             r["remainder"]!=close["remainder"] or int(r["arrears"])!=int(close["arrears_after_minor"])):
             raise StateError("obligation cursor verification failed")
         verify_payment(conn,binding,r,close,op["request_id"],"due")
+
+def view(conn,subject,limit=10,offset=0):
+    """GM-only targeted view of actual outstanding contractual commitments."""
+    if not isinstance(subject,str) or not subject.strip():
+        raise StateError("obligation inspection subject required")
+    rows=conn.execute("""SELECT o.*,p.next_tick,ap.owner_id AS payer_owner,
+        ar.owner_id AS recipient_owner FROM tycoon.obligation o
+        JOIN tycoon.account ap ON ap.id=o.payer
+        JOIN tycoon.account ar ON ar.id=o.recipient
+        LEFT JOIN tycoon.period p ON p.id=('obligation:' || o.id)
+        WHERE o.id=%s OR ap.owner_id=%s OR ar.owner_id=%s
+        ORDER BY o.active DESC,o.id LIMIT %s OFFSET %s""",
+        (subject,subject,subject,limit+1,offset)).fetchall()
+    result=[dict(id=r["id"],payer=r["payer"],recipient=r["recipient"],
+        currency=r["currency"],amount_minor=str(int(r["amount_minor"])),
+        interval_ticks=r["interval_ticks"],terms=r["terms"],active=r["active"],
+        arrears_minor=str(int(r["arrears"])),last_tick=r["last_tick"],
+        next_due_tick=r["next_tick"]) for r in rows[:limit]]
+    return {"obligations":result,"truncated":len(rows)>limit}

@@ -481,7 +481,7 @@ def build_test_server(game: Gameplay):
         return game.load()
 
     @server.tool(annotations=read)
-    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards","host","pending_awards","host_inventory","host_resource_catalog","host_status","host_appraisal","host_offer_candidates","host_offers"],
+    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards","host","pending_awards","host_inventory","host_resource_catalog","host_status","host_appraisal","host_offer_candidates","host_offers","obligations"],
                 subject: Label,limit: Limit=10,offset: Tick=0) -> dict:
         """Retrieve targeted GM campaign detail without changing state."""
         return game.inspect(topic,subject,limit,offset)

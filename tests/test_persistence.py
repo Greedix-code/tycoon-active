@@ -406,6 +406,10 @@ class PersistenceTest(unittest.TestCase):
                 second=await self.mcp_result(client,"commerce",{"ref":first["next_context"],"action":rent})
                 self.assertEqual(second["status"],"verified")
         asyncio.run(setup())
+        registered=game.inspect("obligations","protagonist")
+        self.assertEqual(registered["status"],"verified")
+        self.assertEqual({r["id"] for r in registered["detail"]["obligations"]},
+                         {"synthetic.wages","synthetic.rent"})
         req=AdvanceTime(Context(self.identity,1,2,uuid4()),60,"fixture")
         advance=store.advance_time(req)
         self.assertEqual(advance["status"],"verified")
@@ -443,6 +447,9 @@ class PersistenceTest(unittest.TestCase):
         first=store.advance_time(AdvanceTime(Context(self.identity,1,1,uuid4()),60,"fixture"))
         self.assertEqual(first["receipt"]["obligations"][0]["arrears_after_minor"],"20000")
         self.assertEqual(first["receipt"]["obligations"][0]["paid_minor"],"10000")
+        from tycoon_engine.gameplay import Gameplay
+        owed=Gameplay(store).inspect("obligations","poor")
+        self.assertEqual(owed["detail"]["obligations"][0]["arrears_minor"],"20000")
         store.settle_payment(Payment(Context(self.identity,1,2,uuid4()),"transfer",
             "funding","poor","MRC",50000,"synthetic_funding","fixture"))
         req=AdvanceTime(Context(self.identity,1,3,uuid4()),120,"fixture")

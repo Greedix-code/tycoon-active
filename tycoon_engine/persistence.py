@@ -272,6 +272,15 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
+    def obligation_view(self,subject,limit=10,offset=0):
+        from .obligations import view
+        with self._connect() as conn:
+            self._readonly(conn)
+            s=self._binding(conn)
+            if s["verification_required"] is not None:
+                raise StateError("verification required")
+            return view(conn,subject,limit,offset)
+
     def holdings(self,owner_id):
         from .economy import holdings
         with self._connect() as conn:
