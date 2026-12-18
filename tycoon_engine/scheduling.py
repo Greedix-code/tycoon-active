@@ -89,6 +89,11 @@ def terms(conn,binding,package,data):
             raise StateError("invalid configured completion effect")
         if method and method not in methods(package)[1]:
             raise StateError("unknown configured continuous method")
+        if method and methods(package)[1][method].get("system_guided",False):
+            from .host import config as host_config,require_active
+            if host_config(package) is None:
+                raise StateError("guided mastery requires an active host")
+            require_active(conn,package,actor)
     elif not conn.execute("SELECT 1 FROM tycoon.character WHERE id=%s",(actor,)).fetchone() and (
         "world" not in package.capabilities or actor not in package.configuration["world"]["actors"]):
         raise StateError("unknown activity actor")

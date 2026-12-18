@@ -6,3 +6,5 @@ Elapsed-day dividends, undrawn credits and daily points are now integrated with 
 Daily sign-in supports retained credit or immediate committed draw through the shared generator. The store supports the published enhancement and draw-credit offers; additional known resource/item offers remain outstanding. Location sign-ins remain outstanding.
 
 Direct MRC purchase/refund eligibility now accepts explicit independent consideration evidence, freezes the actual rate, and journals exact net XP, irreversible threshold crossings, points and same-currency obligations. Unclassified purchases retain their original pending terms; the resolution adapter, broader expenditure categories and evolution capability delivery are still outstanding. Daily dividends offset recoverable obligations. This remains development only.
+
+Voluntary guided ordinary mastery now uses actual current host rates, including the prospective rate after an opening composite purchase. No cultivation guidance adapter, independent earned XP or novel-definition registration is claimed.

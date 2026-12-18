@@ -104,7 +104,7 @@ def plan(conn, binding, request, package, *, opening_balances=None,host_projecti
     before=read_state(conn,binding["tick"])
     handlers=period_handlers(package,before.periods)
     from .activity_progression import Timeline
-    timeline=Timeline(conn,binding,request.context.request_id,package)
+    timeline=Timeline(conn,binding,request.context.request_id,package,host_projection=host_projection)
     world=None
     if "world" in package.capabilities:
         from .world import WorldTimeline

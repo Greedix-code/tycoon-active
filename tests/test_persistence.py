@@ -384,6 +384,49 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(result["receipt"]["host_daily"]["paid_minor"],"1000000")
         self.assertEqual(store.holdings("protagonist")["cash_minor"],{"MRC":"1003500"})
 
+    def test_tycoon_iii_guided_mastery(self):
+        from tycoon_engine.host import AwakenHost
+        from tycoon_engine.scheduling import ScheduleActivity
+        from tycoon_engine.progression import read
+        from dataclasses import replace
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        study=ScheduleActivity(Context(self.identity,1,0,uuid4()),"guided_practice_business_finance","protagonist",0,60,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"not awakened"):
+            store.schedule(study)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        store.schedule(replace(study,context=Context(self.identity,1,2,uuid4())))
+        store.advance_time(AdvanceTime(Context(self.identity,1,3,uuid4()),60,"synthetic-authority"))
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(read(c,package,"protagonist",60)[0]["business_finance"],"710")
+            self.assertEqual(read(c,package,"protagonist",60)[0]["INT"],"180")
+        with self.assertRaises(StateError):
+            store.schedule(replace(study,actor_id="npc.darren_voss",start=60,context=Context(self.identity,1,4,uuid4())))
+
+    def test_tycoon_iii_guided_mastery_after_composite_purchase(self):
+        from tycoon_engine.host import AwakenHost
+        from tycoon_engine.scheduling import ScheduleActivity
+        from tycoon_engine.progression import read
+        from tycoon_engine.composite import PurchaseAndAdvance
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        store.schedule(ScheduleActivity(Context(self.identity,1,2,uuid4()),"guided_practice_business_finance","protagonist",0,60,"synthetic-authority"))
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind) VALUES ('vendor','vendor','vendor','MRC','ordinary')")
+        req=PurchaseAndAdvance(Context(self.identity,1,3,uuid4()),"protagonist.checking","vendor","MRC",1000000,"synthetic_purchase","synthetic-authority",60,None,"synthetic-independent-consideration")
+        result=store.purchase_and_advance(req)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(store.host_view("protagonist")["level"],"2")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(read(c,package,"protagonist",60)[0]["business_finance"],"714")
+
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
             c.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(self.db)))

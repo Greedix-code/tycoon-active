@@ -625,6 +625,84 @@
           "WILL"
         ]
       }
+    },
+    "guided_practice_business_finance": {
+      "rates": {
+        "business_finance": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "business_finance"
+        ]
+      },
+      "system_guided": true
+    },
+    "guided_practice_financial_reconciliation": {
+      "rates": {
+        "financial_reconciliation": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "financial_reconciliation"
+        ]
+      },
+      "system_guided": true
+    },
+    "guided_practice_spreadsheet_analysis": {
+      "rates": {
+        "spreadsheet_analysis": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "spreadsheet_analysis"
+        ]
+      },
+      "system_guided": true
+    },
+    "guided_practice_business_writing": {
+      "rates": {
+        "business_writing": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "business_writing"
+        ]
+      },
+      "system_guided": true
+    },
+    "guided_practice_research_quantitative": {
+      "rates": {
+        "research_quantitative": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "research_quantitative"
+        ]
+      },
+      "system_guided": true
+    },
+    "guided_practice_general_computer": {
+      "rates": {
+        "general_computer": "1/6"
+      },
+      "rate_policy": {
+        "kind": "learning",
+        "definition": "INT",
+        "outputs": [
+          "general_computer"
+        ]
+      },
+      "system_guided": true
     }
   },
   "initial_values": {

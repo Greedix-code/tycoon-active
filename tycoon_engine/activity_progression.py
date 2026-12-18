@@ -44,6 +44,9 @@ def methods(package):
                 raise StateError("invalid dynamic advancement outputs")
             if policy["kind"]=="conditioning" and tuple(policy["outputs"])!=(policy["definition"],):
                 raise StateError("conditioning policy must target its own base attribute")
+        guided=method.get("system_guided",False)
+        if type(guided) is not bool or (guided and (not policy or policy["kind"]!="learning")):
+            raise StateError("invalid guided mastery method")
         for step in method.get("steps",()):
             if step["definition"] not in defs or defs[step["definition"]]["kind"] not in NUMERIC:
                 raise StateError("invalid continuous threshold")
@@ -54,7 +57,7 @@ def methods(package):
 
 
 class Timeline:
-    def __init__(self,conn,binding,request_id,package):
+    def __init__(self,conn,binding,request_id,package,*,host_projection=None):
         self.conn,self.binding,self.request_id,self.package=conn,binding,request_id,package
         self.completions={r["activity_id"]:r for r in conn.execute(
             "SELECT * FROM tycoon.activity_progression").fetchall()}
@@ -67,6 +70,8 @@ class Timeline:
         self.intervals=[]
         self.writes=[]
         self.sources=set()
+        self.host_projection=host_projection
+        self.guided_host=None
         from .milestones import MilestonePlan
         self.milestones=MilestonePlan(conn,binding,request_id,package)
 
@@ -122,6 +127,21 @@ class Timeline:
             if policy:
                 source=current[0] if policy["kind"]=="conditioning" else values
                 factor,_,_=rate_band(policy["kind"],source[policy["definition"]])
+                for key in policy["outputs"]:
+                    rates[key]*=factor
+            if method.get("system_guided",False):
+                from .host import config as host_config,read as host_read
+                from fractions import Fraction
+                if host_config(self.package) is None:
+                    raise StateError("guided mastery requires an active host")
+                if self.guided_host is None:
+                    self.guided_host=host_read(self.conn,self.package,actor)
+                h=self.guided_host
+                if h["status"]!="active" or h["actor_id"]!=actor:
+                    raise StateError("guided mastery requires an active host")
+                if self.host_projection and "after" in self.host_projection:
+                    h=self.host_projection["after"]
+                factor=3+Fraction(int(h["level"])-1,5)+2*int(h["evolution"])
                 for key in policy["outputs"]:
                     rates[key]*=factor
             entries[a.id]=(actor,method,rates)

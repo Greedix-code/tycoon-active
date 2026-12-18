@@ -86,6 +86,42 @@
       "rate": "1",
       "exclusive": true,
       "method": "condition_WILL"
+    },
+    "guided_practice_business_finance": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "guided_practice_business_finance"
+    },
+    "guided_practice_financial_reconciliation": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "guided_practice_financial_reconciliation"
+    },
+    "guided_practice_spreadsheet_analysis": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "guided_practice_spreadsheet_analysis"
+    },
+    "guided_practice_business_writing": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "guided_practice_business_writing"
+    },
+    "guided_practice_research_quantitative": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "guided_practice_research_quantitative"
+    },
+    "guided_practice_general_computer": {
+      "max_duration": 9223372036854775807,
+      "rate": "1",
+      "exclusive": true,
+      "method": "guided_practice_general_computer"
     }
   },
   "offset_minutes": 180,
