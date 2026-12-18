@@ -264,11 +264,11 @@ def verify_closes(conn,request_id,summary):
     for r in conn.execute("SELECT * FROM tycoon.enterprise_close WHERE request_id=%s",(request_id,)).fetchall():
         closes.append({**_plain(r),**{k:str(int(r[k])) for k in ("revenue","costs","distributed")}})
     settlements=[]
-    for r in conn.execute("SELECT * FROM tycoon.settlement WHERE request_id=%s AND (kind='enterprise' OR (kind='transfer' AND purpose LIKE 'obligation:%'))",(request_id,)).fetchall():
+    for r in conn.execute("SELECT * FROM tycoon.settlement WHERE request_id=%s AND (kind='enterprise' OR (kind='transfer' AND purpose LIKE 'obligation:%%'))",(request_id,)).fetchall():
         settlements.append({**_plain(r),"amount":str(int(r["amount"]))})
     postings=[]
     for r in conn.execute("""SELECT p.* FROM tycoon.posting p JOIN tycoon.settlement s ON s.id=p.settlement_id
-        WHERE s.request_id=%s AND (s.kind='enterprise' OR (s.kind='transfer' AND s.purpose LIKE 'obligation:%'))""",(request_id,)).fetchall():
+        WHERE s.request_id=%s AND (s.kind='enterprise' OR (s.kind='transfer' AND s.purpose LIKE 'obligation:%%'))""",(request_id,)).fetchall():
         postings.append({**_plain(r),"delta":str(int(r["delta"]))})
     expected=[]
     for s in settlements:
