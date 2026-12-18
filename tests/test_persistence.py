@@ -1065,7 +1065,7 @@ class PersistenceTest(unittest.TestCase):
         with psycopg.connect(self.owner) as c:
             c.execute("""INSERT INTO tycoon.gm_grant(principal,db_role,campaign_id,allowed_kinds)
                 VALUES ('synthetic-gm',%s,%s,%s)""",(self.role,self.identity,
-                ["register_definition","register_character","claim_credit","specify_host_award"]))
+                ["register_definition","register_character","claim_credit","specify_host_award","progression_effect"]))
         gm=bind_gm(self.runtime,self.identity,package,verified_principal="synthetic-gm")
         async def run():
             async with Client(build_test_server(Gameplay(gm)),mode="legacy") as client:
@@ -1094,7 +1094,11 @@ class PersistenceTest(unittest.TestCase):
                     changes=[dict(definition="synthetic.novel_skill",action="delta",amount="2")])})
                 self.assertEqual(method["status"],"verified")
                 self.assertEqual(method["outcome"]["definition"]["kind"],"method")
-                selected=await self.mcp_result(client,"system",{"ref":method["next_context"],"action":dict(
+                applied=await self.mcp_result(client,"character",{"ref":method["next_context"],"action":dict(
+                    kind="progression",actor_id="synthetic.actor",effect_id="synthetic.method",authority_ref="fixture")})
+                self.assertEqual(applied["status"],"verified")
+                self.assertEqual(store.character_view("synthetic.actor")["base"]["synthetic.novel_skill"],"2")
+                selected=await self.mcp_result(client,"system",{"ref":applied["next_context"],"action":dict(
                     kind="claim_credit",actor_id="protagonist",credit_class="standard",authority_ref="fixture")})
                 self.assertEqual(selected["status"],"verified")
                 award=selected["outcome"]["award"]
@@ -1106,7 +1110,7 @@ class PersistenceTest(unittest.TestCase):
             # Fresh service: registry must be reconstructed from verified state.
             fresh=bind_gm(self.runtime,self.identity,package,verified_principal="synthetic-gm")
             self.assertEqual(fresh.character_view("protagonist")["base"]["synthetic.novel_skill"],"20")
-            self.assertEqual(fresh.character_view("synthetic.actor")["base"]["synthetic.novel_skill"],"0")
+            self.assertEqual(fresh.character_view("synthetic.actor")["base"]["synthetic.novel_skill"],"2")
             self.assertEqual(fresh.host_view("protagonist")["xp"],"0")
         asyncio.run(run())
 
