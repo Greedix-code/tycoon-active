@@ -486,6 +486,34 @@ class PersistenceTest(unittest.TestCase):
         store.claim_credit(ClaimCredit(Context(self.identity,1,4,uuid4()),"protagonist","standard","synthetic-authority"))
         self.assertEqual(store.host_view("protagonist")["credits"]["standard"],1)
 
+    def test_module_initialization_tycoon_iii_read_only_host_status(self):
+        from tycoon_engine.host import AwakenHost
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        with self.assertRaisesRegex(StateError,"not awakened"):
+            store.host_status("protagonist")
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","synthetic-authority")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"synthetic-authority"))
+        status=store.host_status("protagonist",2)
+        self.assertEqual(status["revision"],2)
+        self.assertEqual(status["holdings"]["cash_minor"],{"MRC":"10046500"})
+        self.assertEqual(status["attributes"]["INT"]["base"],"180")
+        self.assertEqual(status["skill_count"],6)
+        self.assertTrue(status["skills_truncated"])
+        self.assertTrue(status["daily_sign_in_available"])
+        self.assertNotIn("generator",status)
+        self.assertEqual(store.host_appraise_owned("protagonist.deposit")["valuation"]["amount_minor"],"105000")
+        with self.assertRaisesRegex(StateError,"outside verified"):
+            store.host_appraise_owned("unknown.asset")
+        with self.assertRaises(StateError):
+            store.host_status("npc.darren_voss")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.operation").fetchone()["n"],2)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
+        self.assertEqual(store.host_status("protagonist",2),status)
+
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
             c.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(self.db)))

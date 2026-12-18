@@ -341,6 +341,30 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
         return self.verify(request.context.request_id)
 
+    def host_status(self,actor_id,limit=10,offset=0):
+        from .host_utility import status
+        if type(limit) is not int or not 1<=limit<=30 or type(offset) is not int or offset<0:
+            raise StateError("invalid status inspection bounds")
+        with self._connect() as conn:
+            self._readonly(conn)
+            s=self._binding(conn)
+            if s["verification_required"] is not None:
+                raise StateError("verification required")
+            return status(conn,s,self._package,actor_id,limit,offset)
+
+    def host_appraise_owned(self,asset_id):
+        from .host_utility import owned_asset
+        from .host import config
+        with self._connect() as conn:
+            self._readonly(conn)
+            s=self._binding(conn)
+            if s["verification_required"] is not None:
+                raise StateError("verification required")
+            c=config(self._package)
+            if c is None:
+                raise StateError("host appraisal unavailable")
+            return owned_asset(conn,s,self._package,c["actor_id"],asset_id)
+
     def host_inventory(self,actor_id,limit=10,offset=0):
         from .host_specification import inventory
         from .host import require_active

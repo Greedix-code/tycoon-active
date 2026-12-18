@@ -256,6 +256,10 @@ class Gameplay:
                 result=self.store.host_pending_awards(subject,limit)
             elif topic=="host_inventory":
                 result=self.store.host_inventory(subject,limit,offset)
+            elif topic=="host_status":
+                result=self.store.host_status(subject,limit,offset)
+            elif topic=="host_appraisal":
+                result=self.store.host_appraise_owned(subject)
             elif topic in readers:
                 result=readers[topic](subject)
             else:

@@ -10,3 +10,5 @@ Direct MRC purchase/refund eligibility now accepts explicit independent consider
 Voluntary guided ordinary mastery now uses actual current host rates, including the prospective rate after an opening composite purchase. No cultivation guidance adapter, independent earned XP or novel-definition registration is claimed.
 
 Committed non-attribute award specifications have immutable records. Current-currency and existing mastery floor adapters settle through the authoritative services; other exact specifications remain owed pending a domain adapter. Pending records are not usable assets. Novel definitions and pending delivery continuation remain launch gates.
+
+Host status and owned-asset appraisal have read-only verified projections, restricted to actual current host state/ownership. Broader awareness, inventory custody, monitoring and strategic utility adapters remain outstanding.
