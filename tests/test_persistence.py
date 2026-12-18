@@ -471,6 +471,10 @@ class PersistenceTest(unittest.TestCase):
         package=load_package(ROOT/"campaign/package")
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
+        from tycoon_engine.host import AwakenHost
+        cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic opening evidence.","gm","fixture")
+        store.record_fact(cause)
+        store.awaken_host(AwakenHost(Context(self.identity,1,1,uuid4()),"protagonist",cause.context.request_id,"fixture"))
         def register(key,kind,**kw):
             revision=store.load()["revision"]
             return store.register_definition(RegisterDefinition(Context(self.identity,1,revision,uuid4()),
@@ -491,6 +495,7 @@ class PersistenceTest(unittest.TestCase):
             store.breakthrough(ReserveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
                 "protagonist","synthetic.entry","fixture"))
         apply("synthetic.training")
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
         before=store.character_view("protagonist")["base"]
         self.assertEqual(before["synthetic.realm"],"0")
         with self.assertRaisesRegex(StateError,"reserved consent"):
@@ -500,10 +505,13 @@ class PersistenceTest(unittest.TestCase):
         store.breakthrough(ResolveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
             "protagonist","synthetic.entry","decline","fixture"))
         self.assertEqual(store.character_view("protagonist")["base"]["synthetic.realm"],"0")
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
         request=ResolveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
             "protagonist","synthetic.entry","accept","fixture")
         result=store.breakthrough(request)
         self.assertEqual(store.breakthrough(request),result)
+        self.assertEqual([r["xp_delta"] for r in result["receipt"]["host_earned"]["events"]],[25])
+        self.assertEqual(store.host_view("protagonist")["xp"],"25")
         fresh=CampaignStore(self.runtime,self.identity,package)
         after=fresh.character_view("protagonist")["base"]
         self.assertEqual(after["synthetic.realm"],"1")
@@ -527,6 +535,8 @@ class PersistenceTest(unittest.TestCase):
         values=store.character_view("protagonist")["base"]
         self.assertEqual(values["synthetic.realm"],"1")
         self.assertEqual(values["synthetic.stage"],"3")
+        self.assertEqual([r["xp_delta"] for r in advanced["receipt"]["host_earned"]["events"]],[5,5])
+        self.assertEqual(store.host_view("protagonist")["xp"],"35")
         self.assertEqual(values["cultivation_refinement"],"1001")
         self.assertEqual(values["spiritual_reserve"],"1")
         self.assertEqual(int(values["STR"]),int(after["STR"])+2)
@@ -549,6 +559,20 @@ class PersistenceTest(unittest.TestCase):
             activity=c.execute("SELECT halted,progress_n,progress_d FROM tycoon.activity WHERE id LIKE 'synthetic.recover:%'").fetchone()
             self.assertTrue(activity["halted"])
             self.assertEqual(activity["progress_n"],14*activity["progress_d"])
+        store.breakthrough(ReserveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
+            "protagonist","synthetic.second","fixture"))
+        req=ResolveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
+            "protagonist","synthetic.second","accept","fixture")
+        second=store.breakthrough(req)
+        self.assertEqual(store.breakthrough(req),second)
+        self.assertEqual(store.host_view("protagonist")["xp"],"60")
+        register("synthetic.direct","method",changes=[
+            dict(definition="synthetic.stage",action="floor",amount="5")])
+        apply("synthetic.direct")
+        self.assertEqual(store.host_view("protagonist")["xp"],"60")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            rows=c.execute("SELECT xp_delta FROM tycoon.system_earned_xp ORDER BY tick,ordinal").fetchall()
+            self.assertEqual([r["xp_delta"] for r in rows],[25,5,5,25])
 
     def test_module_initialization_foundation_consent_and_refinement(self):
         from tycoon_engine.progression import RegisterDefinition,ApplyEffect

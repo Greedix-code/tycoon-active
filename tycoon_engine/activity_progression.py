@@ -68,6 +68,7 @@ class Timeline:
         self.applications=[]
         self.changes=[]
         self.intervals=[]
+        self.cultivation_crossings=[]
         self.writes=[]
         self.sources=set()
         self.host_projection=host_projection
@@ -277,14 +278,25 @@ class Timeline:
             if after_values==values:
                 continue
             after=(after_values,modifiers,grants)
-            from .breakthrough import cultivation_minor_changes
+            from .breakthrough import cultivation_minor_changes, rules
+            crossings=[]
             from uuid import NAMESPACE_OID
             outputs={k for owner,method,_ in entries.values() if owner==actor and method.get("rate_policy",{}).get("kind")=="cultivation" for k in method["rate_policy"]["outputs"]}
             for k in sorted(outputs):
                 if exact(after[0][k])>exact(before[0][k]):
                     changes=cultivation_minor_changes(self.package,after,k)
                     if changes:
+                        opening=after
                         after,_=apply_changes(self.package,after,changes,NAMESPACE_OID,boundary)
+                        for rule in rules(self.package).values():
+                            t=rule.get("cultivation")
+                            if (t and t["refinement"]==k and
+                                exact(opening[0][t["realm"]])==t["index"]):
+                                start=int(exact(opening[0][t["stage"]]))
+                                end=int(exact(after[0][t["stage"]]))
+                                for stage in (3*(t["index"]-1)+2,3*(t["index"]-1)+3):
+                                    if start<stage<=end:
+                                        crossings.append((t["realm"],"minor",stage))
             old=snapshot(self.package,before,state.tick)["ranks"]
             new=snapshot(self.package,after,boundary)["ranks"]
             ranks=[{"definition":k,"before":old.get(k),"after":new.get(k)}
@@ -295,6 +307,9 @@ class Timeline:
             self.intervals.append({"source_id":str(source),**interval})
             self.record(actor,CONTINUOUS,source,boundary,before,after,ranks)
             self.earned.cross(actor,source,boundary,before,after,self.defs)
+            self.cultivation_crossings.extend({"source_id":str(source),"crossing":list(c)}
+                                              for c in crossings)
+            self.earned.cultivation(actor,source,boundary,crossings)
 
     def result(self,end_tick):
         if not self.writes:
@@ -304,6 +319,8 @@ class Timeline:
                  "intervals":self.intervals,
                  "state_digests":{actor:digest(canonical(snapshot(self.package,self.states[actor],end_tick)))
                                   for actor in sorted(actors)}}
+        if self.cultivation_crossings:
+            summary["cultivation_crossings"]=self.cultivation_crossings
         def apply():
             for args in self.writes:
                 persist_transition(self.conn,*args)

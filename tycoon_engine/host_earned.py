@@ -1,8 +1,8 @@
 """Chronological, source-linked independent mastery and objective recognition.
 
-Native continuous training alone is supported here. Direct System awards
-cannot enter this path. A future rank is recognized once, not once per
-interval; accepted matching objectives complete automatically.
+Native continuous training and voluntary cultivation realm crossings are
+supported here. Direct System awards cannot enter this path. A crossing is
+recognized once, not once per interval; accepted matching objectives complete automatically.
 """
 from fractions import Fraction
 from uuid import UUID,uuid5
@@ -120,6 +120,20 @@ def emit_crossings(binding,actor,source,tick,crossings,offers,seen,rid,rows,curr
     return current
 
 
+def emit_cultivation(binding,actor,source,tick,crossings,seen,rid,rows,current):
+    # The existing mastery track already represents independent earned progression.
+    for realm,kind,index in crossings:
+        key=canonical(["cultivation",realm,kind,index])
+        if ("mastery",key) in seen:
+            continue
+        row=event_terms(binding,actor,source,tick,key,"mastery",
+                        25 if kind=="major" else 5,None,len(rows),rid,current)
+        rows.append(row)
+        current=row["after_state"]
+        seen.add(("mastery",key))
+    return current
+
+
 def credits(rows,offers,daily_count,rules):
     by_id={r["id"]:r for r in offers}
     result=[]
@@ -175,6 +189,12 @@ class EarnedPlan:
         self.current=emit_crossings(self.binding,actor,source,tick,crossed,self.offers,
                                     self.seen,self.rid,self.rows,self.current,self.rules)
 
+    def cultivation(self,actor,source,tick,crossings):
+        if actor!=self.actor:
+            return
+        self.current=emit_cultivation(self.binding,actor,source,tick,crossings,
+                                      self.seen,self.rid,self.rows,self.current)
+
     def result(self,daily_count):
         if not self.rows:
             return None,None
@@ -219,7 +239,7 @@ def opening_state(conn,package,actor,rid,daily_count):
     return dict(xp=str(xp),highwater=str(high),level=str(level),evolution=str(len(thresholds(level))),sp=str(points))
 
 
-def verify(conn,binding,op,package,daily_count):
+def verify(conn,binding,op,package,daily_count,*,major=None):
     c=host_config(package)
     if c is None:
         if "host_earned" in op["receipt"]:
@@ -245,6 +265,18 @@ def verify(conn,binding,op,package,daily_count):
         high=order.index(r["after"]) if r["after"] in order else -1
         if high>low:
             by_source.setdefault(r["source_id"],[]).extend((r["definition"],key) for key in order[low+1:high+1])
+    from .breakthrough import rules as breakthrough_rules
+    valid_minor={(t["realm"],"minor",3*(t["index"]-1)+offset)
+                 for rule in breakthrough_rules(package).values()
+                 if (t:=rule.get("cultivation")) for offset in (2,3)}
+    minor_by_source={}
+    for r in prog.get("cultivation_crossings",[]):
+        if r["source_id"] not in apps:
+            continue
+        crossing=tuple(r["crossing"])
+        if crossing not in valid_minor:
+            raise StateError("invalid cultivation recognition crossing")
+        minor_by_source.setdefault(r["source_id"],[]).append(crossing)
     rules=achievement_rules(package)
     offers=active_offers(conn,actor,rid)
     seen=existing(conn,actor,rid)
@@ -252,6 +284,13 @@ def verify(conn,binding,op,package,daily_count):
     current=opening_state(conn,package,actor,rid,daily_count)
     for sid,a in apps.items():
         current=emit_crossings(binding,actor,UUID(sid),a["tick"],by_source.get(sid,[]),offers,seen,rid,expected,current,rules)
+        current=emit_cultivation(binding,actor,UUID(sid),a["tick"],minor_by_source.get(sid,[]),
+                                 seen,rid,expected,current)
+    if major is not None:
+        owner,source,realm,index=major
+        if owner==actor:
+            current=emit_cultivation(binding,actor,source,binding["tick"],[(realm,"major",index)],
+                                     seen,rid,expected,current)
     if rows!=expected or (op["receipt"].get("host_earned")!=(summary(expected,offers,daily_count,rules) if expected else None)):
         raise StateError("independent earned source verification failed")
     final={**current,"sp":str(int(current["sp"])+daily_count*package.configuration["system"]["daily"]["points"])}

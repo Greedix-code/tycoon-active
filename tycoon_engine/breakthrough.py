@@ -134,6 +134,14 @@ def plan(conn,binding,request,package):
     details={"kind":"breakthrough","actor_id":actor,"rule_id":request.rule_id,
              "source_id":str(source),"status":status,"rank_changes":changes,
              "state_digest":digest(canonical(snapshot(package,after,tick)))}
+    from .host_earned import EarnedPlan
+    earned=EarnedPlan(conn,binding,request.context.request_id,package,None)
+    t=rule.get("cultivation")
+    if status=="accepted" and t:
+        earned.cultivation(actor,source,tick,[(t["realm"],"major",t["index"])])
+    recognition,settle=earned.result(0)
+    if recognition is not None:
+        details["host_earned"]=recognition
     def apply():
         if status=="offered":
             conn.execute("""INSERT INTO tycoon.breakthrough
@@ -147,6 +155,8 @@ def plan(conn,binding,request,package):
                 WHERE actor_id=%s AND rule_id=%s AND status=%s""",
                 (status,request.context.request_id,actor,request.rule_id,existing["status"])).rowcount!=1:
                 raise StateError("breakthrough resolution conflict")
+        if settle is not None:
+            settle()
     return tick,True,details,apply
 
 
@@ -177,3 +187,7 @@ def verify(conn,binding,op,data,package):
     state=read(conn,package,actor,binding["tick"])
     if digest(canonical(snapshot(package,state,binding["tick"])))!=r["state_digest"]:
         raise StateError("breakthrough state verification failed")
+    from .host_earned import verify as verify_earned
+    t=rule.get("cultivation")
+    major=(actor,source,t["realm"],t["index"]) if status=="accepted" and t else None
+    verify_earned(conn,binding,op,package,0,major=major)
