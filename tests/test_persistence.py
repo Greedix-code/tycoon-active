@@ -184,7 +184,7 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_draw_credit").fetchone()["n"],4)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.reward").fetchone()["n"],0)
 
-    def batch_day_fixture(self):
+    def batch_day_fixture(self,alternate_currency=False):
         """Explicit disposable package for isolated daily ledger tests.
         Production-like contextual boundary behavior is tested separately."""
         from tempfile import TemporaryDirectory
@@ -197,14 +197,19 @@ class PersistenceTest(unittest.TestCase):
         data=json.loads(path.read_text())
         data["offer_boundary_mode"]="batch_fixture"
         path.write_text(json.dumps(data))
+        if alternate_currency:
+            path=root/"economy.json"
+            data=json.loads(path.read_text())
+            data["currencies"]["TEST"]=2
+            path.write_text(json.dumps(data))
         return load_package(root)
 
-    def initialize_draw_fixture(self,attribute):
+    def initialize_draw_fixture(self,attribute,alternate_currency=False):
         """Select a deterministic synthetic test seed, never a live campaign seed."""
         from tycoon_engine.host import AwakenHost
         from tycoon_engine.host_draw import config,purpose
         from tycoon_engine.rng import select
-        package=self.batch_day_fixture()
+        package=self.batch_day_fixture(alternate_currency)
         initialize_campaign(self.owner,self.identity,package,isolated_development=True)
         store=CampaignStore(self.runtime,self.identity,package)
         cause=RecordFact(Context(self.identity,1,0,uuid4()),"Synthetic scene evidence.","gm","synthetic-authority")
@@ -485,6 +490,51 @@ class PersistenceTest(unittest.TestCase):
             store.specify_host_award(replace(req,context=Context(self.identity,1,4,uuid4())))
         with psycopg.connect(self.owner,row_factory=dict_row) as c:
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
+
+    def check_alternate_currency_award(self,pending):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward,CompleteHostAward
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("currency",alternate_currency=True)
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","fixture"))["receipt"]["award"]
+        cid=UUID(award["credit_id"])
+        spec=self.synthetic_spec(award,dict(kind="currency",currency="TEST",amount_minor="250"),"250","TEST")
+        def accounts():
+            with psycopg.connect(self.owner) as c:
+                c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind)
+                    VALUES ('test.issuer','issuer','issuer','TEST','issuance'),
+                           ('test.host','protagonist','protagonist','TEST','ordinary')""")
+        if not pending:
+            accounts()
+        req=SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",cid,spec,"fixture")
+        result=store.specify_host_award(req)
+        self.assertEqual(result["receipt"]["award_specification"]["delivery_status"],
+                         "pending_adapter" if pending else "delivered")
+        self.assertEqual(store.specify_host_award(req),result)
+        if pending:
+            completion=CompleteHostAward(Context(self.identity,1,4,uuid4()),"protagonist",cid,"fixture")
+            with self.assertRaises(StateError):
+                store.complete_host_award(completion)
+            accounts()
+            result=store.complete_host_award(completion)
+            self.assertEqual(result["status"],"verified")
+            self.assertEqual(store.complete_host_award(completion),result)
+            with self.assertRaises(StateError):
+                store.complete_host_award(CompleteHostAward(Context(self.identity,1,5,uuid4()),"protagonist",cid,"fixture"))
+        fresh=CampaignStore(self.runtime,self.identity,package)
+        row=fresh.host_inventory("protagonist")["awards"][0]
+        self.assertEqual(row["delivery_status"],"delivered")
+        self.assertEqual(row["specification"],spec)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT balance FROM tycoon.account WHERE id='test.host'").fetchone()["balance"],250)
+            self.assertEqual(c.execute("SELECT balance FROM tycoon.account WHERE id='test.issuer'").fetchone()["balance"],-250)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
+
+    def test_alternate_currency_award_direct(self):
+        self.check_alternate_currency_award(False)
+
+    def test_alternate_currency_award_pending_completion(self):
+        self.check_alternate_currency_award(True)
 
     def test_module_initialization_tycoon_iii_specification_mastery_preserves_superior_skill(self):
         from tycoon_engine.host_draw import ClaimCredit
