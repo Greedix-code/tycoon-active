@@ -214,6 +214,18 @@ class MasteryAwardEffect(StrictModel):
     definition_id: Label
     points: Numeric
 
+class PhysicalLotAwardEffect(StrictModel):
+    kind: Literal["physical_lot"]
+    condition: Narrative
+    nonliving: Literal[True]
+
+class MoveHostCustodyAction(Objective):
+    kind: Literal["move_host_custody"]
+    actor_id: Label
+    asset_id: Label
+    direction: Literal["deposit","retrieve"]
+    evidence_id: Label
+
 class PendingAwardEffect(StrictModel):
     kind: Literal["pending_domain"]
     domain: Label
@@ -235,7 +247,7 @@ class AwardSpecification(StrictModel):
     compatibility: Narrative
     activation: Label
     access: Narrative
-    effect: Annotated[CurrencyAwardEffect | MasteryAwardEffect | PendingAwardEffect,Field(discriminator="kind")]
+    effect: Annotated[CurrencyAwardEffect | MasteryAwardEffect | PhysicalLotAwardEffect | PendingAwardEffect,Field(discriminator="kind")]
 
 class SpecifyHostAwardAction(Objective):
     kind: Literal["specify_host_award"]
@@ -264,7 +276,7 @@ class DecideHostOfferAction(Objective):
     offer_id: Label
     decision: Literal["accept","decline"]
 
-SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DiscoverHostSiteAction | ClaimHostSiteAction | DailySignInAction | StorePurchaseAction | SpecifyHostAwardAction | RegisterHostOfferAction | DecideHostOfferAction,Field(discriminator="kind")]
+SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DiscoverHostSiteAction | ClaimHostSiteAction | DailySignInAction | StorePurchaseAction | SpecifyHostAwardAction | MoveHostCustodyAction | RegisterHostOfferAction | DecideHostOfferAction,Field(discriminator="kind")]
 
 class Develop(Objective):
     kind: Literal["develop"]
@@ -355,7 +367,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def system(ref: Reference,action: SystemAction) -> dict:
         """Resolve host awakening from verified evidence, owned credit claims, mission decisions, reward specifications and reward activation. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,DiscoverHostSiteAction:game.discover_host_site,ClaimHostSiteAction:game.claim_host_site,StorePurchaseAction:game.host_store_purchase,SpecifyHostAwardAction:game.specify_host_award,RegisterHostOfferAction:game.register_host_offer,DecideHostOfferAction:game.decide_host_offer})
+        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,DiscoverHostSiteAction:game.discover_host_site,ClaimHostSiteAction:game.claim_host_site,StorePurchaseAction:game.host_store_purchase,SpecifyHostAwardAction:game.specify_host_award,MoveHostCustodyAction:game.move_host_custody,RegisterHostOfferAction:game.register_host_offer,DecideHostOfferAction:game.decide_host_offer})
 
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:

@@ -58,6 +58,13 @@ def validate_spec(spec,award):
         label(e["definition_id"])
         if exact(e["points"])<=0 or str(exact(e["points"]))!=e["points"]:
             raise StateError("invalid mastery floor")
+    elif kind=="physical_lot":
+        from .host_custody import PHYSICAL_CATEGORIES
+        if (award["category"] not in PHYSICAL_CATEGORIES or set(e)!={"kind","condition","nonliving"}
+            or e["nonliving"] is not True or spec["ownership"]!="host"
+            or spec["activation"]!="manual" or spec["access"]!="system_custody"):
+            raise StateError("physical lot requires owned nonliving goods and deliberate retrieval")
+        label(e["condition"])
     elif kind=="pending_domain":
         if set(e)!={"kind","domain","definition","magnitude","requirements"}:
             raise StateError("incomplete domain effect")
@@ -104,7 +111,9 @@ def inventory(conn,actor,limit=10,offset=0):
     rows=conn.execute("""SELECT credit_id,tick,specification,delivery_status,delivery
         FROM tycoon.system_award_specification WHERE actor_id=%s
         ORDER BY tick,credit_id LIMIT %s OFFSET %s""",(actor,limit+1,offset)).fetchall()
-    return {"awards":[public(r) for r in rows[:limit]],"truncated":len(rows)>limit}
+    from .host_custody import list_lots
+    return {"awards":[public(r) for r in rows[:limit]],"truncated":len(rows)>limit,
+            **list_lots(conn,actor,limit,offset)}
 
 
 def resolve_kind(package,spec):
@@ -113,6 +122,8 @@ def resolve_kind(package,spec):
         return "currency"
     if e["kind"]=="mastery_floor" and definitions(package)[0].get(e["definition_id"],{}).get("kind")=="skill":
         return "mastery_floor"
+    if e["kind"]=="physical_lot":
+        return "physical_lot"
     return "pending_domain"
 
 
@@ -156,6 +167,11 @@ def plan(conn,binding,request,package):
         after=mastery(package,before,e)
         delivery=mastery_receipt(package,before,after,tick,e["definition_id"])
         deliver=lambda:persist_transition(conn,rid,actor,EFFECT,source,tick,before,after)
+    elif kind=="physical_lot":
+        from .host_custody import title_and_lot,award_receipt,deliver as deliver_lot
+        title,lot=title_and_lot(actor,cid,rid,spec)
+        delivery=award_receipt(title,lot)
+        deliver=lambda:deliver_lot(conn,title,lot)
     else:
         delivery={"kind":"pending_domain","reason":"required_domain_adapter_unavailable"}
     row=dict(credit_id=cid,request_id=rid,actor_id=actor,tick=tick,specification=spec,
@@ -209,5 +225,11 @@ def verify(conn,binding,op,data,package):
         if (cash_rows or apps!=[dict(source_id=source,request_id=rid,actor_id=actor,effect_id=EFFECT,tick=tick)]
             or d!=mastery_receipt(package,before,after,tick,key) or mastery(package,before,e)!=after):
             raise StateError("mastery award verification failed")
+    elif kind=="physical_lot":
+        from .host_custody import title_and_lot,award_receipt,verify_award
+        title,lot=title_and_lot(actor,cid,rid,spec)
+        if apps or cash_rows or row["delivery"]!=award_receipt(title,lot):
+            raise StateError("physical award delivery verification failed")
+        verify_award(conn,title,lot)
     elif apps or cash_rows or row["delivery"]!={"kind":"pending_domain","reason":"required_domain_adapter_unavailable"}:
         raise StateError("unsupported award applied prematurely")

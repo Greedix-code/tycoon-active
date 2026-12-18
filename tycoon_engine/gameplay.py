@@ -236,6 +236,11 @@ class Gameplay:
         from .host_offers import DecideOffer
         return self._execute(ref,lambda c:DecideOffer(c,actor_id,identity(offer_id),decision,authority_ref),self.store.decide_host_offer)
 
+    def move_host_custody(self,ref,actor_id,asset_id,direction,evidence_id,authority_ref):
+        from .host_custody import MoveCustody
+        return self._execute(ref,lambda c:MoveCustody(c,actor_id,asset_id,direction,identity(evidence_id),authority_ref),
+                             self.store.move_host_custody)
+
     def specify_host_award(self,ref,actor_id,credit_id,specification,authority_ref):
         from .host_specification import SpecifyHostAward
         return self._execute(ref,lambda c:SpecifyHostAward(c,actor_id,identity(credit_id),specification,authority_ref),

@@ -375,6 +375,13 @@ class CampaignStore:
             require_active(conn,self._package,actor_id)
             return {"revision":s["revision"],**(candidates if pending else offers)(conn,actor_id,limit,offset)}
 
+    def move_host_custody(self,request):
+        from .host_custody import MoveCustody,plan
+        if not isinstance(request,MoveCustody):
+            raise StateError("unsupported custody objective")
+        self._commit(request,lambda conn,s:plan(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
     def specify_host_award(self,request):
         from .host_specification import SpecifyHostAward,plan
         if not isinstance(request,SpecifyHostAward):
@@ -626,6 +633,9 @@ class CampaignStore:
             elif data["kind"]=="decide_host_offer":
                 from .host_offers import verify_decide
                 verify_decide(conn,s,op,data,self._package)
+            elif data["kind"]=="move_host_custody":
+                from .host_custody import verify
+                verify(conn,s,op,data,self._package)
             elif data["kind"]=="specify_host_award":
                 from .host_specification import verify
                 verify(conn,s,op,data,self._package)

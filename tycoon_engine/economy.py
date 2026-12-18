@@ -161,6 +161,10 @@ def plan(conn,binding,request,package):
         prior_owner=seller["owner_id"]
         if not asset or asset["owner_id"]!=prior_owner:
             raise StateError("seller does not hold title")
+        from .host import config as host_config
+        if host_config(package) is not None and conn.execute(
+            "SELECT 1 FROM tycoon.system_physical_lot WHERE asset_id=%s AND custody='system'",(asset_id,)).fetchone():
+            raise StateError("retrieve physical lot before title transfer")
     balances={payer:int(buyer["balance"])-amount,recipient:int(seller["balance"])+amount}
     source=request.context.request_id
     settlement=dict(id=source,request_id=source,kind=kind,currency=currency,payer=payer,

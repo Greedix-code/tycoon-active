@@ -60,6 +60,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/019_system_achievement_expiry.sql").read_text())
                 c.execute((ROOT/"sql/020_system_offer_boundary.sql").read_text())
                 c.execute((ROOT/"sql/021_system_site_claim.sql").read_text())
+                c.execute((ROOT/"sql/022_system_physical_lot.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -96,7 +97,9 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp,xp_n,xp_d,xp_highwater) ON tycoon.system_host TO {}",
-                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification,tycoon.system_offer_check,tycoon.system_offer,tycoon.system_earned_xp,tycoon.system_site_encounter,tycoon.system_site_claim TO {}",
+                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification,tycoon.system_offer_check,tycoon.system_offer,tycoon.system_earned_xp,tycoon.system_site_encounter,tycoon.system_site_claim,tycoon.system_physical_lot,tycoon.system_custody_event TO {}",
+                               "GRANT INSERT ON tycoon.asset TO {}",
+                               "GRANT UPDATE(custody,location_id,updated_request) ON tycoon.system_physical_lot TO {}",
                                "GRANT UPDATE(status,decided_request,completed_request,expired_request,expired_tick) ON tycoon.system_offer TO {}",
                                "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
             for grant in grants:
@@ -845,6 +848,53 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(store.host_view("protagonist")["credits"]["supreme"],0)
         self.assertEqual(store.claim_host_site(claim),result)
         self.assertEqual(store.host_status("protagonist")["available_site_claims"]["sites"],[])
+
+    def test_module_initialization_tycoon_iii_physical_award_custody(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward
+        from tycoon_engine.host_custody import MoveCustody
+        from dataclasses import replace
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("equipment")
+        award=store.claim_credit(ClaimCredit(Context(self.identity,1,2,uuid4()),"protagonist","standard","synthetic-authority"))["receipt"]["award"]
+        spec=self.synthetic_spec(award,dict(kind="physical_lot",condition="intact",nonliving=True),"3","units")
+        spec.update(activation="manual",access="system_custody")
+        req=SpecifyHostAward(Context(self.identity,1,3,uuid4()),"protagonist",UUID(award["credit_id"]),spec,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"nonliving"):
+            store.specify_host_award(replace(req,specification={**spec,"effect":{**spec["effect"],"nonliving":False}}))
+        result=store.specify_host_award(req)
+        lot=result["receipt"]["award_specification"]["delivery"]["lot"]
+        aid=lot["asset_id"]
+        self.assertEqual(lot["custody"],"system")
+        self.assertEqual(lot["quantity"],"3")
+        self.assertEqual(store.specify_host_award(req),result)
+        self.assertEqual(store.holdings("protagonist")["unknown_valuation_count"],1)
+        self.assertEqual(store.host_inventory("protagonist")["lots"][0]["asset_id"],aid)
+        with psycopg.connect(self.owner) as c:
+            c.execute("INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind,balance) VALUES ('buyer','buyer','buyer','MRC','ordinary',1000)")
+        sale=Payment(Context(self.identity,1,4,uuid4()),"purchase","buyer","protagonist.checking","MRC",1000,"synthetic_sale","synthetic-authority",aid)
+        with self.assertRaisesRegex(StateError,"retrieve"):
+            store.settle_payment(sale)
+        evidence=RecordFact(Context(self.identity,1,4,uuid4()),"Synthetic safe local placement.","player","synthetic-authority")
+        store.record_fact(evidence)
+        retrieve=MoveCustody(Context(self.identity,1,5,uuid4()),"protagonist",aid,"retrieve",evidence.context.request_id,"synthetic-authority")
+        r=store.move_host_custody(retrieve)
+        self.assertEqual(r["receipt"]["custody"]["custody"],"world")
+        self.assertEqual(store.move_host_custody(retrieve),r)
+        with self.assertRaisesRegex(StateError,"exclusive"):
+            store.move_host_custody(replace(retrieve,context=Context(self.identity,1,6,uuid4())))
+        with self.assertRaisesRegex(StateError,"already used"):
+            store.move_host_custody(replace(retrieve,direction="deposit",context=Context(self.identity,1,6,uuid4())))
+        evidence2=RecordFact(Context(self.identity,1,6,uuid4()),"Synthetic actual local possession.","player","synthetic-authority")
+        store.record_fact(evidence2)
+        deposit=replace(retrieve,direction="deposit",context=Context(self.identity,1,7,uuid4()),evidence_id=evidence2.context.request_id)
+        self.assertEqual(store.move_host_custody(deposit)["receipt"]["custody"]["custody"],"system")
+        self.assertEqual(store.holdings("protagonist")["unknown_valuation_count"],1)
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_physical_lot").fetchone()["n"],1)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_custody_event").fetchone()["n"],2)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:
