@@ -51,3 +51,5 @@ E2: factual entitlement CI 50217543617 passed. Character award activation now pr
 E2: consent regression 50217952734 passed. Existing evolution automatic delivery and threshold/replay/drift regressions retained. Extended immutable completion to mastery floors awaiting dynamic skill registration, with focused regression. CI pending.
 
 E2: pending mastery CI 50219349808 passed. Added direct asset title settlement through native asset ledger, no fabricated valuation or physical custody. Regression pending.
+
+E2: direct title CI 50219764124 passed. Extended currency award routing to uniquely identified configured issuance and host-controlled accounts using existing cash settlement; ambiguous or missing accounts remain pending. Regression pending.

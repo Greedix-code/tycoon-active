@@ -153,9 +153,27 @@ def inventory(conn,actor,limit=10,offset=0):
             **list_lots(conn,actor,limit,offset)}
 
 
-def resolve_kind(package,spec,*,activate=False):
+def award_currency_config(conn,package,actor,currency):
+    from .economy import currencies
+    c=host_config(package)
+    if currency==c["currency"]:
+        return c
+    if currency not in currencies(package):
+        return None
+    accounts=conn.execute("""SELECT id,kind,owner_id,control_id FROM tycoon.account
+        WHERE currency=%s AND (kind='issuance' OR (kind='ordinary' AND owner_id=%s AND control_id=%s))
+        ORDER BY id""",(currency,actor,actor)).fetchall()
+    issuers=[a["id"] for a in accounts if a["kind"]=="issuance"]
+    recipients=[a["id"] for a in accounts if a["kind"]=="ordinary"]
+    if len(issuers)!=1 or len(recipients)!=1:
+        return None
+    return {**c,"currency":currency,"issuer":issuers[0],"account":recipients[0]}
+
+
+def resolve_kind(package,spec,*,activate=False,conn=None,actor=None):
     e=spec["effect"]
-    if e["kind"]=="currency" and e["currency"]==host_config(package)["currency"]:
+    if e["kind"]=="currency" and (e["currency"]==host_config(package)["currency"] or
+            (conn is not None and award_currency_config(conn,package,actor,e["currency"]) is not None)):
         return "currency"
     if e["kind"]=="mastery_floor" and definitions(package)[0].get(e["definition_id"],{}).get("kind")=="skill":
         return "mastery_floor"
@@ -230,14 +248,14 @@ def plan(conn,binding,request,package):
     if conn.execute("SELECT 1 FROM tycoon.system_award_specification WHERE credit_id=%s",(cid,)).fetchone():
         raise StateError("award already specified")
     spec=validate_spec(request.specification,award)
-    kind=resolve_kind(package,spec)
+    kind=resolve_kind(package,spec,conn=conn,actor=actor)
     tick=binding["tick"]
     source=uuid5(cid,"specification_delivery")
     rid=request.context.request_id
     e=spec["effect"]
     deliver=lambda:None
     if kind=="currency":
-        c=host_config(package)
+        c=award_currency_config(conn,package,actor,e["currency"])
         balances={k:int(r["balance"]) for k,r in host_accounts(conn,c).items()}
         event,settlement=cash.event(binding,c,source,rid,tick,"award",quantity(e["amount_minor"]),
                                    cash.debt(conn,actor,c["currency"]))
@@ -285,7 +303,7 @@ def verify(conn,binding,op,data,package):
     actor,cid=data["actor_id"],UUID(data["credit_id"])
     require_active(conn,package,actor)
     spec=validate_spec(data["specification"],selected(conn,actor,cid))
-    kind=resolve_kind(package,spec)
+    kind=resolve_kind(package,spec,conn=conn,actor=actor)
     tick=binding["tick"]
     source=uuid5(cid,"specification_delivery")
     rid=op["request_id"]
@@ -301,7 +319,7 @@ def verify(conn,binding,op,data,package):
     cash_rows=conn.execute("SELECT * FROM tycoon.system_cash_event WHERE request_id=%s",(rid,)).fetchall()
     e=spec["effect"]
     if kind=="currency":
-        c=host_config(package)
+        c=award_currency_config(conn,package,actor,e["currency"])
         event,settlement=cash.event(binding,c,source,rid,tick,"award",quantity(e["amount_minor"]),
                                    cash.debt(conn,actor,c["currency"],exclude_request=rid))
         if apps or cash_rows!=[event] or row["delivery"]!={"kind":kind,"cash":cash.plain(event)}:
