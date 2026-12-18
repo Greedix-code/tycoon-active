@@ -86,3 +86,7 @@ Known resource offers now have immutable prospectively registered terms, exact r
 ## Scope consolidation review
 
 See launch-readiness-review.md for the proposed finite launch checklist, concrete MCP dispatch defect and five necessary shared expansion categories. Pause additional feature development pending review. No approved mechanics removed; no target closure or launch authorization inferred.
+
+## Approved bounded implementation — first checkpoint
+
+Owner approved consolidated E1–E5 roadmap. Fixed missing three resource actions in the existing MCP dispatch; verified complete authorized GM-protocol registration/purchase/retrieve/use/replay path in run 50204935869, 173/173 tests. Reused original progression transition service for typed delta/floor/modifier/grant changes and specified direct character awards against known definitions, without new module, schema or independent progression XP. Combined run 50205269174 is pending; shared effect slice not accepted. Novel definitions and remaining settlement/activation are open. No target or expansion closed. See launch-progress.md. No actual campaign data, integrated validation or deployment performed.

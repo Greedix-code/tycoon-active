@@ -47,16 +47,16 @@
     "targets_closed": 0,
     "total_targets": 9,
     "latest_verified_development_test": {
-      "commit": "a6bf787888133816d130311a9df1e68acd579829",
-      "run": 50203056801,
-      "passed": 172,
-      "total": 172
+      "commit": "d6df210b6c287cfb81a5b3c36f7b8a55eb5138b8",
+      "run": 50204935869,
+      "passed": 173,
+      "total": 173
     },
-    "latest_source_commit": "a6bf787888133816d130311a9df1e68acd579829",
+    "latest_source_commit": "295da695a2be65c932254ffe09ac49a1269e9e9e",
     "latest_source_test": {
-      "run": 50203056801,
-      "status": "completed",
-      "conclusion": "success"
+      "run": 50205269174,
+      "status": "in_progress",
+      "conclusion": null
     },
     "integrated_runtime_validation": false
   },
@@ -70,6 +70,11 @@
     "deployment_authorized": false,
     "gameplay_authorized": false,
     "scope": "E1–E5 only; no speculative expansion",
-    "approved_date": "2026-12-17"
+    "approved_date": "2026-12-17",
+    "progress_record": "campaign/launch-progress.md",
+    "expansions_closed": 0,
+    "total_expansions": 5,
+    "interface_resource_dispatch": "verified",
+    "shared_character_effect": "test_pending"
   }
 }
