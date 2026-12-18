@@ -47,6 +47,9 @@ def eligible(state,rule):
     t=rule.get("cultivation")
     if t and (exact(state[0][t["realm"]])!=t["index"]-1 or t["knowledge"] not in state[2]):
         return False
+    f=rule.get("foundation")
+    if f and (f["owned"] not in state[2] or exact(state[0][f["state"]])!=exact(f["from"])):
+        return False
     return all(exact(state[0][k])>=exact(v) for k,v in rule["requires"].items())
 
 
@@ -120,7 +123,7 @@ def plan(conn,binding,request,package):
             raise StateError("breakthrough prerequisites not met")
         status="offered"
     else:
-        reconsider=bool(rule.get("cultivation") and request.decision=="accept" and existing and existing["status"]=="declined")
+        reconsider=bool((rule.get("cultivation") or rule.get("foundation")) and request.decision=="accept" and existing and existing["status"]=="declined")
         if not existing or (existing["status"]!="offered" and not reconsider) or existing["source_id"]!=source:
             raise StateError("no unresolved breakthrough")
         status="accepted" if request.decision=="accept" else "declined"

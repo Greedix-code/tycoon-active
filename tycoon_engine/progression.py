@@ -329,6 +329,13 @@ def runtime_package(conn,package):
     for row in rows:
         data=json.loads(row["payload"])
         key,d=definition_terms(data)
+        if d["kind"]=="foundation_transition":
+            if data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
+                raise StateError("runtime foundation transition journal mismatch")
+            rule,changes=foundation_rule(key,d,defs,effects,breakthroughs)
+            breakthroughs[key]=_freeze(rule)
+            effects[key]=_freeze(changes)
+            continue
         if d["kind"]=="cultivation_realm":
             if data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
                 raise StateError("runtime cultivation realm journal mismatch")
@@ -368,18 +375,30 @@ def definition_terms(data):
     description=text(data["description"])
     kind=data["definition_kind"]
     ranks=data["ranks"]
-    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability","method","resource","cultivation_method","cultivation_realm"}:
+    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability","method","resource","cultivation_method","cultivation_realm","foundation_transition"}:
         raise StateError("invalid runtime definition")
     if not isinstance(ranks,list) or len(ranks)>30 or (kind!="skill" and ranks):
         raise StateError("invalid runtime ranks")
     d={"kind":kind,"name":name,"description":description}
-    if kind=="method":
+    if kind in ("method","foundation_transition"):
         changes=data.get("changes")
         if not isinstance(changes,list) or not changes or len(changes)>100:
             raise StateError("invalid advancement method effects")
         d["changes"]=changes
     elif data.get("changes"):
         raise StateError("effects require advancement method")
+    if kind=="foundation_transition":
+        f=data.get("foundation")
+        if (not isinstance(f,dict) or set(f)!={"owned","state","from","to","requires"}
+            or not isinstance(f["requires"],dict) or not f["requires"]):
+            raise StateError("invalid foundation transformation terms")
+        old,new=exact(f["from"]),exact(f["to"])
+        if old<0 or new<=old or old.denominator!=1 or new.denominator!=1:
+            raise StateError("invalid foundation state transition")
+        d["foundation"]={"owned":text(f["owned"]),"state":text(f["state"]),"from":str(old),"to":str(new),
+                         "requires":{text(k):str(exact(v)) for k,v in f["requires"].items()}}
+    elif data.get("foundation") is not None:
+        raise StateError("foundation terms require foundation transition")
     if kind=="resource":
         d.update(initial="0",min="0")
     if kind=="cultivation_method" and isinstance(data.get("continuous"),dict) and "recovery_capacity" in data["continuous"]:
@@ -463,6 +482,7 @@ class RegisterDefinition:
     changes: list | None = None
     continuous: dict | None = None
     realm: dict | None = None
+    foundation: dict | None = None
 
     def payload(self):
         fields=dict(definition_id=self.definition_id,definition_kind=self.definition_kind,
@@ -473,6 +493,8 @@ class RegisterDefinition:
             fields["continuous"]=self.continuous
         if self.realm is not None:
             fields["realm"]=self.realm
+        if self.foundation is not None:
+            fields["foundation"]=self.foundation
         definition_terms(fields)
         return _payload(self,"register_definition",**fields)
 
@@ -528,10 +550,30 @@ def cultivation_realm_rule(key,d,defs,effects,rules):
     return rule,changes
 
 
+def foundation_rule(key,d,defs,effects,rules):
+    f=d["foundation"]
+    if (key in effects or key in rules or defs.get(f["owned"],{}).get("kind") not in GRANTS
+        or defs.get(f["state"],{}).get("kind")!="resource"
+        or any(defs.get(k,{}).get("kind") not in NUMERIC or exact(v)<0 for k,v in f["requires"].items())):
+        raise StateError("invalid foundation prerequisites")
+    changes=d["changes"]
+    validate_changes(defs,changes)
+    if any(c["definition"]==f["state"] for c in changes):
+        raise StateError("foundation state changes through consent transition only")
+    for c in changes:
+        if c["action"]=="delta" and defs[c["definition"]]["kind"]=="resource" and exact(c["amount"])<0:
+            if exact(f["requires"].get(c["definition"],"0")) < -exact(c["amount"]):
+                raise StateError("foundation cost exceeds prerequisite")
+    rule={"effect":key,"requires":f["requires"],"foundation":f}
+    return rule,[*changes,dict(definition=f["state"],action="floor",amount=f["to"])]
+
+
 def definition_record(package,data):
     key,d=definition_terms(data)
     defs,effects=definitions(package)
-    if d["kind"]=="cultivation_realm":
+    if d["kind"]=="foundation_transition":
+        foundation_rule(key,d,defs,effects,package.configuration["progression"].get("breakthroughs",{}))
+    elif d["kind"]=="cultivation_realm":
         cultivation_realm_rule(key,d,defs,effects,package.configuration["progression"].get("breakthroughs",{}))
     elif d["kind"]=="cultivation_method":
         package.require("time")

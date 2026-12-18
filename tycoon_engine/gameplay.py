@@ -347,9 +347,9 @@ class Gameplay:
         return self._execute(ref,lambda c:RateChange(c,enterprise_id,revenue_minor_per_tick,
             cost_minor_per_tick,distribution,authority_ref),self.store.change_enterprise)
 
-    def register_definition(self,ref,definition_id,definition_kind,name,description,ranks,authority_ref,changes=None,continuous=None,realm=None):
+    def register_definition(self,ref,definition_id,definition_kind,name,description,ranks,authority_ref,changes=None,continuous=None,realm=None,foundation=None):
         from .progression import RegisterDefinition
-        return self._execute(ref,lambda c:RegisterDefinition(c,definition_id,definition_kind,name,description,ranks,authority_ref,changes,continuous,realm),
+        return self._execute(ref,lambda c:RegisterDefinition(c,definition_id,definition_kind,name,description,ranks,authority_ref,changes,continuous,realm,foundation),
                              self.store.register_definition)
 
     def register_character(self,ref,actor_id,name,values,authority_ref):

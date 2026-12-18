@@ -550,6 +550,58 @@ class PersistenceTest(unittest.TestCase):
             self.assertTrue(activity["halted"])
             self.assertEqual(activity["progress_n"],14*activity["progress_d"])
 
+    def test_module_initialization_foundation_consent_and_refinement(self):
+        from tycoon_engine.progression import RegisterDefinition,ApplyEffect
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        def ctx():
+            return Context(self.identity,1,store.load()["revision"],uuid4())
+        def register(key,kind,**kw):
+            store.register_definition(RegisterDefinition(ctx(),key,kind,key,"Synthetic foundation fixture",[],"fixture",**kw))
+        def apply(key):
+            return store.apply_progression(ApplyEffect(ctx(),"protagonist",key,uuid4(),"fixture"))
+        register("synthetic.foundation","knowledge")
+        register("synthetic.foundation.state","resource")
+        register("synthetic.material","resource")
+        register("synthetic.acquire","method",changes=[
+            dict(definition="synthetic.foundation",action="grant"),
+            dict(definition="synthetic.material",action="delta",amount="4")])
+        register("synthetic.integrate","foundation_transition",foundation={
+            "owned":"synthetic.foundation","state":"synthetic.foundation.state","from":"0","to":"1",
+            "requires":{"synthetic.material":"2"}},changes=[
+            dict(definition="synthetic.material",action="delta",amount="-2"),
+            dict(definition="STR",action="delta",amount="5")])
+        with self.assertRaisesRegex(StateError,"prerequisites"):
+            store.breakthrough(ReserveBreakthrough(ctx(),"protagonist","synthetic.integrate","fixture"))
+        apply("synthetic.acquire")
+        before=store.character_view("protagonist")["base"]
+        self.assertEqual(before["synthetic.foundation.state"],"0")
+        with self.assertRaisesRegex(StateError,"reserved consent"):
+            apply("synthetic.integrate")
+        store.breakthrough(ReserveBreakthrough(ctx(),"protagonist","synthetic.integrate","fixture"))
+        store.breakthrough(ResolveBreakthrough(ctx(),"protagonist","synthetic.integrate","decline","fixture"))
+        self.assertEqual(store.character_view("protagonist")["base"],before)
+        req=ResolveBreakthrough(ctx(),"protagonist","synthetic.integrate","accept","fixture")
+        result=store.breakthrough(req)
+        self.assertEqual(store.breakthrough(req),result)
+        after=store.character_view("protagonist")["base"]
+        self.assertEqual(after["synthetic.foundation.state"],"1")
+        self.assertEqual(after["synthetic.material"],"2")
+        self.assertEqual(int(after["STR"]),int(before["STR"])+5)
+        register("synthetic.refine","foundation_transition",foundation={
+            "owned":"synthetic.foundation","state":"synthetic.foundation.state","from":"1","to":"2",
+            "requires":{"synthetic.material":"2"}},changes=[
+            dict(definition="synthetic.material",action="delta",amount="-2"),
+            dict(definition="STR",action="delta",amount="3")])
+        store.breakthrough(ReserveBreakthrough(ctx(),"protagonist","synthetic.refine","fixture"))
+        store.breakthrough(ResolveBreakthrough(ctx(),"protagonist","synthetic.refine","accept","fixture"))
+        fresh=CampaignStore(self.runtime,self.identity,package)
+        after=fresh.character_view("protagonist")["base"]
+        self.assertEqual(after["synthetic.foundation.state"],"2")
+        self.assertEqual(after["synthetic.material"],"0")
+        self.assertEqual(int(after["STR"]),int(before["STR"])+8)
+
     def test_module_initialization_cultivation_exact_guidance_and_cost(self):
         from tempfile import TemporaryDirectory
         import shutil
