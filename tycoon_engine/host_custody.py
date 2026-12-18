@@ -17,13 +17,14 @@ def title_and_lot(actor,cid,rid,spec):
     asset_id="award."+str(uuid5(cid,"physical_lot"))
     title=dict(id=asset_id,owner_id=actor,name=spec["name"],category=spec["category"],
                valuation_currency=None,valuation_minor=None,valuation_tick=None,valuation_source=None)
-    lot=dict(asset_id=asset_id,credit_id=cid,quantity=int(spec["quantity"]),unit=spec["unit"],
+    lot=dict(asset_id=asset_id,credit_id=cid,store_request=None,quantity=int(spec["quantity"]),unit=spec["unit"],
              condition=spec["effect"]["condition"],custody="system",location_id=None,updated_request=rid)
     return title,lot
 
 
 def public(lot):
-    return {**lot,"credit_id":str(lot["credit_id"]),"updated_request":str(lot["updated_request"]),
+    return {**lot,"credit_id":str(lot["credit_id"]) if lot["credit_id"] else None,
+            "store_request":str(lot["store_request"]) if lot["store_request"] else None,"updated_request":str(lot["updated_request"]),
             "quantity":str(int(lot["quantity"]))}
 
 
@@ -37,8 +38,8 @@ def deliver(conn,title,lot):
         VALUES (%(id)s,%(owner_id)s,%(name)s,%(category)s,%(valuation_currency)s,%(valuation_minor)s,
                 %(valuation_tick)s,%(valuation_source)s)""",title)
     conn.execute("""INSERT INTO tycoon.system_physical_lot
-        (asset_id,credit_id,quantity,unit,condition,custody,location_id,updated_request)
-        VALUES (%(asset_id)s,%(credit_id)s,%(quantity)s,%(unit)s,%(condition)s,%(custody)s,
+        (asset_id,credit_id,store_request,quantity,unit,condition,custody,location_id,updated_request)
+        VALUES (%(asset_id)s,%(credit_id)s,%(store_request)s,%(quantity)s,%(unit)s,%(condition)s,%(custody)s,
                 %(location_id)s,%(updated_request)s)""",lot)
 
 
@@ -51,7 +52,7 @@ def verify_award(conn,title,lot):
 
 def list_lots(conn,actor,limit,offset):
     rows=conn.execute("""SELECT l.*,a.name,a.category FROM tycoon.system_physical_lot l
-        JOIN tycoon.asset a ON a.id=l.asset_id WHERE a.owner_id=%s
+        JOIN tycoon.asset a ON a.id=l.asset_id WHERE a.owner_id=%s AND l.quantity>0
         ORDER BY l.asset_id LIMIT %s OFFSET %s""",(actor,limit+1,offset)).fetchall()
     return {"lots":[public(r) for r in rows[:limit]],"lots_truncated":len(rows)>limit}
 
@@ -111,7 +112,9 @@ def plan(conn,binding,request,package):
             raise StateError("deposit requires local world custody")
     elif lot["custody"]!="system":
         raise StateError("retrieval requires exclusive System custody")
-    if conn.execute("SELECT 1 FROM tycoon.system_custody_event WHERE evidence_id=%s",(event["evidence_id"],)).fetchone():
+    if conn.execute("""SELECT 1 FROM tycoon.system_custody_event WHERE evidence_id=%s
+        UNION ALL SELECT 1 FROM tycoon.system_resource_use WHERE evidence_id=%s""",
+        (event["evidence_id"],event["evidence_id"])).fetchone():
         raise StateError("custody evidence already used")
     after=expected_after(lot,event)
     def apply():

@@ -163,8 +163,8 @@ def plan(conn,binding,request,package):
             raise StateError("seller does not hold title")
         from .host import config as host_config
         if host_config(package) is not None and conn.execute(
-            "SELECT 1 FROM tycoon.system_physical_lot WHERE asset_id=%s AND custody='system'",(asset_id,)).fetchone():
-            raise StateError("retrieve physical lot before title transfer")
+            "SELECT 1 FROM tycoon.system_physical_lot WHERE asset_id=%s AND custody<>'world'",(asset_id,)).fetchone():
+            raise StateError("retrieve unconsumed physical lot before title transfer")
     balances={payer:int(buyer["balance"])-amount,recipient:int(seller["balance"])+amount}
     source=request.context.request_id
     settlement=dict(id=source,request_id=source,kind=kind,currency=currency,payer=payer,
@@ -249,8 +249,11 @@ def holdings(conn,package,owner_id):
         cash[row["currency"]]=str(int(row["amount"]))
     values={}
     unknown=0
+    from .host import config as host_config
+    live_lots=(" AND NOT EXISTS (SELECT 1 FROM tycoon.system_physical_lot l WHERE l.asset_id=asset.id AND l.quantity=0)"
+               if host_config(package) is not None else "")
     for row in conn.execute("""SELECT valuation_currency,COALESCE(sum(valuation_minor),0) AS amount,
-        count(*) AS count FROM tycoon.asset WHERE owner_id=%s GROUP BY valuation_currency""",(owner_id,)).fetchall():
+        count(*) AS count FROM tycoon.asset WHERE owner_id=%s"""+live_lots+" GROUP BY valuation_currency",(owner_id,)).fetchall():
         if row["valuation_currency"] is None:
             unknown=row["count"]
         else:

@@ -61,6 +61,7 @@ class PersistenceTest(unittest.TestCase):
                 c.execute((ROOT/"sql/020_system_offer_boundary.sql").read_text())
                 c.execute((ROOT/"sql/021_system_site_claim.sql").read_text())
                 c.execute((ROOT/"sql/022_system_physical_lot.sql").read_text())
+                c.execute((ROOT/"sql/023_system_resource_store.sql").read_text())
             grants=["GRANT USAGE ON SCHEMA tycoon TO {}",
                 "GRANT SELECT ON ALL TABLES IN SCHEMA tycoon TO {}",
                 "GRANT INSERT ON tycoon.operation,tycoon.narrative_fact TO {}",
@@ -97,9 +98,9 @@ class PersistenceTest(unittest.TestCase):
                 "GRANT UPDATE(verified) ON tycoon.operation TO {}"]
             if self._testMethodName!="test_schema_v1_upgrade_preserves_existing_state":
                 grants.extend(["GRANT UPDATE(status,awakening_tick,awakening_request,cause_request,level,evolution,sp,xp_n,xp_d,xp_highwater) ON tycoon.system_host TO {}",
-                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification,tycoon.system_offer_check,tycoon.system_offer,tycoon.system_earned_xp,tycoon.system_site_encounter,tycoon.system_site_claim,tycoon.system_physical_lot,tycoon.system_custody_event TO {}",
+                               "GRANT INSERT ON tycoon.system_draw_credit,tycoon.system_award,tycoon.system_day,tycoon.system_sign_in,tycoon.system_store_purchase,tycoon.system_spend,tycoon.system_spend_adjustment,tycoon.system_cash_event,tycoon.system_evolution_unlock,tycoon.system_award_specification,tycoon.system_offer_check,tycoon.system_offer,tycoon.system_earned_xp,tycoon.system_site_encounter,tycoon.system_site_claim,tycoon.system_physical_lot,tycoon.system_custody_event,tycoon.system_resource_offer,tycoon.system_resource_use TO {}",
                                "GRANT INSERT ON tycoon.asset TO {}",
-                               "GRANT UPDATE(custody,location_id,updated_request) ON tycoon.system_physical_lot TO {}",
+                               "GRANT UPDATE(quantity,custody,location_id,updated_request) ON tycoon.system_physical_lot TO {}",
                                "GRANT UPDATE(status,decided_request,completed_request,expired_request,expired_tick) ON tycoon.system_offer TO {}",
                                "GRANT UPDATE(status) ON tycoon.system_draw_credit TO {}"])
             for grant in grants:
@@ -895,6 +896,77 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_physical_lot").fetchone()["n"],1)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_custody_event").fetchone()["n"],2)
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
+
+    def test_module_initialization_tycoon_iii_resource_store_and_use(self):
+        from tycoon_engine.host_resources import RegisterResource,BuyResource,UseResource
+        from tycoon_engine.host_custody import MoveCustody
+        from tycoon_engine.progression import read
+        from dataclasses import replace
+        package,store=self.initialize_draw_fixture(False)
+        self.assertEqual(store.host_resource_catalog("protagonist")["resource_offers"],[])
+        reg=RegisterResource(Context(self.identity,1,2,uuid4()),"protagonist","synthetic.resource",
+            "Synthetic skill resource","uncommon","unit","business_finance","3/2","intact",
+            "Deliberate compatible local use",False,"synthetic-authority")
+        result=store.register_host_resource(reg)
+        self.assertEqual(result["receipt"]["resource_offer"]["unit_price"],"30")
+        self.assertEqual(store.register_host_resource(reg),result)
+        known=store.host_resource_catalog("protagonist")["resource_offers"][0]
+        req=BuyResource(Context(self.identity,1,3,uuid4()),"protagonist",known["id"],known["terms_digest"],2,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"changed resource"):
+            store.buy_host_resource(replace(req,terms_digest="wrong"))
+        with self.assertRaisesRegex(StateError,"insufficient"):
+            store.buy_host_resource(replace(req,quantity=4))
+        result=store.buy_host_resource(req)
+        aid=result["receipt"]["resource_purchase"]["lot"]["asset_id"]
+        self.assertEqual(store.buy_host_resource(req),result)
+        self.assertEqual(store.host_view("protagonist")["sp"],"40")
+        self.assertEqual(store.holdings("protagonist")["unknown_valuation_count"],1)
+        ev=RecordFact(Context(self.identity,1,4,uuid4()),"Synthetic safe local resource placement.","player","synthetic-authority")
+        store.record_fact(ev)
+        use=UseResource(Context(self.identity,1,5,uuid4()),"protagonist",aid,1,ev.context.request_id,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"locally retrieved"):
+            store.use_host_resource(use)
+        store.move_host_custody(MoveCustody(Context(self.identity,1,5,uuid4()),"protagonist",aid,"retrieve",ev.context.request_id,"synthetic-authority"))
+        with self.assertRaisesRegex(StateError,"already used"):
+            store.use_host_resource(replace(use,context=Context(self.identity,1,6,uuid4())))
+        ev2=RecordFact(Context(self.identity,1,6,uuid4()),"Synthetic deliberate compatible use.","player","synthetic-authority")
+        store.record_fact(ev2)
+        use=replace(use,context=Context(self.identity,1,7,uuid4()),evidence_id=ev2.context.request_id)
+        with self.assertRaisesRegex(StateError,"sufficient"):
+            store.use_host_resource(replace(use,quantity=3))
+        result=store.use_host_resource(use)
+        self.assertEqual(result["receipt"]["resource_use"]["lot"]["quantity"],"1")
+        self.assertEqual(store.use_host_resource(use),result)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(read(c,package,"protagonist",0)[0]["business_finance"],"1303/2")
+        ev3=RecordFact(Context(self.identity,1,8,uuid4()),"Synthetic second deliberate use.","player","synthetic-authority")
+        store.record_fact(ev3)
+        result=store.use_host_resource(replace(use,context=Context(self.identity,1,9,uuid4()),evidence_id=ev3.context.request_id))
+        self.assertEqual(result["receipt"]["resource_use"]["lot"]["custody"],"consumed")
+        self.assertEqual(store.host_inventory("protagonist")["lots"],[])
+        self.assertEqual(store.holdings("protagonist")["unknown_valuation_count"],0)
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+        self.assertEqual(store.host_view("protagonist")["sp"],"40")
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            self.assertEqual(read(c,package,"protagonist",0)[0]["business_finance"],"653")
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
+
+    def test_module_initialization_tycoon_iii_unique_resource_offer(self):
+        from tycoon_engine.host_resources import RegisterResource,BuyResource
+        from dataclasses import replace
+        package,store=self.initialize_draw_fixture(False)
+        reg=RegisterResource(Context(self.identity,1,2,uuid4()),"protagonist","synthetic.unique",
+            "Synthetic unique resource","common","unit","business_finance","1","intact",
+            "Deliberate compatible local use",True,"synthetic-authority")
+        known=store.register_host_resource(reg)["receipt"]["resource_offer"]
+        req=BuyResource(Context(self.identity,1,3,uuid4()),"protagonist",known["id"],known["terms_digest"],1,"synthetic-authority")
+        with self.assertRaisesRegex(StateError,"unique resource"):
+            store.buy_host_resource(replace(req,quantity=2))
+        store.buy_host_resource(req)
+        self.assertEqual(store.host_resource_catalog("protagonist")["resource_offers"],[])
+        with self.assertRaisesRegex(StateError,"unique resource"):
+            store.buy_host_resource(replace(req,context=Context(self.identity,1,4,uuid4())))
+        self.assertEqual(store.host_view("protagonist")["sp"],"90")
 
     def cleanup_db(self):
         with psycopg.connect(ADMIN,autocommit=True) as c:

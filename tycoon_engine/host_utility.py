@@ -59,7 +59,8 @@ def owned_asset(conn,binding,package,actor,asset_id):
         raise StateError("host appraisal unavailable")
     require_active(conn,package,actor)
     row=conn.execute("""SELECT id,name,category,valuation_currency,valuation_minor,
-        valuation_tick,valuation_source FROM tycoon.asset WHERE id=%s AND owner_id=%s""",
+        valuation_tick,valuation_source FROM tycoon.asset WHERE id=%s AND owner_id=%s
+        AND NOT EXISTS (SELECT 1 FROM tycoon.system_physical_lot l WHERE l.asset_id=asset.id AND l.quantity=0)""",
         (asset_id,actor)).fetchone()
     if row is None:
         raise StateError("asset outside verified host ownership")

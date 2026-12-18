@@ -197,6 +197,33 @@ class DailySignInAction(Objective):
     actor_id: Label
     retain: bool = False
 
+class RegisterHostResourceAction(Objective):
+    kind: Literal["register_host_resource"]
+    actor_id: Label
+    offer_id: Label
+    name: Label
+    rarity: Label
+    unit: Label
+    skill_id: Label
+    points_per_unit: Numeric
+    condition: Narrative
+    requirements: Narrative
+    unique_item: bool
+
+class BuyHostResourceAction(Objective):
+    kind: Literal["buy_host_resource"]
+    actor_id: Label
+    offer_id: Label
+    terms_digest: Label
+    quantity: int
+
+class UseHostResourceAction(Objective):
+    kind: Literal["use_host_resource"]
+    actor_id: Label
+    asset_id: Label
+    quantity: int
+    evidence_id: Label
+
 class StorePurchaseAction(Objective):
     kind: Literal["host_store_purchase"]
     actor_id: Label
@@ -276,7 +303,7 @@ class DecideHostOfferAction(Objective):
     offer_id: Label
     decision: Literal["accept","decline"]
 
-SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DiscoverHostSiteAction | ClaimHostSiteAction | DailySignInAction | StorePurchaseAction | SpecifyHostAwardAction | MoveHostCustodyAction | RegisterHostOfferAction | DecideHostOfferAction,Field(discriminator="kind")]
+SystemAction=Annotated[Mission | Activate | Specify | HostAwakening | CreditClaim | DiscoverHostSiteAction | ClaimHostSiteAction | DailySignInAction | StorePurchaseAction | RegisterHostResourceAction | BuyHostResourceAction | UseHostResourceAction | SpecifyHostAwardAction | MoveHostCustodyAction | RegisterHostOfferAction | DecideHostOfferAction,Field(discriminator="kind")]
 
 class Develop(Objective):
     kind: Literal["develop"]
@@ -330,7 +357,7 @@ def build_test_server(game: Gameplay):
         return game.load()
 
     @server.tool(annotations=read)
-    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards","host","pending_awards","host_inventory","host_status","host_appraisal","host_offer_candidates","host_offers"],
+    def inspect(topic: Literal["actor","thread","topic","holdings","wealth","character","milestones","rewards","host","pending_awards","host_inventory","host_resource_catalog","host_status","host_appraisal","host_offer_candidates","host_offers"],
                 subject: Label,limit: Limit=10,offset: Tick=0) -> dict:
         """Retrieve targeted GM campaign detail without changing state."""
         return game.inspect(topic,subject,limit,offset)
@@ -367,7 +394,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def system(ref: Reference,action: SystemAction) -> dict:
         """Resolve host awakening from verified evidence, owned credit claims, mission decisions, reward specifications and reward activation. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,DiscoverHostSiteAction:game.discover_host_site,ClaimHostSiteAction:game.claim_host_site,StorePurchaseAction:game.host_store_purchase,SpecifyHostAwardAction:game.specify_host_award,MoveHostCustodyAction:game.move_host_custody,RegisterHostOfferAction:game.register_host_offer,DecideHostOfferAction:game.decide_host_offer})
+        return dispatch(ref,action,{Mission:game.mission,Activate:game.activate_reward,Specify:game.specify_reward,HostAwakening:game.awaken_host,CreditClaim:game.claim_credit,DailySignInAction:game.daily_sign_in,DiscoverHostSiteAction:game.discover_host_site,ClaimHostSiteAction:game.claim_host_site,StorePurchaseAction:game.host_store_purchase,RegisterHostResourceAction:game.register_host_resource,BuyHostResourceAction:game.buy_host_resource,UseHostResourceAction:game.use_host_resource,SpecifyHostAwardAction:game.specify_host_award,MoveHostCustodyAction:game.move_host_custody,RegisterHostOfferAction:game.register_host_offer,DecideHostOfferAction:game.decide_host_offer})
 
     @server.tool(annotations=write)
     def world(ref: Reference,action: WorldAction) -> dict:

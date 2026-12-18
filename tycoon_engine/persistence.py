@@ -341,6 +341,40 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan_sign_in(conn,s,request,self._package))
         return self.verify(request.context.request_id)
 
+    def register_host_resource(self,request):
+        from .host_resources import RegisterResource,plan_register
+        if not isinstance(request,RegisterResource):
+            raise StateError("unsupported resource registration")
+        self._commit(request,lambda conn,s:plan_register(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def buy_host_resource(self,request):
+        from .host_resources import BuyResource,plan_buy
+        if not isinstance(request,BuyResource):
+            raise StateError("unsupported resource purchase")
+        self._commit(request,lambda conn,s:plan_buy(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def use_host_resource(self,request):
+        from .host_resources import UseResource,plan_use
+        if not isinstance(request,UseResource):
+            raise StateError("unsupported resource use")
+        self._commit(request,lambda conn,s:plan_use(conn,s,request,self._package))
+        return self.verify(request.context.request_id)
+
+    def host_resource_catalog(self,actor_id,limit=10,offset=0):
+        from .host_resources import catalog
+        from .host import require_active
+        if type(limit) is not int or not 1<=limit<=30 or type(offset) is not int or offset<0:
+            raise StateError("invalid resource inspection bounds")
+        with self._connect() as conn:
+            self._readonly(conn)
+            s=self._binding(conn)
+            if s["verification_required"] is not None:
+                raise StateError("verification required")
+            require_active(conn,self._package,actor_id)
+            return {"revision":s["revision"],**catalog(conn,actor_id,limit,offset)}
+
     def host_store_purchase(self,request):
         from .host_choices import StorePurchase,plan_store
         if not isinstance(request,StorePurchase):
@@ -624,6 +658,15 @@ class CampaignStore:
             elif data["kind"]=="daily_sign_in":
                 from .host_choices import verify_sign_in
                 verify_sign_in(conn,s,op,data,self._package)
+            elif data["kind"]=="register_host_resource":
+                from .host_resources import verify_register
+                verify_register(conn,s,op,data,self._package)
+            elif data["kind"]=="buy_host_resource":
+                from .host_resources import verify_buy
+                verify_buy(conn,s,op,data,self._package)
+            elif data["kind"]=="use_host_resource":
+                from .host_resources import verify_use
+                verify_use(conn,s,op,data,self._package)
             elif data["kind"]=="host_store_purchase":
                 from .host_choices import verify_store
                 verify_store(conn,s,op,data,self._package)

@@ -236,6 +236,21 @@ class Gameplay:
         from .host_offers import DecideOffer
         return self._execute(ref,lambda c:DecideOffer(c,actor_id,identity(offer_id),decision,authority_ref),self.store.decide_host_offer)
 
+    def register_host_resource(self,ref,actor_id,offer_id,name,rarity,unit,skill_id,points_per_unit,condition,requirements,unique_item,authority_ref):
+        from .host_resources import RegisterResource
+        return self._execute(ref,lambda c:RegisterResource(c,actor_id,offer_id,name,rarity,unit,skill_id,
+            points_per_unit,condition,requirements,unique_item,authority_ref),self.store.register_host_resource)
+
+    def buy_host_resource(self,ref,actor_id,offer_id,terms_digest,quantity,authority_ref):
+        from .host_resources import BuyResource
+        return self._execute(ref,lambda c:BuyResource(c,actor_id,offer_id,terms_digest,quantity,authority_ref),
+                             self.store.buy_host_resource)
+
+    def use_host_resource(self,ref,actor_id,asset_id,quantity,evidence_id,authority_ref):
+        from .host_resources import UseResource
+        return self._execute(ref,lambda c:UseResource(c,actor_id,asset_id,quantity,identity(evidence_id),authority_ref),
+                             self.store.use_host_resource)
+
     def move_host_custody(self,ref,actor_id,asset_id,direction,evidence_id,authority_ref):
         from .host_custody import MoveCustody
         return self._execute(ref,lambda c:MoveCustody(c,actor_id,asset_id,direction,identity(evidence_id),authority_ref),
@@ -280,6 +295,8 @@ class Gameplay:
                 result=self.store.host_pending_awards(subject,limit)
             elif topic=="host_inventory":
                 result=self.store.host_inventory(subject,limit,offset)
+            elif topic=="host_resource_catalog":
+                result=self.store.host_resource_catalog(subject,limit,offset)
             elif topic=="host_offer_candidates":
                 result=self.store.host_offers(subject,limit,offset,pending=True)
             elif topic=="host_offers":
