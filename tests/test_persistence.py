@@ -385,7 +385,7 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(result["receipt"]["host_daily"]["paid_minor"],"1000000")
         self.assertEqual(store.holdings("protagonist")["cash_minor"],{"MRC":"1003500"})
 
-    def test_tycoon_iii_guided_mastery(self):
+    def test_module_initialization_tycoon_iii_guided_mastery(self):
         from tycoon_engine.host import AwakenHost
         from tycoon_engine.scheduling import ScheduleActivity
         from tycoon_engine.progression import read
@@ -407,7 +407,7 @@ class PersistenceTest(unittest.TestCase):
         with self.assertRaises(StateError):
             store.schedule(replace(study,actor_id="npc.darren_voss",start=60,context=Context(self.identity,1,4,uuid4())))
 
-    def test_tycoon_iii_guided_mastery_after_composite_purchase(self):
+    def test_module_initialization_tycoon_iii_guided_mastery_after_composite_purchase(self):
         from tycoon_engine.host import AwakenHost
         from tycoon_engine.scheduling import ScheduleActivity
         from tycoon_engine.progression import read
@@ -435,7 +435,7 @@ class PersistenceTest(unittest.TestCase):
                     ownership="host",compatibility="synthetic fixture",activation="automatic",access="immediate",
                     effect=effect)
 
-    def test_tycoon_iii_specification_currency_and_replay(self):
+    def test_module_initialization_tycoon_iii_specification_currency_and_replay(self):
         from tycoon_engine.host_draw import ClaimCredit
         from tycoon_engine.host_specification import SpecifyHostAward
         from dataclasses import replace
@@ -458,7 +458,7 @@ class PersistenceTest(unittest.TestCase):
         with psycopg.connect(self.owner,row_factory=dict_row) as c:
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],3)
 
-    def test_tycoon_iii_specification_mastery_preserves_superior_skill(self):
+    def test_module_initialization_tycoon_iii_specification_mastery_preserves_superior_skill(self):
         from tycoon_engine.host_draw import ClaimCredit
         from tycoon_engine.host_specification import SpecifyHostAward
         from tycoon_engine.progression import read
@@ -472,7 +472,7 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(read(c,package,"protagonist",0)[0]["business_finance"],"650")
         self.assertEqual(store.host_view("protagonist")["xp"],"0")
 
-    def test_tycoon_iii_specification_unsupported_preserves_entitlement(self):
+    def test_module_initialization_tycoon_iii_specification_unsupported_preserves_entitlement(self):
         from tycoon_engine.host_draw import ClaimCredit
         from tycoon_engine.host_specification import SpecifyHostAward
         from uuid import UUID
