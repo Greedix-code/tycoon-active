@@ -629,6 +629,13 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
+    def register_economic_entity(self,request):
+        from .economy import RegisterEconomicEntity,plan_entity
+        if not isinstance(request,RegisterEconomicEntity):
+            raise StateError("unsupported economic registration")
+        self._commit(request,lambda conn,s:plan_entity(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
     def form_enterprise(self,request):
         from .formation import FormEnterprise,plan
         if not isinstance(request,FormEnterprise):
@@ -679,6 +686,9 @@ class CampaignStore:
             elif data["kind"]=="exchange":
                 from .exchange import verify
                 verify(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="register_economic_entity":
+                from .economy import verify_entity
+                verify_entity(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="form_enterprise":
                 from .formation import verify
                 verify(conn,s,op,data,self._runtime_package(conn))

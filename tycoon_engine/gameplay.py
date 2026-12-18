@@ -171,6 +171,11 @@ class Gameplay:
             amount_minor(self.package,currency,amount),purpose,authority_ref,target,asset_id,eligibility_ref),
             self.store.purchase_and_advance)
 
+    def register_economic_entity(self,ref,entity_type,entity_id,owner_id,name,category,authority_ref,currency=None,control_id=None):
+        from .economy import RegisterEconomicEntity
+        return self._execute(ref,lambda c:RegisterEconomicEntity(c,entity_type,entity_id,owner_id,name,category,
+                             authority_ref,currency,control_id),self.store.register_economic_entity)
+
     def transfer(self,ref,payer,recipient,currency,amount,purpose,authority_ref):
         return self._execute(ref,lambda c:Payment(c,"transfer",payer,recipient,currency,
             amount_minor(self.package,currency,amount),purpose,authority_ref),self.store.settle_payment)

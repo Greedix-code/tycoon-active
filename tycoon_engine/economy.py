@@ -262,3 +262,68 @@ def holdings(conn,package,owner_id):
             values[row["valuation_currency"]]=str(int(row["amount"]))
     return {"owner_id":owner_id,"cash_minor":cash,"known_asset_value_minor":values,
             "unknown_valuation_count":unknown,"valuation_complete":unknown==0}
+
+
+@dataclass(frozen=True)
+class RegisterEconomicEntity:
+    context: Context
+    entity_type: str
+    entity_id: str
+    owner_id: str
+    name: str
+    category: str
+    authority_ref: str
+    currency: str | None = None
+    control_id: str | None = None
+
+    def payload(self):
+        return _payload(self,"register_economic_entity",entity_type=self.entity_type,
+            entity_id=_text(self.entity_id),owner_id=_text(self.owner_id),name=_text(self.name),
+            category=_text(self.category),currency=self.currency,control_id=self.control_id)
+
+
+def entity_terms(package,data):
+    allowed=currencies(package)
+    kind=data["entity_type"]
+    row=dict(id=_text(data["entity_id"]),owner_id=_text(data["owner_id"]))
+    if kind=="account":
+        if data["currency"] not in allowed or data["category"]!="ordinary":
+            raise StateError("invalid ordinary account binding")
+        row.update(control_id=_text(data["control_id"]),currency=data["currency"],kind="ordinary",balance="0")
+    elif kind=="asset":
+        if data["currency"] is not None or data["control_id"] is not None:
+            raise StateError("asset registration does not establish valuation or account control")
+        row.update(name=_text(data["name"]),category=_text(data["category"]),
+            valuation_currency=None,valuation_minor=None,valuation_tick=None,valuation_source=None)
+    else:
+        raise StateError("unknown economic entity type")
+    return kind,row
+
+
+def entity_query(kind):
+    return ("SELECT * FROM tycoon.account WHERE id=%s" if kind=="account"
+            else "SELECT * FROM tycoon.asset WHERE id=%s")
+
+
+def plan_entity(conn,binding,request,package):
+    import json
+    kind,row=entity_terms(package,json.loads(request.payload()))
+    if conn.execute(entity_query(kind),(row["id"],)).fetchone():
+        raise StateError("economic entity already registered")
+    def apply():
+        if kind=="account":
+            conn.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind)
+                VALUES (%(id)s,%(owner_id)s,%(control_id)s,%(currency)s,%(kind)s)""",row)
+        else:
+            conn.execute("""INSERT INTO tycoon.asset(id,owner_id,name,category)
+                VALUES (%(id)s,%(owner_id)s,%(name)s,%(category)s)""",row)
+    return binding["tick"],True,{"kind":"register_economic_entity","entity_type":kind,"entity":row},apply
+
+
+def verify_entity(conn,binding,op,data,package):
+    kind,row=entity_terms(package,data)
+    actual=conn.execute(entity_query(kind),(row["id"],)).fetchone()
+    if actual and kind=="account":
+        actual={**actual,"balance":str(int(actual["balance"]))}
+    if actual!=row or op["receipt"].get("entity")!=row or op["receipt"].get("entity_type")!=kind:
+        raise StateError("economic entity verification failed")

@@ -1354,6 +1354,22 @@ class PersistenceTest(unittest.TestCase):
         return Payment(Context(self.identity,1,revision,uuid4()),kind,"player",recipient,
                        "CR",amount,"personal","synthetic-authority",asset)
 
+    def test_runtime_economic_registration(self):
+        from tycoon_engine.economy import RegisterEconomicEntity
+        self.seed_economy()
+        with psycopg.connect(self.owner) as c:
+            c.execute(sql.SQL("GRANT INSERT ON tycoon.asset TO {}").format(sql.Identifier(self.role)))
+        account=RegisterEconomicEntity(Context(self.identity,1,0,uuid4()),"account","new.vendor",
+            "vendor","Vendor account","ordinary","fixture","CR","vendor")
+        self.assertEqual(self.store.register_economic_entity(account)["status"],"verified")
+        self.assertEqual(self.store.register_economic_entity(account)["status"],"verified")
+        asset=RegisterEconomicEntity(Context(self.identity,1,1,uuid4()),"asset","new.item",
+            "vendor","Synthetic item","equipment","fixture")
+        self.assertEqual(self.store.register_economic_entity(asset)["status"],"verified")
+        fresh=CampaignStore(self.runtime,self.identity,self.package)
+        result=fresh.settle_payment(self.payment(2,recipient="new.vendor",asset="new.item"))
+        self.assertEqual(result["receipt"]["title_owner"],"hero")
+
     def test_economic_purchase_replay_and_holdings(self):
         self.seed_economy()
         request=self.payment(0,asset="watch")

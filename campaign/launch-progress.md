@@ -37,3 +37,5 @@ User approved six delivery batches: finish E1, then E2, E3, E4, E5, then campaig
 E1 retirement/resolution checkpoint: GM-authorized retirement of agendas and tensions via verified journal; existing records and history retained, future checks excluded, unresolved directives must be manifested first. Dynamic conflict profile CI 50211006402 succeeded. Retirement regression pending. No schema changes.
 
 E1 advancement method checkpoint: dynamic method registration reuses typed progression effects and verified definition journal. Registration validates existing definitions and does not apply effects; existing progression operation applies registered effect IDs. Retirement CI 50211704182 succeeded. Regression pending.
+
+E1 economic entity checkpoint: ordinary zero-balance account and unvalued asset registration through existing commerce interface, with explicit owner/control and currency validation. No arbitrary balance issuance or valuation. Synthetic purchase regression added. Method registration CI 50213011350 succeeded; method application verification remains open. Entity regression pending.

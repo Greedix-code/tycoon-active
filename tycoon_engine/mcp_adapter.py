@@ -106,7 +106,17 @@ class CurrencyExchange(Objective):
     quote_ref: Label
     expires_tick: Tick
 
-CommerceAction=Annotated[Purchase | PurchaseAndAdvance | Transfer | Refund | CurrencyExchange,Field(discriminator="kind")]
+class RegisterEconomicEntityAction(Objective):
+    kind: Literal["register_economic_entity"]
+    entity_type: Literal["account","asset"]
+    entity_id: Label
+    owner_id: Label
+    name: Label
+    category: Label
+    currency: Label | None = None
+    control_id: Label | None = None
+
+CommerceAction=Annotated[Purchase | PurchaseAndAdvance | Transfer | Refund | CurrencyExchange | RegisterEconomicEntityAction,Field(discriminator="kind")]
 
 class Formation(Objective):
     kind: Literal["form"]
@@ -448,7 +458,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def commerce(ref: Reference,action: CommerceAction) -> dict:
         """Settle a fictional purchase, transfer, refund or accepted currency exchange quote, optionally with explicitly bounded purchase time. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Purchase:game.purchase,PurchaseAndAdvance:game.purchase_and_advance,Transfer:game.transfer,Refund:game.refund,CurrencyExchange:game.exchange})
+        return dispatch(ref,action,{Purchase:game.purchase,PurchaseAndAdvance:game.purchase_and_advance,Transfer:game.transfer,Refund:game.refund,CurrencyExchange:game.exchange,RegisterEconomicEntityAction:game.register_economic_entity})
 
     @server.tool(annotations=write)
     def enterprise(ref: Reference,action: EnterpriseAction) -> dict:
