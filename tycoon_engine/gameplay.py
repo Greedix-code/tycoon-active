@@ -268,6 +268,9 @@ class Gameplay:
 
     def specify_host_award(self,ref,actor_id,credit_id,specification,authority_ref):
         from .host_specification import SpecifyHostAward
+        effect=specification.get("effect",{})
+        if effect.get("kind")=="physical_lot" and "conversion" in effect and effect["conversion"] is None:
+            specification={**specification,"effect":{k:v for k,v in effect.items() if k!="conversion"}}
         return self._execute(ref,lambda c:SpecifyHostAward(c,actor_id,identity(credit_id),specification,authority_ref),
                              self.store.specify_host_award)
 

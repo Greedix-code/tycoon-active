@@ -217,15 +217,32 @@ def use_terms(conn,binding,package,data,revision):
     actor=data["actor_id"]
     require_active(conn,package,actor)
     lot=conn.execute("""SELECT l.* FROM tycoon.system_physical_lot l JOIN tycoon.asset a ON a.id=l.asset_id
-        WHERE l.asset_id=%s AND a.owner_id=%s AND l.store_request IS NOT NULL""",(data["asset_id"],actor)).fetchone()
+        WHERE l.asset_id=%s AND a.owner_id=%s""",(data["asset_id"],actor)).fetchone()
     if not lot:
         raise StateError("owned defined resource required")
-    offer=conn.execute("""SELECT r.* FROM tycoon.system_resource_offer r
-        JOIN tycoon.system_store_purchase p ON p.item='resource:'||r.id
-        JOIN tycoon.operation o ON o.request_id=p.request_id
-        WHERE p.request_id=%s AND o.verified""",(lot["store_request"],)).fetchone()
+    if lot["store_request"] is not None:
+        offer=conn.execute("""SELECT r.*,p.quantity AS original_quantity FROM tycoon.system_resource_offer r
+            JOIN tycoon.system_store_purchase p ON p.item='resource:'||r.id
+            JOIN tycoon.operation o ON o.request_id=p.request_id
+            WHERE p.request_id=%s AND o.verified""",(lot["store_request"],)).fetchone()
+    else:
+        from .host_specification import selected,validate_spec
+        award=conn.execute("""SELECT s.* FROM tycoon.system_award_specification s
+            JOIN tycoon.operation o ON o.request_id=s.request_id
+            WHERE s.credit_id=%s AND o.verified AND s.delivery_status='delivered'""",(lot["credit_id"],)).fetchone()
+        offer=None
+        if award:
+            spec=validate_spec(award["specification"],selected(conn,award["actor_id"],lot["credit_id"]))
+            if award["specification_digest"]!=digest(canonical(spec)):
+                raise StateError("award specification digest mismatch")
+            effect=spec["effect"]
+            c=effect.get("conversion")
+            if effect["kind"]=="physical_lot" and c and award["delivery"]["lot"]["asset_id"]==lot["asset_id"]:
+                offer=dict(skill_id=c["definition_id"],points_per_unit=c["units_per_item"],original_quantity=int(spec["quantity"]))
     if not offer:
         raise StateError("missing verified resource provenance")
+    if definitions(package)[0].get(offer["skill_id"],{}).get("kind") not in ("resource","skill"):
+        raise StateError("resource conversion definition not registered")
     anchor=conn.execute("SELECT location,participants FROM tycoon.scene_anchor").fetchone() or opening_anchor(package)
     eid=UUID(data["evidence_id"])
     fact=conn.execute("""SELECT f.tick,o.verified,o.generation,o.result_revision
@@ -336,8 +353,7 @@ def verify_use(conn,binding,op,data,package):
     lot,offer,location,eid=use_terms(conn,binding,package,data,op["base_revision"])
     q=int(data["quantity"])
     row=conn.execute("SELECT * FROM tycoon.system_resource_use WHERE request_id=%s",(rid,)).fetchone()
-    purchased=conn.execute("SELECT quantity FROM tycoon.system_store_purchase WHERE request_id=%s",
-                           (lot["store_request"],)).fetchone()["quantity"]
+    purchased=offer["original_quantity"]
     prior=conn.execute("""SELECT COALESCE(sum(quantity),0) AS n FROM tycoon.system_resource_use
         WHERE asset_id=%s AND request_id<>%s""",(lot["asset_id"],rid)).fetchone()["n"]
     prior_lot={**lot,"quantity":int(purchased-prior),"custody":"world","location_id":location}

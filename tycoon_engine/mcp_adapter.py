@@ -293,10 +293,15 @@ class CharacterAwardEffect(StrictModel):
     kind: Literal["character_effect"]
     changes: list[Annotated[DirectNumericChange | DirectModifierChange | DirectGrantChange,Field(discriminator="action")]]
 
+class CultivationConversionTerms(StrictModel):
+    definition_id: Label
+    units_per_item: Numeric
+
 class PhysicalLotAwardEffect(StrictModel):
     kind: Literal["physical_lot"]
     condition: Narrative
     nonliving: Literal[True]
+    conversion: CultivationConversionTerms | None = None
 
 class MoveHostCustodyAction(Objective):
     kind: Literal["move_host_custody"]

@@ -1227,6 +1227,44 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(read(c,package,"protagonist",0)[0]["business_finance"],"653")
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw").fetchone()["n"],0)
 
+    def test_module_initialization_awarded_cultivation_resource_conversion(self):
+        from tycoon_engine.host_draw import ClaimCredit
+        from tycoon_engine.host_specification import SpecifyHostAward
+        from tycoon_engine.host_resources import UseResource
+        from tycoon_engine.host_custody import MoveCustody
+        from tycoon_engine.progression import RegisterDefinition,ApplyEffect
+        from uuid import UUID
+        package,store=self.initialize_draw_fixture("cultivation_resource")
+        def ctx():
+            return Context(self.identity,1,store.load()["revision"],uuid4())
+        award=store.claim_credit(ClaimCredit(ctx(),"protagonist","standard","fixture"))["receipt"]["award"]
+        spec=self.synthetic_spec(award,dict(kind="physical_lot",condition="intact",nonliving=True,
+            conversion=dict(definition_id="cultivation_refinement",units_per_item="7/3")),"3","units")
+        spec.update(activation="manual",access="system_custody")
+        result=store.specify_host_award(SpecifyHostAward(ctx(),"protagonist",UUID(award["credit_id"]),spec,"fixture"))
+        aid=result["receipt"]["award_specification"]["delivery"]["lot"]["asset_id"]
+        def register(key,kind,**kw):
+            store.register_definition(RegisterDefinition(ctx(),key,kind,key,"Synthetic fixture",[],"fixture",**kw))
+        register("synthetic.instruction","knowledge")
+        register("synthetic.learn","method",changes=[dict(definition="synthetic.instruction",action="grant")])
+        register("synthetic.convert","cultivation_method",continuous={
+            "knowledge":"synthetic.instruction","rates":{"cultivation_refinement":"1/6"},
+            "rate_policy":{"kind":"cultivation","definition":"WILL","outputs":["cultivation_refinement"]},
+            "system_guided":False,"resource_yield":"1/2"})
+        store.apply_progression(ApplyEffect(ctx(),"protagonist","synthetic.learn",uuid4(),"fixture"))
+        ev=RecordFact(ctx(),"Synthetic local placement.","player","fixture")
+        store.record_fact(ev)
+        store.move_host_custody(MoveCustody(ctx(),"protagonist",aid,"retrieve",ev.context.request_id,"fixture"))
+        ev=RecordFact(ctx(),"Synthetic compatible conversion.","player","fixture")
+        store.record_fact(ev)
+        use=UseResource(ctx(),"protagonist",aid,2,ev.context.request_id,"fixture","synthetic.convert")
+        result=store.use_host_resource(use)
+        self.assertEqual(result["receipt"]["resource_use"]["use"]["points_delta"],"7/3")
+        self.assertEqual(result["receipt"]["resource_use"]["lot"]["quantity"],"1")
+        self.assertEqual(store.use_host_resource(use),result)
+        self.assertEqual(store.character_view("protagonist")["base"]["cultivation_refinement"],"7/3")
+        self.assertEqual(store.host_view("protagonist")["xp"],"0")
+
     def test_module_initialization_cultivation_resource_conversion(self):
         from tycoon_engine.host_resources import RegisterResource,BuyResource,UseResource
         from tycoon_engine.host_custody import MoveCustody

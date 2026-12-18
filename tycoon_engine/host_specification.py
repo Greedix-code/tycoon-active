@@ -76,11 +76,18 @@ def validate_spec(spec,award):
                 raise StateError("direct mastery requires a floor")
     elif kind=="physical_lot":
         from .host_custody import PHYSICAL_CATEGORIES
-        if (award["category"] not in PHYSICAL_CATEGORIES or set(e)!={"kind","condition","nonliving"}
+        if (award["category"] not in PHYSICAL_CATEGORIES or not {"kind","condition","nonliving"}<=set(e) or set(e)-{"kind","condition","nonliving","conversion"}
             or e["nonliving"] is not True or spec["ownership"]!="host"
             or spec["activation"]!="manual" or spec["access"]!="system_custody"):
             raise StateError("physical lot requires owned nonliving goods and deliberate retrieval")
         label(e["condition"])
+        if "conversion" in e:
+            c=e["conversion"]
+            if (award["category"] not in ("cultivation_resource","spiritual_medicine")
+                or not isinstance(c,Mapping) or set(c)!={"definition_id","units_per_item"}
+                or exact(c["units_per_item"])<=0 or str(exact(c["units_per_item"]))!=c["units_per_item"]):
+                raise StateError("invalid cultivation resource conversion terms")
+            label(c["definition_id"])
     elif kind=="asset_title":
         if (set(e)!={"kind","asset_category"} or spec["quantity"]!="1"
             or spec["ownership"]!="host" or spec["activation"]!="automatic"
