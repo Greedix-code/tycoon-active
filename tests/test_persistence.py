@@ -439,12 +439,12 @@ class PersistenceTest(unittest.TestCase):
                 self.assertEqual(retry["status"],"rejected")
                 self.assertEqual(store.host_view("protagonist")["xp"],"5")
         asyncio.run(run())
-        final=store.settle_payment(Refund(Context(self.identity,1,5,uuid4()),
-                                          purchase.context.request_id,500000,"fixture"))
+        final_refund=Refund(Context(self.identity,1,5,uuid4()),
+                            purchase.context.request_id,500000,"fixture")
+        final=store.settle_payment(final_refund)
         self.assertEqual(final["receipt"]["host_spending"]["xp_delta"],"-5")
         self.assertEqual(store.host_view("protagonist")["xp"],"0")
-        self.assertEqual(store.settle_payment(Refund(Context(self.identity,1,5,uuid4()),
-                                                      purchase.context.request_id,500000,"fixture")),final)
+        self.assertEqual(store.settle_payment(final_refund),final)
         with psycopg.connect(self.owner,row_factory=dict_row) as c:
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.system_spend_adjustment").fetchone()["n"],2)
             self.assertEqual(c.execute("SELECT classification FROM tycoon.system_spend").fetchone()["classification"],"pending")
