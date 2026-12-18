@@ -277,6 +277,11 @@ def _advance(state, target, calendar, max_boundaries, domain):
         if due:
             pending = Pending(f"appointment:{due.id}:{tick}", "appointment", tick, target, due.id)
             return TimeResult(replace(state, pending=pending), tuple(events), target)
+        if domain is not None and hasattr(domain,"cultivation_halts"):
+            halted=domain.cultivation_halts(state)
+            if halted:
+                events.extend(Occurrence("activity_halted",a,tick) for a in halted)
+                state=replace(state,activities=tuple(replace(a,halted=True) if a.id in halted else a for a in state.activities))
         if tick == target:
             return TimeResult(state, tuple(events), target)
         if domain is not None:

@@ -11,7 +11,7 @@ from uuid import uuid5
 
 from .persistence import StateError, canonical, digest
 from .progression import (NUMERIC, check_value, definitions, exact, read, snapshot,
-                          transition, persist_transition)
+                          transition, persist_transition, apply_changes)
 
 CONTINUOUS="@continuous"
 from .advancement_rate import rate_band,guided_multiplier
@@ -150,6 +150,22 @@ class Timeline:
                 totals[actor][k]+=v
         return entries,totals
 
+    def cultivation_halts(self,state):
+        from .breakthrough import rules,eligible
+        halted=[]
+        entries,_=self.rates(state)
+        for identity,(actor,method,rates) in entries.items():
+            policy=method.get("rate_policy",{})
+            if policy.get("kind")!="cultivation":
+                continue
+            current=self.state(actor,state.tick)
+            for rule in rules(self.package).values():
+                t=rule.get("cultivation")
+                if t and t["refinement"] in policy["outputs"] and rates[t["refinement"]]>0 and eligible(current,rule):
+                    halted.append(identity)
+                    break
+        return sorted(halted)
+
     def blocked(self,state):
         excluded=set()
         while True:
@@ -196,6 +212,16 @@ class Timeline:
                     boundary=min(boundary,tick+floor((base-exact(d["min"]))/(-v)))
                 elif v>0 and "max" in d:
                     boundary=min(boundary,tick+floor((exact(d["max"])-base)/v))
+            from .breakthrough import cultivation_boundaries
+            for owner,method,_ in entries.values():
+                if owner!=actor or method.get("rate_policy",{}).get("kind")!="cultivation":
+                    continue
+                for key in method["rate_policy"]["outputs"]:
+                    slope=rates[key]
+                    if slope>0:
+                        for threshold in cultivation_boundaries(self.package,current,key):
+                            if exact(values[key])<threshold:
+                                boundary=min(boundary,tick+ceil((threshold-exact(values[key]))/slope))
             effective=snapshot(self.package,current,tick)["effective"]
             for owner,method,_ in entries.values():
                 if owner!=actor:
@@ -232,6 +258,14 @@ class Timeline:
             if after_values==values:
                 continue
             after=(after_values,modifiers,grants)
+            from .breakthrough import cultivation_minor_changes
+            from uuid import NAMESPACE_OID
+            outputs={k for owner,method,_ in entries.values() if owner==actor and method.get("rate_policy",{}).get("kind")=="cultivation" for k in method["rate_policy"]["outputs"]}
+            for k in sorted(outputs):
+                if exact(after[0][k])>exact(before[0][k]):
+                    changes=cultivation_minor_changes(self.package,after,k)
+                    if changes:
+                        after,_=apply_changes(self.package,after,changes,NAMESPACE_OID,boundary)
             old=snapshot(self.package,before,state.tick)["ranks"]
             new=snapshot(self.package,after,boundary)["ranks"]
             ranks=[{"definition":k,"before":old.get(k),"after":new.get(k)}

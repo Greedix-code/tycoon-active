@@ -513,6 +513,28 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(after["synthetic.capacity"],"10")
         self.assertEqual(int(after["STR"]),int(before["STR"])+5)
         self.assertEqual(realm_terms(20),(100*10**19,5*3**19,10*10**19))
+        from tycoon_engine.scheduling import ScheduleActivity
+        register("synthetic.second","cultivation_realm",realm=dict(index=2,refinement="cultivation_refinement",
+            realm="synthetic.realm",stage="synthetic.stage",reserve="spiritual_reserve",
+            capacity="synthetic.capacity",coefficient="1",knowledge="synthetic.knowledge"))
+        register("synthetic.practice","cultivation_method",continuous={
+            "knowledge":"synthetic.knowledge","rates":{"cultivation_refinement":"100","spiritual_reserve":"-1"},
+            "rate_policy":{"kind":"cultivation","definition":"WILL","outputs":["cultivation_refinement"]},
+            "system_guided":False})
+        store.schedule(ScheduleActivity(Context(self.identity,1,store.load()["revision"],uuid4()),
+            "synthetic.practice","protagonist",0,20,"fixture"))
+        advanced=store.advance_time(AdvanceTime(Context(self.identity,1,store.load()["revision"],uuid4()),20,"fixture"))
+        values=store.character_view("protagonist")["base"]
+        self.assertEqual(values["synthetic.realm"],"1")
+        self.assertEqual(values["synthetic.stage"],"3")
+        self.assertEqual(values["cultivation_refinement"],"1001")
+        self.assertEqual(values["spiritual_reserve"],"1")
+        self.assertEqual(int(values["STR"]),int(after["STR"])+2)
+        self.assertEqual(store.load()["tick"],20)
+        with psycopg.connect(self.owner,row_factory=dict_row) as c:
+            activity=c.execute("SELECT halted,progress_n,progress_d FROM tycoon.activity WHERE id LIKE 'synthetic.practice:%'").fetchone()
+            self.assertTrue(activity["halted"])
+            self.assertEqual(activity["progress_n"],9*activity["progress_d"])
 
     def test_module_initialization_cultivation_exact_guidance_and_cost(self):
         from tempfile import TemporaryDirectory

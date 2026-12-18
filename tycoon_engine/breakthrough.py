@@ -50,6 +50,47 @@ def eligible(state,rule):
     return all(exact(state[0][k])>=exact(v) for k,v in rule["requires"].items())
 
 
+def cultivation_boundaries(package,state,refinement):
+    """Only registered, learned paths affect the actor's actual practice."""
+    from .advancement_rate import realm_terms
+    values,_,grants=state
+    for rule in rules(package).values():
+        t=rule.get("cultivation")
+        if not t or t["refinement"]!=refinement or t["knowledge"] not in grants:
+            continue
+        index=t["index"]
+        threshold,_,_=realm_terms(index)
+        current=exact(values[t["realm"]])
+        if current==index-1:
+            yield threshold
+        elif current==index:
+            yield 2*threshold
+            yield 4*threshold
+
+
+def cultivation_minor_changes(package,state,refinement):
+    from .advancement_rate import realm_terms
+    values,_,grants=state
+    for rule in rules(package).values():
+        t=rule.get("cultivation")
+        if not t or t["refinement"]!=refinement or t["knowledge"] not in grants:
+            continue
+        index=t["index"]
+        if exact(values[t["realm"]])!=index:
+            continue
+        threshold,bonus,_=realm_terms(index)
+        first=3*(index-1)+1
+        stage=exact(values[t["stage"]])
+        changes=[]
+        for offset,multiple in ((1,2),(2,4)):
+            if stage<first+offset and exact(values[refinement])>=multiple*threshold:
+                changes.extend(dict(definition=k,action="delta",amount=str(exact(bonus)/5))
+                               for k in ("STR","AGI","END"))
+                changes.append(dict(definition=t["stage"],action="floor",amount=str(first+offset)))
+        return changes
+    return []
+
+
 def view(conn,binding,package,actor_id):
     state=read(conn,package,actor_id,binding["tick"])
     existing={r["rule_id"]:r["status"] for r in conn.execute(
