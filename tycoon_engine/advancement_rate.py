@@ -42,6 +42,14 @@ def rate_band(kind,value):
     raise StateError("invalid advancement band")
 
 
+def realm_terms(index):
+    """Approved default path, calculated only for a requested realm."""
+    if type(index) is not int or index<1:
+        raise StateError("positive realm index required")
+    threshold=100*10**(index-1)
+    return threshold,5*3**(index-1),10*10**(index-1)
+
+
 def guided_multiplier(kind,level,evolution):
     """Apply only to eligible positive ordinary outputs, not input costs."""
     if type(level) is not int or level<1 or type(evolution) is not int or evolution<0:

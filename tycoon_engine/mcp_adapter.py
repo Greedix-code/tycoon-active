@@ -164,12 +164,13 @@ class RuntimeRank(StrictModel):
 class RegisterDefinitionAction(Objective):
     kind: Literal["register_definition"]
     definition_id: Label
-    definition_kind: Literal["skill","knowledge","ability","method","resource","cultivation_method"]
+    definition_kind: Literal["skill","knowledge","ability","method","resource","cultivation_method","cultivation_realm"]
     name: Label
     description: Narrative
     ranks: list[RuntimeRank] = Field(default_factory=list,max_length=30)
     changes: list[dict] | None = None
     continuous: dict | None = None
+    realm: dict | None = None
 
 class RegisterCharacterAction(Objective):
     kind: Literal["register_character"]

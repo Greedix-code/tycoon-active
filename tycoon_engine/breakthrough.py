@@ -44,6 +44,9 @@ def rules(package):
 
 
 def eligible(state,rule):
+    t=rule.get("cultivation")
+    if t and (exact(state[0][t["realm"]])!=t["index"]-1 or t["knowledge"] not in state[2]):
+        return False
     return all(exact(state[0][k])>=exact(v) for k,v in rule["requires"].items())
 
 
@@ -76,7 +79,8 @@ def plan(conn,binding,request,package):
             raise StateError("breakthrough prerequisites not met")
         status="offered"
     else:
-        if not existing or existing["status"]!="offered" or existing["source_id"]!=source:
+        reconsider=bool(rule.get("cultivation") and request.decision=="accept" and existing and existing["status"]=="declined")
+        if not existing or (existing["status"]!="offered" and not reconsider) or existing["source_id"]!=source:
             raise StateError("no unresolved breakthrough")
         status="accepted" if request.decision=="accept" else "declined"
         if status=="accepted":
@@ -96,8 +100,8 @@ def plan(conn,binding,request,package):
             if status=="accepted":
                 persist_transition(conn,request.context.request_id,actor,rule["effect"],source,tick,before,after)
             if conn.execute("""UPDATE tycoon.breakthrough SET status=%s,resolved_request=%s
-                WHERE actor_id=%s AND rule_id=%s AND status='offered'""",
-                (status,request.context.request_id,actor,request.rule_id)).rowcount!=1:
+                WHERE actor_id=%s AND rule_id=%s AND status=%s""",
+                (status,request.context.request_id,actor,request.rule_id,existing["status"])).rowcount!=1:
                 raise StateError("breakthrough resolution conflict")
     return tick,True,details,apply
 

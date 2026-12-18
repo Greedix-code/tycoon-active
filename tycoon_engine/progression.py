@@ -320,6 +320,7 @@ def runtime_package(conn,package):
     defs=dict(cfg["definitions"])
     effects=dict(cfg.get("effects",{}))
     added=[]
+    breakthroughs=dict(cfg.get("breakthroughs",{}))
     methods=dict(cfg.get("methods",{}))
     templates=dict(package.configuration["time"].get("activity_templates",{})) if "time" in package.capabilities else {}
     rows=conn.execute("""SELECT payload,receipt FROM tycoon.operation
@@ -328,6 +329,13 @@ def runtime_package(conn,package):
     for row in rows:
         data=json.loads(row["payload"])
         key,d=definition_terms(data)
+        if d["kind"]=="cultivation_realm":
+            if data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
+                raise StateError("runtime cultivation realm journal mismatch")
+            rule,changes=cultivation_realm_rule(key,d,defs,effects,breakthroughs)
+            breakthroughs[key]=_freeze(rule)
+            effects[key]=_freeze(changes)
+            continue
         if d["kind"]=="cultivation_method":
             if data["kind"]!="register_definition" or row["receipt"]["definition"]!={"id":key,**d}:
                 raise StateError("runtime cultivation method journal mismatch")
@@ -348,7 +356,7 @@ def runtime_package(conn,package):
     if not rows:
         return package
     configuration={**package.configuration,"progression":{
-        **cfg,"definitions":defs,"effects":effects,"methods":methods,"runtime_definition_ids":tuple(added)}}
+        **cfg,"definitions":defs,"effects":effects,"methods":methods,"breakthroughs":breakthroughs,"runtime_definition_ids":tuple(added)}}
     if "time" in package.capabilities:
         configuration["time"]={**package.configuration["time"],"activity_templates":templates}
     return replace(package,configuration=configuration)
@@ -360,7 +368,7 @@ def definition_terms(data):
     description=text(data["description"])
     kind=data["definition_kind"]
     ranks=data["ranks"]
-    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability","method","resource","cultivation_method"}:
+    if len(key)>200 or len(name)>200 or len(description)>4000 or kind not in {"skill","knowledge","ability","method","resource","cultivation_method","cultivation_realm"}:
         raise StateError("invalid runtime definition")
     if not isinstance(ranks,list) or len(ranks)>30 or (kind!="skill" and ranks):
         raise StateError("invalid runtime ranks")
@@ -392,6 +400,23 @@ def definition_terms(data):
                          "system_guided":c["system_guided"]}
     elif data.get("continuous") is not None:
         raise StateError("continuous terms require cultivation method")
+    if kind=="cultivation_realm":
+        terms=data.get("realm")
+        required={"index","refinement","realm","stage","reserve","capacity","coefficient","knowledge"}
+        if not isinstance(terms,dict) or not required<=set(terms) or set(terms)-required-{"law"}:
+            raise StateError("invalid cultivation realm terms")
+        index=terms["index"]
+        from .advancement_rate import realm_terms
+        realm_terms(index)
+        c=exact(terms["coefficient"])
+        if c<=0 or (index>=5 and not terms.get("law")):
+            raise StateError("invalid capacity or missing law prerequisite")
+        d["realm"]={k:text(terms[k]) for k in required-{"index","coefficient"}}
+        d["realm"].update(index=index,coefficient=str(c))
+        if terms.get("law"):
+            d["realm"]["law"]=text(terms["law"])
+    elif data.get("realm") is not None:
+        raise StateError("realm terms require cultivation realm")
     if kind=="skill":
         d.update(initial="0",min="0",ranks=[])
         previous=Fraction()
@@ -421,6 +446,7 @@ class RegisterDefinition:
 
     changes: list | None = None
     continuous: dict | None = None
+    realm: dict | None = None
 
     def payload(self):
         fields=dict(definition_id=self.definition_id,definition_kind=self.definition_kind,
@@ -429,6 +455,8 @@ class RegisterDefinition:
             fields["changes"]=self.changes
         if self.continuous is not None:
             fields["continuous"]=self.continuous
+        if self.realm is not None:
+            fields["realm"]=self.realm
         definition_terms(fields)
         return _payload(self,"register_definition",**fields)
 
@@ -447,10 +475,45 @@ def validate_cultivation_method(key,d,defs,methods,templates):
         raise StateError("cultivation method requires registered knowledge, aptitude and resources")
 
 
+def cultivation_realm_rule(key,d,defs,effects,rules):
+    from .advancement_rate import realm_terms
+    t=d["realm"]
+    index=t["index"]
+    threshold,bonus,capacity=realm_terms(index)
+    resources=[t[k] for k in ("refinement","realm","stage","reserve","capacity")]
+    if (key in effects or key in rules or len(set(resources))!=5
+        or any(defs.get(k,{}).get("kind")!="resource" for k in resources)
+        or defs.get(t["knowledge"],{}).get("kind")!="knowledge"
+        or ("law" in t and defs.get(t["law"],{}).get("kind")!="skill")):
+        raise StateError("invalid or duplicate cultivation realm binding")
+    for rule in rules.values():
+        other=rule.get("cultivation")
+        if other and other["realm"]==t["realm"]:
+            if other["index"]==index:
+                raise StateError("cultivation realm already registered")
+            if any(other[k]!=t[k] for k in ("refinement","stage","reserve","capacity")):
+                raise StateError("cultivation path binding changed")
+    requires={t["refinement"]:str(threshold)}
+    if index>=5:
+        requires[t["law"]]=str(100*5**(index-5))
+    rule={"effect":key,"requires":requires,"cultivation":t}
+    cap=exact(t["coefficient"])*capacity
+    changes=[dict(definition=k,action="delta",amount=str(bonus))
+             for k in ("STR","AGI","END","INT","PER","WILL")]
+    changes.extend(dict(definition=k,action="floor",amount=str(v)) for k,v in
+                   ((t["realm"],index),(t["stage"],3*(index-1)+1),(t["capacity"],cap)))
+    if index==1:
+        changes.append(dict(definition=t["reserve"],action="floor",amount=str(cap)))
+    validate_changes(defs,changes)
+    return rule,changes
+
+
 def definition_record(package,data):
     key,d=definition_terms(data)
     defs,effects=definitions(package)
-    if d["kind"]=="cultivation_method":
+    if d["kind"]=="cultivation_realm":
+        cultivation_realm_rule(key,d,defs,effects,package.configuration["progression"].get("breakthroughs",{}))
+    elif d["kind"]=="cultivation_method":
         package.require("time")
         validate_cultivation_method(key,d,defs,package.configuration["progression"].get("methods",{}),
                                     package.configuration["time"].get("activity_templates",{}))

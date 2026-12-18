@@ -459,11 +459,60 @@ class PersistenceTest(unittest.TestCase):
             store.schedule(ScheduleActivity(Context(self.identity,1,3,uuid4()),
                 "synthetic.practice","protagonist",0,60,"fixture"))
         register(3,"synthetic.learn","method",changes=[dict(definition="synthetic.instruction",action="grant")])
-        store.apply_effect(ApplyEffect(Context(self.identity,1,4,uuid4()),"protagonist","synthetic.learn",uuid4(),"fixture"))
+        store.apply_progression(ApplyEffect(Context(self.identity,1,4,uuid4()),"protagonist","synthetic.learn",uuid4(),"fixture"))
         fresh=CampaignStore(self.runtime,self.identity,package)
         fresh.schedule(ScheduleActivity(Context(self.identity,1,5,uuid4()),"synthetic.practice","protagonist",0,60,"fixture"))
         fresh.advance_time(AdvanceTime(Context(self.identity,1,6,uuid4()),60,"fixture"))
         self.assertEqual(fresh.character_view("protagonist")["base"]["synthetic.path"],"10")
+
+    def test_module_initialization_cultivation_realm_consent(self):
+        from tycoon_engine.progression import RegisterDefinition,ApplyEffect
+        from tycoon_engine.advancement_rate import realm_terms
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        def register(key,kind,**kw):
+            revision=store.load()["revision"]
+            return store.register_definition(RegisterDefinition(Context(self.identity,1,revision,uuid4()),
+                key,kind,key,"Synthetic fixture",[],"fixture",**kw))
+        def apply(key):
+            return store.apply_progression(ApplyEffect(Context(self.identity,1,store.load()["revision"],uuid4()),
+                "protagonist",key,uuid4(),"fixture"))
+        for key in ("synthetic.realm","synthetic.stage","synthetic.capacity"):
+            register(key,"resource")
+        register("synthetic.knowledge","knowledge")
+        register("synthetic.entry","cultivation_realm",realm=dict(index=1,refinement="cultivation_refinement",
+            realm="synthetic.realm",stage="synthetic.stage",reserve="spiritual_reserve",
+            capacity="synthetic.capacity",coefficient="1",knowledge="synthetic.knowledge"))
+        register("synthetic.training","method",changes=[
+            dict(definition="synthetic.knowledge",action="grant"),
+            dict(definition="cultivation_refinement",action="delta",amount="101")])
+        with self.assertRaises(StateError):
+            store.breakthrough(ReserveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
+                "protagonist","synthetic.entry","fixture"))
+        apply("synthetic.training")
+        before=store.character_view("protagonist")["base"]
+        self.assertEqual(before["synthetic.realm"],"0")
+        with self.assertRaisesRegex(StateError,"reserved consent"):
+            apply("synthetic.entry")
+        store.breakthrough(ReserveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
+            "protagonist","synthetic.entry","fixture"))
+        store.breakthrough(ResolveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
+            "protagonist","synthetic.entry","decline","fixture"))
+        self.assertEqual(store.character_view("protagonist")["base"]["synthetic.realm"],"0")
+        request=ResolveBreakthrough(Context(self.identity,1,store.load()["revision"],uuid4()),
+            "protagonist","synthetic.entry","accept","fixture")
+        result=store.breakthrough(request)
+        self.assertEqual(store.breakthrough(request),result)
+        fresh=CampaignStore(self.runtime,self.identity,package)
+        after=fresh.character_view("protagonist")["base"]
+        self.assertEqual(after["synthetic.realm"],"1")
+        self.assertEqual(after["synthetic.stage"],"1")
+        self.assertEqual(after["cultivation_refinement"],"101")
+        self.assertEqual(after["spiritual_reserve"],"10")
+        self.assertEqual(after["synthetic.capacity"],"10")
+        self.assertEqual(int(after["STR"]),int(before["STR"])+5)
+        self.assertEqual(realm_terms(20),(100*10**19,5*3**19,10*10**19))
 
     def test_module_initialization_cultivation_exact_guidance_and_cost(self):
         from tempfile import TemporaryDirectory
