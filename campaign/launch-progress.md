@@ -53,3 +53,5 @@ E2: consent regression 50217952734 passed. Existing evolution automatic delivery
 E2: pending mastery CI 50219349808 passed. Added direct asset title settlement through native asset ledger, no fabricated valuation or physical custody. Regression pending.
 
 E2: direct title CI 50219764124 passed. Extended currency award routing to uniquely identified configured issuance and host-controlled accounts using existing cash settlement; ambiguous or missing accounts remain pending. Regression pending.
+
+E2: alternate currency routing CI 50220768959 passed. Extended existing complete_host_award to settle the immutable pending currency specification when unique configured issuance and host accounts exist (eacb8b73451584411d41708fa7329f60ccc34cd7). Added isolated direct/deferred currency settlement, replay and persistence regressions (64acd85d2ccfa77d82c9510028a758d0807c1fd7). New regression results pending; do not close E2 until verified and initial category coverage confirmed.
