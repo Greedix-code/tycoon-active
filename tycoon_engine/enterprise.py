@@ -133,6 +133,21 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
             _,account,value=deposits.popleft()
             balances[account]+=value
             credit_totals[account]+=value
+    def due_order(keys):
+        # If wages enter an account that owes rent at the same tick, settle
+        # the incoming contractual leg first. Cycles fall back to stable order.
+        remaining=set(keys)
+        dependencies={k:{other for other in keys if other!=k
+                         and obligations[other]["recipient"]==obligations[k]["payer"]}
+                      for k in keys}
+        ordered=[]
+        while remaining:
+            ready=sorted(k for k in remaining if not dependencies[k].intersection(remaining))
+            selected=(ready or sorted(remaining))[0]
+            ordered.append(selected)
+            remaining.remove(selected)
+        return ordered
+
     for tick in sorted(set(ticks)|set(due_by_tick)):
         deposit_until(tick)
         for e in (enterprises if tick in ticks else ()):
@@ -163,7 +178,7 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
             total=totals[accounts[cash]["currency"]]
             for k,v in (("revenue",revenue),("costs",costs),("distributed",distributed)):
                 total[k]=str(int(total[k])+v)
-        for key in sorted(due_by_tick.get(tick,())):
+        for key in due_order(due_by_tick.get(tick,())):
             r=obligations[key]
             previous=[x for x in obligation_closes if x["obligation_id"]==key]
             start=previous[-1]["end_tick"] if previous else r["last_tick"]
@@ -179,6 +194,7 @@ def plan_closes(conn,campaign_id,request_id,ticks,allowed,*,change=None,opening_
                 transfer({"id":key},tick,"obligation",r["payer"],r["recipient"],amount,obligation=key)
             obligation_closes.append(close)
     deposit_until()
+    obligation_closes.sort(key=lambda c:(c["end_tick"],c["obligation_id"]))
     change_result=None
     if change is not None:
         e=enterprises[0]
