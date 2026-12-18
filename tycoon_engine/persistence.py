@@ -251,6 +251,13 @@ class CampaignStore:
         self._commit(request,lambda conn,s:plan_register(conn,s,request,self._runtime_package(conn)))
         return self.verify(request.context.request_id)
 
+    def settle_obligation(self,request):
+        from .obligations import SettleObligation,plan_settle
+        if not isinstance(request,SettleObligation):
+            raise StateError("unsupported obligation settlement")
+        self._commit(request,lambda conn,s:plan_settle(conn,s,request,self._runtime_package(conn)))
+        return self.verify(request.context.request_id)
+
     def end_obligation(self,request):
         from .obligations import EndObligation,plan_end
         if not isinstance(request,EndObligation):
@@ -729,6 +736,9 @@ class CampaignStore:
             elif data["kind"]=="end_obligation":
                 from .obligations import verify_end
                 verify_end(conn,s,op,data,self._runtime_package(conn))
+            elif data["kind"]=="settle_obligation":
+                from .obligations import verify_settle
+                verify_settle(conn,s,op,data,self._runtime_package(conn))
             elif data["kind"]=="exchange":
                 from .exchange import verify
                 verify(conn,s,op,data,self._runtime_package(conn))

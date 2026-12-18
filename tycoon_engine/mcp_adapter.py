@@ -137,7 +137,11 @@ class EndObligationAction(Objective):
     obligation_id: Label
     reason: Narrative
 
-CommerceAction=Annotated[Purchase | PurchaseAndAdvance | Transfer | Refund | CurrencyExchange | RegisterEconomicEntityAction | ResolveSpendingAction | RegisterObligationAction | EndObligationAction,Field(discriminator="kind")]
+class SettleObligationAction(Objective):
+    kind: Literal["settle_obligation"]
+    obligation_id: Label
+
+CommerceAction=Annotated[Purchase | PurchaseAndAdvance | Transfer | Refund | CurrencyExchange | RegisterEconomicEntityAction | ResolveSpendingAction | RegisterObligationAction | EndObligationAction | SettleObligationAction,Field(discriminator="kind")]
 
 class Formation(Objective):
     kind: Literal["form"]
@@ -503,7 +507,7 @@ def build_test_server(game: Gameplay):
     @server.tool(annotations=write)
     def commerce(ref: Reference,action: CommerceAction) -> dict:
         """Settle a fictional purchase, transfer, refund or accepted currency exchange quote, optionally with explicitly bounded purchase time. All actions affect only the bound fictional campaign."""
-        return dispatch(ref,action,{Purchase:game.purchase,PurchaseAndAdvance:game.purchase_and_advance,Transfer:game.transfer,Refund:game.refund,CurrencyExchange:game.exchange,RegisterEconomicEntityAction:game.register_economic_entity,ResolveSpendingAction:game.resolve_spending,RegisterObligationAction:game.register_obligation,EndObligationAction:game.end_obligation})
+        return dispatch(ref,action,{Purchase:game.purchase,PurchaseAndAdvance:game.purchase_and_advance,Transfer:game.transfer,Refund:game.refund,CurrencyExchange:game.exchange,RegisterEconomicEntityAction:game.register_economic_entity,ResolveSpendingAction:game.resolve_spending,RegisterObligationAction:game.register_obligation,EndObligationAction:game.end_obligation,SettleObligationAction:game.settle_obligation})
 
     @server.tool(annotations=write)
     def enterprise(ref: Reference,action: EnterpriseAction) -> dict:

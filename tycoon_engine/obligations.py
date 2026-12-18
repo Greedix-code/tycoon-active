@@ -254,3 +254,67 @@ def view(conn,subject,limit=10,offset=0):
         arrears_minor=str(int(r["arrears"])),last_tick=r["last_tick"],
         next_due_tick=r["next_tick"]) for r in rows[:limit]]
     return {"obligations":result,"truncated":len(rows)>limit}
+
+
+@dataclass(frozen=True)
+class SettleObligation:
+    context: object
+    obligation_id: str
+    authority_ref: str
+
+    def payload(self):
+        return _payload(self,"settle_obligation",obligation_id=_text(self.obligation_id))
+
+
+def plan_settle(conn,binding,request,package):
+    package.require("time")
+    r=conn.execute("SELECT * FROM tycoon.obligation WHERE id=%s",(request.obligation_id,)).fetchone()
+    if not r or int(r["arrears"])<=0:
+        raise StateError("no unpaid contractual arrears")
+    acc=accounts(conn,r["payer"],r["recipient"],r["currency"])
+    old={k:int(v["balance"]) for k,v in acc.items()}
+    paid=min(old[r["payer"]],int(r["arrears"]))
+    if paid<=0:
+        raise StateError("no available funds for contractual arrears")
+    balances={**old,r["payer"]:old[r["payer"]]-paid,
+                   r["recipient"]:old[r["recipient"]]+paid}
+    settlement=dict(id=request.context.request_id,request_id=request.context.request_id,
+        kind="transfer",currency=r["currency"],payer=r["payer"],recipient=r["recipient"],
+        amount=paid,purpose=PREFIX+r["id"],tick=binding["tick"],asset_id=None,
+        original_id=None,external=acc[r["payer"]]["control_id"]!=acc[r["recipient"]]["control_id"])
+    before=int(r["arrears"])
+    def apply():
+        _settle(conn,settlement,balances)
+        conn.execute("UPDATE tycoon.obligation SET arrears=%s WHERE id=%s",
+                     (before-paid,r["id"]))
+    return binding["tick"],True,dict(kind="settle_obligation",obligation_id=r["id"],
+        arrears_before_minor=str(before),paid_minor=str(paid),
+        arrears_after_minor=str(before-paid),settlement=_serial(settlement),
+        balances={k:str(v) for k,v in balances.items()}),apply
+
+
+def verify_settle(conn,binding,op,data,package):
+    r=conn.execute("SELECT * FROM tycoon.obligation WHERE id=%s",(data["obligation_id"],)).fetchone()
+    receipt=op["receipt"]
+    source=conn.execute("SELECT * FROM tycoon.settlement WHERE id=%s",(op["request_id"],)).fetchone()
+    if not r or not source or source["request_id"]!=op["request_id"]:
+        raise StateError("missing contractual arrears settlement")
+    before=int(receipt["arrears_before_minor"])
+    paid=int(receipt["paid_minor"])
+    after=int(receipt["arrears_after_minor"])
+    if (receipt["kind"]!="settle_obligation" or receipt["obligation_id"]!=r["id"]
+        or not 0<paid<=before or after!=before-paid or int(r["arrears"])!=after
+        or (source["payer"],source["recipient"],source["currency"],source["kind"],
+            source["purpose"],source["tick"],int(source["amount"]))!=
+           (r["payer"],r["recipient"],r["currency"],"transfer",PREFIX+r["id"],
+            binding["tick"],paid)
+        or receipt["settlement"]!=_serial(source)):
+        raise StateError("contractual arrears resolution verification failed")
+    postings=conn.execute("SELECT account_id,delta FROM tycoon.posting WHERE settlement_id=%s",
+                          (source["id"],)).fetchall()
+    if {p["account_id"]:int(p["delta"]) for p in postings}!={r["payer"]:-paid,r["recipient"]:paid}:
+        raise StateError("contractual arrears posting mismatch")
+    acc=accounts(conn,r["payer"],r["recipient"],r["currency"])
+    if (receipt["balances"]!={k:str(int(v["balance"])) for k,v in acc.items()}
+        or int(acc[r["payer"]]["balance"])<0):
+        raise StateError("contractual arrears balance mismatch")

@@ -181,6 +181,11 @@ class Gameplay:
         return self._execute(ref,lambda c:RegisterObligation(c,obligation_id,payer,recipient,currency,
             amount_minor(self.package,currency,amount),interval_ticks,terms,authority_ref),self.store.register_obligation)
 
+    def settle_obligation(self,ref,obligation_id,authority_ref):
+        from .obligations import SettleObligation
+        return self._execute(ref,lambda c:SettleObligation(c,obligation_id,authority_ref),
+                             self.store.settle_obligation)
+
     def end_obligation(self,ref,obligation_id,reason,authority_ref):
         from .obligations import EndObligation
         return self._execute(ref,lambda c:EndObligation(c,obligation_id,reason,authority_ref),self.store.end_obligation)

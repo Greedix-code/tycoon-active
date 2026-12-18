@@ -375,6 +375,39 @@ class PersistenceTest(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) AS n FROM tycoon.rng_draw WHERE stream LIKE 'system.draw.%'").fetchone()["n"],0)
 
 
+
+    def test_module_initialization_closed_obligation_arrears_settlement(self):
+        """A terminated contract's debt can still be settled and verified later."""
+        from tycoon_engine.obligations import RegisterObligation,EndObligation,SettleObligation
+        package=load_package(ROOT/"campaign/package")
+        initialize_campaign(self.owner,self.identity,package,isolated_development=True)
+        store=CampaignStore(self.runtime,self.identity,package)
+        with psycopg.connect(self.owner) as c:
+            c.execute("""INSERT INTO tycoon.account(id,owner_id,control_id,currency,kind,balance)
+                VALUES ('debtor','debtor','debtor','MRC','ordinary',0),
+                       ('supplier','supplier','supplier','MRC','ordinary',0),
+                       ('financier','financier','financier','MRC','ordinary',20000)""")
+        store.register_obligation(RegisterObligation(Context(self.identity,1,0,uuid4()),
+            "synthetic.expired","debtor","supplier","MRC",10000,60,"Synthetic commitment","fixture"))
+        store.advance_time(AdvanceTime(Context(self.identity,1,1,uuid4()),60,"fixture"))
+        ended=EndObligation(Context(self.identity,1,2,uuid4()),
+            "synthetic.expired","Synthetically concluded","fixture")
+        self.assertEqual(store.end_obligation(ended)["receipt"]["obligation_close"]["arrears_after_minor"],"10000")
+        with self.assertRaisesRegex(StateError,"no available funds"):
+            store.settle_obligation(SettleObligation(Context(self.identity,1,3,uuid4()),
+                "synthetic.expired","fixture"))
+        store.settle_payment(Payment(Context(self.identity,1,3,uuid4()),"transfer",
+            "financier","debtor","MRC",10000,"synthetic_funding","fixture"))
+        request=SettleObligation(Context(self.identity,1,4,uuid4()),"synthetic.expired","fixture")
+        result=store.settle_obligation(request)
+        self.assertEqual(result["receipt"]["arrears_after_minor"],"0")
+        self.assertEqual(result["receipt"]["paid_minor"],"10000")
+        self.assertEqual(store.settle_obligation(request),result)
+        from tycoon_engine.gameplay import Gameplay
+        self.assertEqual(Gameplay(store).inspect("obligations","debtor")["detail"]["obligations"][0]["arrears_minor"],"0")
+        with self.assertRaisesRegex(StateError,"no unpaid"):
+            store.settle_obligation(SettleObligation(Context(self.identity,1,5,uuid4()),
+                "synthetic.expired","fixture"))
     def test_module_initialization_recurring_wages_rent_and_proration(self):
         """Clock-driven agreements settle wages/rent and a prorated final period."""
         import asyncio
